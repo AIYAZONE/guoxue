@@ -812,9 +812,11 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
   /* 隐去导航外壳，正文独占视口 */
   body.immersive .sidebar{display:none}
   body.immersive .topbar{display:none}
-  /* 收窄阅读区并居中，读起来更像一页书 */
-  body.immersive .layout{max-width:1000px}
-  body.immersive .wrap{max-width:780px}
+  /* 阅读区适度加宽：宽屏沉浸时不再挤成窄条，同时保持版心居中 */
+  body.immersive .layout{max-width:1320px}
+  body.immersive .wrap{max-width:1040px}
+  /* 分页模式解除 920px 章节上限，与沉浸版心保持一致 */
+  body.immersive.paged .chapter.active-view{max-width:1040px}
   /* 正文去卡片化：直接落在纸面上，弱化容器感 */
   body.immersive .chapter{background:transparent;border-color:transparent;box-shadow:none;border-radius:0}
   /* 浮动退出入口：平时淡出，悬停显形，不干扰阅读 */

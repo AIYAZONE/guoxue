@@ -38,7 +38,7 @@ SHELL = '''<!DOCTYPE html>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<link rel="stylesheet" href="/shared/reader.css?v=18">
+<link rel="stylesheet" href="/shared/reader.css?v=19">
 <link rel="stylesheet" href="/shared/palette.css?v=6">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/pwa.css">
