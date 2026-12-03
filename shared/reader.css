@@ -293,7 +293,9 @@ body.no-py ruby rt{display:none}
 .study-head h2{font-family:"STKaiti","KaiTi",serif;font-size:28px;letter-spacing:10px;text-indent:10px;font-weight:600}
 .study-sub{margin-top:8px;color:var(--soft);font-size:13px;letter-spacing:1px}
 .study-block{margin-top:22px}
-.blk-title{font-size:17px;letter-spacing:2px;font-weight:600;border-left:4px solid var(--accent);padding-left:10px;margin-bottom:14px}
+.blk-title{display:flex;align-items:center;gap:10px;font-size:17px;letter-spacing:2px;font-weight:600;margin:0 0 16px;color:var(--ink)}
+.blk-title::before{content:"";flex:none;width:6px;height:6px;border-radius:1px;background:var(--accent);opacity:.8;transform:rotate(45deg)}
+.blk-title::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-strong),transparent)}
 .smap{display:flex;flex-direction:column}
 .snode{display:flex;flex-direction:column;padding-bottom:16px;position:relative}
 .snode:last-child{padding-bottom:0}
