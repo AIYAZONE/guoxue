@@ -78,6 +78,7 @@
   var currentChapter = 1;  // 当前章（分页视图 / 记录用）
   var rendered = {};       // n -> true（章 DOM 已渲染）
   var searchIndex = [];
+  var preserveImmersiveNav = false; // 通过沉浸底部链接跳转时保持底栏收起
 
   function lsKey(name) { return (V[name] || BOOK + '_' + name); }
   var LS_START, LS_LAST, LS_SHENG, LS_READ, LS_PY, LS_THEME, LS_PAGED, LS_PAL, LS_FOCUS;
@@ -119,7 +120,6 @@
       + '<div id="tocBackdrop"></div>'
       + '<aside class="sidebar">'
       + '  <div class="sidebar-head">'
-      + '    <a class="sb-back" href="/" title="返回国学经典共读首页"><span class="ar">←</span>国学经典共读</a>'
       + '    <div class="sb-book">'
       + '      <a class="sb-cover" href="#cover" title="回到本书封面">' + coverMarkup(currentBook(), { size: 'mini' }) + '</a>'
       + '      <div class="sb-text">'
@@ -141,7 +141,10 @@
       + '</aside>'
       + '<div class="content">'
       + '  <header class="topbar"><div class="topbar-inner">'
-      + '    <nav class="crumbs"><a href="/" title="返回国学经典共读首页">国学经典共读</a>'
+      + '    <nav class="crumbs">'
+      + '      <a class="home-link" href="/" title="返回国学经典共读首页" aria-label="返回国学经典共读首页">'
+      + '        <span class="home-mark" aria-hidden="true">学</span><span class="home-name">国学经典共读</span>'
+      + '      </a>'
       + '      <span class="sep">/</span><a href="#cover" class="cur">' + esc(m.book) + '</a></nav>'
       + '    <div class="top-actions">'
       + '      <button class="btn ghost nav-btn" id="homeBtn" title="回到本书封面">封面</button>'
@@ -154,6 +157,7 @@
       + '  </div></header>'
       + '  <div class="readbar" id="readbar"></div>'
       + '  <nav class="bottom-nav" id="bottomNav">'
+      + '    <button class="bn-item" id="bnSiteHome">首页</button>'
       + '    <button class="bn-item" id="bnToc">目录</button>'
       + '    <button class="bn-item" id="bnHome">封面</button>'
       + '    <button class="bn-item" id="bnStudy">研读</button>'
@@ -162,6 +166,12 @@
       + '  </nav>'
       + '  <button class="nav-handle" id="navHandle" type="button" aria-label="显示底部导航" aria-controls="bottomNav"><span></span></button>'
       + '  <button class="focus-exit" id="focusExit" type="button" title="退出沉浸阅读（Esc）">退出沉浸</button>'
+      + '  <nav class="flow-nav" id="flowNav" aria-label="沉浸阅读顺序导航">'
+      + '    <a class="flow-link" id="flowPrev" href="#cover">← 封面</a>'
+      + '    <span class="flow-info" id="flowInfo">封面</span>'
+      + '    <a class="flow-link" id="flowNext" href="#study">研读 →</a>'
+      + '    <button class="flow-exit" id="flowExit" type="button" title="退出沉浸阅读">退出</button>'
+      + '  </nav>'
       + '  <div class="wrap">'
       + coverHtml()
       + '    <section class="study view" data-view="study" id="study">'
@@ -445,9 +455,12 @@
     var notes = '<div class="sbody"><label class="reading-note-label" for="shengNote-' + c.n + '">我的省察</label>'
       + '<textarea class="sheng-note reading-notebook" id="shengNote-' + c.n + '" data-n="' + c.n + '" rows="6" placeholder="记下读到这里想到的事……"></textarea>'
       + '<div class="reading-note-meta"><span id="readingSave-' + c.n + '" role="status" aria-live="polite"></span><span>仅保存在当前浏览器</span></div></div>';
+    var lead = data.meta && data.meta.showGuideLead && r.guide && r.guide.oneLine
+      ? '<section class="study-block"><h3 class="blk-title">一句话导读</h3><div class="sbody"><p class="sdesc">' + esc(r.guide.oneLine) + '</p></div></section>'
+      : '';
     var h = '<section class="deep-dive" id="' + prefix + '" aria-label="本章深读">'
       + '<header class="study-head">' + coverMarkup(currentBook(), { size: 'mini' }) + '<h2>深 读</h2><p class="study-sub">读懂，然后用到自己身上</p></header>'
-      + sections + comm;
+      + lead + sections + comm;
     if (res) h += '<section class="study-block"><h3 class="blk-title">现代处境</h3><div class="cgrid">' + res + '</div></section>';
     if (practice) h += '<section class="study-block"><h3 class="blk-title">今日省察</h3><ol class="sheng">' + practice + '</ol></section>';
     return h + '<section class="study-block"><h3 class="blk-title">我的省察</h3>' + notes + '</section></section>';
@@ -558,7 +571,12 @@
 
   function currentView() {
     var a = document.querySelector('.view.active-view');
-    if (!a) return 'cover';
+    if (!a) {
+      // 连续模式没有 active-view，回退到视图标记
+      if (bodyClass('view-chapter')) return 'ch';
+      if (bodyClass('view-study')) return 'study';
+      return 'cover';
+    }
     if (a.id === 'study') return 'study';
     if (a.id === 'cover') return 'cover';
     return 'ch';
@@ -582,8 +600,10 @@
     syncNav('study');
     if (bodyClass('paged')) setActiveView($('study'));
     if (scroll !== false) {
-      // 宽屏顶栏吸顶，需为其留出空间；移动端顶栏隐藏，沿用较小偏移
-      var offset = window.innerWidth >= 1024 ? 70 : 12;
+      // 顶栏在桌面与移动端均吸顶；按实际高度留出空间，兼容安全区与断点差异
+      var bar = document.querySelector('.topbar');
+      var barH = bar ? bar.getBoundingClientRect().height : 0;
+      var offset = barH > 0 ? barH + 12 : 12;
       var y = $('study').getBoundingClientRect().top + window.scrollY - offset;
       window.scrollTo(0, Math.max(0, y));
     }
@@ -615,6 +635,48 @@
     if (info) info.textContent = '第' + cnNum(currentChapter) + '章 · ' + data.chapters[currentChapter - 1].label;
     $('pPrev').disabled = currentChapter <= 1;
     $('pNext').disabled = currentChapter >= TOTAL;
+  }
+
+  // 沉浸底部顺序链接：封面 → 研读 → 第一章 → …… → 末章
+  function updateFlowNav() {
+    var prev = $('flowPrev'), next = $('flowNext'), info = $('flowInfo');
+    if (!prev || !next || !info) return;
+    var view = currentView();
+    var n = currentChapter;
+    var prevHref, nextHref, prevText, nextText, label;
+    if (view === 'cover') {
+      prevHref = '#cover'; prevText = '封面';
+      nextHref = '#study'; nextText = '研读';
+      label = '封面';
+    } else if (view === 'study') {
+      prevHref = '#cover'; prevText = '封面';
+      nextHref = '#ch-1'; nextText = '第一章';
+      label = '研读';
+    } else {
+      label = '第' + cnNum(n) + '章';
+      if (n > 1) {
+        prevHref = '#ch-' + (n - 1); prevText = '第' + cnNum(n - 1) + '章';
+      } else {
+        prevHref = '#study'; prevText = '研读';
+      }
+      if (n < TOTAL) {
+        nextHref = '#ch-' + (n + 1); nextText = '第' + cnNum(n + 1) + '章';
+      } else {
+        nextHref = '#ch-' + n; nextText = '末章';
+      }
+    }
+    prev.setAttribute('href', prevHref);
+    next.setAttribute('href', nextHref);
+    prev.textContent = '← ' + prevText;
+    next.textContent = nextText + ' →';
+    info.textContent = label;
+    var prevBound = view === 'cover', nextBound = view === 'ch' && n >= TOTAL;
+    prev.classList.toggle('flow-bound', prevBound);
+    next.classList.toggle('flow-bound', nextBound);
+    prev.setAttribute('aria-disabled', prevBound ? 'true' : 'false');
+    next.setAttribute('aria-disabled', nextBound ? 'true' : 'false');
+    prev.tabIndex = prevBound ? -1 : 0;
+    next.tabIndex = nextBound ? -1 : 0;
   }
 
   function syncNav(view) {
@@ -740,6 +802,7 @@
     return true;
   }
   function showNav() {
+    if (preserveImmersiveNav) return;
     document.body.classList.remove('nav-hidden');
   }
   function hideNav(force) {
@@ -812,6 +875,7 @@
         lsSet(LS_LAST, String(best));
         markRead(best);
         syncTocMarks();
+        updateFlowNav();
         scrollSidebarTo(best);
       }
     });
@@ -990,7 +1054,9 @@
     }
     else { showCover(); }
     syncTocMarks();
+    updateFlowNav();
     scrollSidebarTo(currentChapter);
+    preserveImmersiveNav = false;
   }
 
   // ----------------------------------------------------------- bind ------
@@ -1040,6 +1106,7 @@
         var href = a.getAttribute('href');
         if (/^#(ch-\d+|study|cover)$/.test(href)) {
           e.preventDefault();
+          if (a.closest('#flowNav')) preserveImmersiveNav = true;
           openToc(false);
           location.hash = href;
         }
@@ -1049,6 +1116,7 @@
 
     var map = {
       homeBtn: function () { location.hash = '#cover'; },
+      bnSiteHome: function () { location.href = '/'; },
       bnHome: function () { location.hash = '#cover'; },
       studyBtn: function () { location.hash = '#study'; },
       bnStudy: function () { location.hash = '#study'; },
@@ -1070,6 +1138,14 @@
       focusBtn: toggleFocus,
       focusBtn2: toggleFocus,
       focusExit: toggleFocus,
+      flowExit: function () {
+        if (bodyClass('immersive')) {
+          toggleFocus();
+          if (document.body.classList.contains('nav-hidden')) showNav();
+        } else {
+          showNav();
+        }
+      },
       palSwatches: setPalFromClick,
       resumeBtn: function () { showChapter(parseInt(lsGet(LS_LAST) || '1', 10) || 1); location.hash = '#ch-' + (parseInt(lsGet(LS_LAST) || '1', 10) || 1); },
       jumpBtn: function () { showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },

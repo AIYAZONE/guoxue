@@ -208,14 +208,14 @@ body.no-py ruby rt{display:none}
   .pager .pager-info{font-size:12px;letter-spacing:0;line-height:1.6}
   .pager .plabel{display:none}
 }
-/* 窄屏（含平板）：导航移到底部 tab 栏；顶栏直接隐藏，最大化正文可视面积 */
+/* 窄屏（含平板）：导航统一走底部 tab 栏，不叠加吸顶 Header */
 @media (max-width:1023px){
   .desk-only{display:none}
   .top-actions .nav-btn{display:none}
   .bottom-nav{display:flex}
-  /* 顶栏在移动端直接隐藏：主导航已由底部固定 tab 栏承载，顶栏孤零品牌名无信息量 */
+  /* 顶栏在移动端隐藏：首页入口并入底部导航，避免两处固定栏叠加 */
   .topbar{display:none}
-  /* 跳转锚点时不再为吸顶顶栏预留空间 */
+  /* 跳转锚点时无需为吸顶栏预留空间 */
   .chapter,.study{scroll-margin-top:12px}
   /* 目录抽屉：章号 / 标题 / 共读日期 两行展示，日期常显 */
   .sidebar .toc a{display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:3px;align-items:center;padding:11px 14px;margin-bottom:4px}
@@ -237,7 +237,15 @@ body.no-py ruby rt{display:none}
   /* 翻页条与底栏共用一套沉浸交互：轻点正文一起收起，再点一起展开 */
   .pager{transition:opacity .2s ease,transform .2s ease,visibility 0s}
   body.nav-hidden .pager{opacity:0;visibility:hidden;pointer-events:none;transform:translateY(8px);transition:opacity .2s ease,transform .2s ease,visibility 0s linear .2s}
-  /* 移动端顶栏仅作品牌条，工具入口统一走底部导航，避免与底栏重复 */
+  /* 沉浸态：旧底栏/把手/翻页条收起，改由底部顺序链接承载翻页 */
+  body.immersive .bottom-nav{display:none}
+  body.immersive .nav-handle{display:none}
+  body.immersive .backtop{display:none}
+  body.immersive.paged.view-chapter .pager{display:none}
+  body.immersive .content,body.nav-hidden .content{padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  body.immersive .flow-nav,body.nav-hidden .flow-nav{display:flex;bottom:calc(34px + env(safe-area-inset-bottom,0px))}
+  body.immersive .flow-exit,body.nav-hidden .flow-exit{display:inline-flex}
+  /* 工具入口统一走底部导航，避免重复 */
   #toolsBtn{display:none}
 }
 
@@ -278,7 +286,7 @@ body.no-py ruby rt{display:none}
 .sidebar::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
 
 @media print{
-  .sidebar,.topbar,.backtop,.bottom-nav,.nav-handle,.plan-actions,.share-btn,.det,.pager{display:none}
+  .sidebar,.topbar,.backtop,.bottom-nav,.nav-handle,.plan-actions,.share-btn,.det,.pager,.flow-nav{display:none}
   .layout{display:block}
   body{background:#fff}
   .chapter,.plan,.intro{break-inside:avoid-page;border-color:#ccc}
@@ -670,10 +678,6 @@ body{
 
 /* —— 左侧栏品牌区 —— */
 .sidebar-head{padding:16px 18px 14px;background:var(--card)}
-.sb-back{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:1.2px;color:var(--muted);text-decoration:none;transition:.16s}
-.sb-back .ar{display:inline-block;transition:transform .16s}
-.sb-back:hover{color:var(--accent)}
-.sb-back:hover .ar{transform:translateX(-3px)}
 .sb-id{display:flex;align-items:baseline;gap:9px;margin-top:9px}
 .sb-title{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:30px;line-height:1.15;letter-spacing:4px;color:var(--ink);text-decoration:none;font-weight:600;transition:.16s}
 .sb-title:hover{color:var(--accent-deep)}
@@ -687,6 +691,11 @@ body{
 .crumbs a:hover{color:var(--accent)}
 .crumbs .sep{opacity:.45}
 .crumbs .cur{color:var(--ink);letter-spacing:2px}
+.crumbs .home-link{display:inline-flex;align-items:center;gap:8px;flex:none;color:var(--ink);font-size:13.5px;letter-spacing:.5px;font-weight:600;text-decoration:none;transition:color .16s}
+.crumbs .home-link:hover{color:var(--accent-deep)}
+.crumbs .home-mark{flex:none;width:24px;height:24px;border-radius:6px;background:var(--accent);color:var(--on-accent);display:inline-flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:14px;line-height:1;box-shadow:inset 0 -1px 0 rgba(0,0,0,.1);transition:background .16s}
+.crumbs .home-link:hover .home-mark{background:var(--accent-deep)}
+.crumbs .home-name{white-space:nowrap}
 .top-actions .btn{border-radius:8px;font-size:13.5px;padding:6px 13px;border-color:var(--line);color:var(--soft);background:transparent}
 .top-actions .btn:hover{background:var(--card);color:var(--accent);border-color:var(--accent)}
 .top-actions .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -744,12 +753,7 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
 
 /* ========== 侧栏：书签式头部 + 研读入口 + 目录独立滚动 ========== */
 .sidebar-head{padding:20px 14px 17px;background:var(--card);border-bottom:1px solid var(--line)}
-.sb-back{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;letter-spacing:.6px;color:var(--muted);text-decoration:none;transition:color .16s}
-.sb-back .ar{font-size:12px;line-height:1;transition:transform .16s}
-.sb-back:hover{color:var(--accent)}
-.sb-back:hover .ar{transform:translateX(-3px)}
-
-.sb-book{display:flex;align-items:center;gap:12px;margin-top:14px}
+.sb-book{display:flex;align-items:center;gap:12px;margin-top:0}
 .sb-seal{flex:none;width:44px;height:44px;border-radius:10px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi",serif;font-size:23px;line-height:1;box-shadow:inset 0 -1px 0 rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.12)}
 .sb-text{min-width:0}
 .sb-title{display:block;font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:26px;line-height:1.24;letter-spacing:2px;color:var(--ink);text-decoration:none;font-weight:600;transition:color .16s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -799,7 +803,7 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
 
 /* 减少动效偏好：沉浸收展直接切换 */
 @media (prefers-reduced-motion:reduce){
-  .bottom-nav,.backtop,.nav-handle span,.pager{transition:none!important}
+  .bottom-nav,.backtop,.nav-handle span,.pager,.flow-nav,.flow-link{transition:none!important}
 }
 
 /* ================================================================
@@ -807,6 +811,16 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
    —— 移动端的沉浸交互已由「轻点正文收展底栏」承担，此处专供 ≥1024px
    ================================================================ */
 .focus-exit{display:none}
+
+/* 沉浸底部顺序链接：平时不占位，只在沉浸态浮现 */
+.flow-nav{display:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:121;align-items:center;gap:10px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--soft);font-family:inherit;font-size:12px;letter-spacing:.4px;box-shadow:0 6px 20px rgba(0,0,0,.08);opacity:.72;transition:opacity .18s,border-color .18s,color .18s}
+.flow-nav:hover{opacity:1;border-color:var(--accent)}
+.flow-link{color:var(--soft);text-decoration:none;padding:3px 8px;border-radius:999px;white-space:nowrap;transition:color .15s,background .15s}
+.flow-link:hover{color:var(--accent-deep);background:var(--accent-bg)}
+.flow-link.flow-bound{opacity:.42;pointer-events:none}
+.flow-info{color:var(--muted);font-size:11px;white-space:nowrap}
+.flow-exit{display:none;align-items:center;font-family:inherit;font-size:11px;color:var(--muted);background:transparent;border:0;border-left:1px solid var(--line);padding:3px 2px 3px 8px;cursor:pointer;white-space:nowrap}
+.flow-exit:hover{color:var(--accent-deep)}
 
 @media (min-width:1024px){
   /* 隐去导航外壳，正文独占视口 */
@@ -829,6 +843,9 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
     opacity:.45;transition:opacity .18s,border-color .18s,color .18s;
   }
   body.immersive .focus-exit:hover{opacity:1;border-color:var(--accent);color:var(--accent-deep)}
+  /* 沉浸态统一用底部顺序链接翻页，章末翻页条不再重复出现 */
+  body.immersive .flow-nav{display:flex}
+  body.immersive.paged.view-chapter .pager{display:none}
 }
 
 /* Hallmark · component: companion-reader · PC 版心铺满 + 研读页视觉对齐

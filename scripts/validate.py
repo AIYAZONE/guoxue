@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """校验 data.json 完整性：章数、tabs、译文行数、安心签/省察问题、meta 字段。"""
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -24,6 +25,22 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
     if not book['anshen'] and name != 'changduanjing':
         errs.append('缺安心签')
     nsh = len(book['shengq'])
+    if name == 'zhongyong' and not all(c.get('reading') for c in chs):
+        errs.append('中庸未全章接入 reading 伴读排版')
+    if name == 'zhongyong':
+        study_path = d / 'study.html'
+        study = study_path.read_text(encoding='utf-8') if study_path.exists() else ''
+        if re.search(r'href="#ch-[一二三四五六七八九十]+"', study):
+            errs.append('study.html 仍有中文数字章节锚点')
+        texts = []
+        for c in chs:
+            texts.extend(c.get('paras', []))
+            texts.extend(r.get('src', '') for r in c.get('panels', {}).get('yi', []))
+        for t in texts:
+            if re.search(r'<ruby[^>]*>中<rt>zhòng</rt></ruby>庸', t):
+                errs.append('“中庸”的“中”误标为 zhòng')
+            if re.search(r'<ruby[^>]*>知<rt>zhì</rt></ruby>[之人天耻新味远风微斯所]', t):
+                errs.append('“知”作知道/了解义时误标为 zhì')
     if not (d / 'study.html').exists() or (d / 'study.html').stat().st_size < 1000:
         errs.append('study.html 缺失或过小')
     if not (d / 'favicon.svg').exists():
@@ -57,6 +74,13 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
             for key in ('guide', 'paragraphs', 'deepDive', 'commentaries', 'practice', 'resonance'):
                 if key not in reading:
                     errs.append(f'ch{n} 伴读结构缺 {key}')
+            if name == 'zhongyong':
+                titles = [s.get('title', '') for s in reading.get('deepDive', {}).get('sections', [])]
+                for label in ('程朱理学', '陆王心学', '现代视界', '吴大哥'):
+                    if not any(t.startswith(label) for t in titles):
+                        errs.append(f'ch{n} 深读缺 {label} 融合小节')
+                if not any(x.get('title') == '生活启发' for x in reading.get('resonance', [])):
+                    errs.append(f'ch{n} 现代处境缺生活启发')
             guide = reading.get('guide', {})
             if guide and not guide.get('oneLine'):
                 errs.append(f'ch{n} 导读缺一句话')
