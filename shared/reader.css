@@ -826,6 +826,8 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
   /* 隐去导航外壳，正文独占视口 */
   body.immersive .sidebar{display:none}
   body.immersive .topbar{display:none}
+  /* 沉浸态正文独占视口，右下回顶箭头一并隐藏（窄屏规则同 243 行） */
+  body.immersive .backtop{display:none}
   /* 阅读区适度加宽：宽屏沉浸时不再挤成窄条，同时保持版心居中 */
   body.immersive .layout{max-width:1320px}
   body.immersive .wrap{max-width:1040px}

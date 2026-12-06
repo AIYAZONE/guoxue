@@ -38,14 +38,14 @@ SHELL = '''<!DOCTYPE html>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<link rel="stylesheet" href="/shared/reader.css?v=27">
+<link rel="stylesheet" href="/shared/reader.css?v=28">
 <link rel="stylesheet" href="/shared/palette.css?v=6">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/pwa.css">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/reader.js?v=27" defer></script>
+<script src="/shared/reader.js?v=28" defer></script>
 </head>
 <body data-book="{key}">
 <div id="appLoading">载 入 中 …</div>

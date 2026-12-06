@@ -848,6 +848,9 @@
     if (barRaf) return;
     barRaf = requestAnimationFrame(function () {
       barRaf = null;
+      // 超长页面滚动超过约 1.5 屏后显示「回到顶部」箭头（分页/连续模式均走此函数）
+      var bt = $('backtop');
+      if (bt) bt.classList.toggle('show', window.scrollY > 600);
       var bar = $('readbar');
       if (!bar) return;
       var h = document.documentElement.scrollHeight - window.innerHeight;
