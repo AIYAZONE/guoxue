@@ -86,7 +86,7 @@ a{color:inherit}
 
 /* ── 书架：书封直接落在纸面上，信息只保留一行 ── */
 .container{width:100%;max-width:1100px;margin:0 auto;padding:0 24px}
-.grid{display:grid;grid-template-columns:1fr;gap:30px 24px;padding-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 24px;padding-bottom:16px}
 @media (min-width:700px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media (min-width:1040px){.grid{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1360px){.container{max-width:1240px}.grid{grid-template-columns:repeat(4,1fr)}}
@@ -190,8 +190,17 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .resume{margin-bottom:4px}
   .filter-bar{padding:20px 12px 24px}
   .filter-bar button{padding:5px 14px;font-size:12.5px}
-  .grid{gap:24px 14px;padding-bottom:12px}
-  .card-cover-link,.sk-cover{max-width:210px;margin-bottom:12px}
+  .grid{gap:16px 12px;padding-bottom:12px}
+  .card-cover-link,.sk-cover{max-width:none;margin-bottom:10px}
+  .card .card-foot{flex-direction:column;align-items:center;gap:2px;padding:0}
+  .card-meta{font-size:11px;max-width:100%}
+  .card .go{font-size:12px}
+  .shelf-card .bc-title{font-size:clamp(22px,6.4vw,30px);margin:10% 0 6%}
+  .shelf-card .bc-eyebrow{font-size:7.5px}
+  .shelf-card .bc-latin{font-size:8px}
+  .shelf-card .bc-sub{font-size:8.5px}
+  .shelf-card .bc-imprint{font-size:6.5px;margin-top:6px;padding-top:5px}
+  .shelf-card .bc-mark{width:15px;height:15px;font-size:9px}
   .benefits{margin-top:40px}
   .benefits-inner{grid-template-columns:1fr}
   .benefits h2{letter-spacing:3px}
