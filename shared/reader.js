@@ -400,9 +400,9 @@
   }
 
   function readingTextHtml(c) {
-    var r = c.reading, ids = [], body = '';
+    var rr = normalizeReading(c), ids = [], body = '';
     for (var i = 0; i < c.paras.length; i++) {
-      var tr = r.translations[i] || '', nt = r.notes[i] || '';
+      var tr = rr.paragraphs[i].translation, nt = rr.paragraphs[i].notes;
       var noteId = 'reading-note-' + c.n + '-' + i;
       if (!tr && !nt) {
         body += '<div class="reading-paragraph"><p>' + c.paras[i] + '</p></div>';

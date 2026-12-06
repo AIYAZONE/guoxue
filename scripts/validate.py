@@ -24,10 +24,12 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
             errs.append(f'meta 缺 {f}')
     if not book['anshen'] and name != 'changduanjing':
         errs.append('缺安心签')
+    meta = book['meta']
     nsh = len(book['shengq'])
-    if name == 'zhongyong' and not all(c.get('reading') for c in chs):
-        errs.append('中庸未全章接入 reading 伴读排版')
-    if name == 'zhongyong':
+    if meta.get('requireReading') and not all(c.get('reading') for c in chs):
+        errs.append(f'{name} 未全章接入 reading 伴读排版')
+    pron = meta.get('pronunciationChecks', [])
+    if pron:
         study_path = d / 'study.html'
         study = study_path.read_text(encoding='utf-8') if study_path.exists() else ''
         if re.search(r'href="#ch-[一二三四五六七八九十]+"', study):
@@ -37,10 +39,9 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
             texts.extend(c.get('paras', []))
             texts.extend(r.get('src', '') for r in c.get('panels', {}).get('yi', []))
         for t in texts:
-            if re.search(r'<ruby[^>]*>中<rt>zhòng</rt></ruby>庸', t):
-                errs.append('“中庸”的“中”误标为 zhòng')
-            if re.search(r'<ruby[^>]*>知<rt>zhì</rt></ruby>[之人天耻新味远风微斯所]', t):
-                errs.append('“知”作知道/了解义时误标为 zhì')
+            for rule in pron:
+                if re.search(rule['pattern'], t):
+                    errs.append(rule['message'])
     if not (d / 'study.html').exists() or (d / 'study.html').stat().st_size < 1000:
         errs.append('study.html 缺失或过小')
     if not (d / 'favicon.svg').exists():
@@ -74,13 +75,17 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
             for key in ('guide', 'paragraphs', 'deepDive', 'commentaries', 'practice', 'resonance'):
                 if key not in reading:
                     errs.append(f'ch{n} 伴读结构缺 {key}')
-            if name == 'zhongyong':
+            dd_labels = meta.get('requiredDeepDiveLabels', [])
+            dd_exempt = set(meta.get('deepDiveLabelExempt', []))
+            if dd_labels and n not in dd_exempt:
                 titles = [s.get('title', '') for s in reading.get('deepDive', {}).get('sections', [])]
-                for label in ('程朱理学', '陆王心学', '现代视界', '吴大哥'):
+                for label in dd_labels:
                     if not any(t.startswith(label) for t in titles):
                         errs.append(f'ch{n} 深读缺 {label} 融合小节')
-                if not any(x.get('title') == '生活启发' for x in reading.get('resonance', [])):
-                    errs.append(f'ch{n} 现代处境缺生活启发')
+            rr_titles = meta.get('requiredResonanceTitles', [])
+            for rt in rr_titles:
+                if not any(x.get('title') == rt for x in reading.get('resonance', [])):
+                    errs.append(f'ch{n} 现代处境缺 {rt}')
             guide = reading.get('guide', {})
             if guide and not guide.get('oneLine'):
                 errs.append(f'ch{n} 导读缺一句话')
@@ -117,6 +122,8 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
                     errs.append(f'ch{n} 省察问题段落锚点越界')
             if any(not x.get('title') or not x.get('scene') for x in reading.get('resonance', [])):
                 errs.append(f'ch{n} 现代处境卡缺标题或情境')
+            if meta.get('requireResonance') and not reading.get('resonance'):
+                errs.append(f'ch{n} 现代处境为空')
 
         if not yi and not (name == 'changduanjing' and not pan.get('yi')):
             errs.append(f'ch{n} 缺译文')

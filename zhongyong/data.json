@@ -9,7 +9,20 @@
   "sidebar_foot": "一天一章 · 三十三天<br>文本据朱熹《中庸章句》三十三章<br>虚线标注的字为通假 / 异读，点按可看说明",
   "footer": "\n        <p>文本依据：朱熹《四书章句集注 · 中庸章句》三十三章，并与《礼记·中庸》原文交叉校对。</p>\n        <p>中庸共读 · 一天一章 · 三十三天</p>\n        <p class=\"hub-foot\"><a href=\"https://guoxue.aiyazone.com\">📚 国学经典共读 · 更多经典 →</a></p>\n      ",
   "favchar": "中",
-  "showGuideLead": true
+  "showGuideLead": true,
+  "requireReading": true,
+  "pronunciationChecks": [
+   {
+    "pattern": "<ruby[^>]*>中<rt>zhòng</rt></ruby>庸",
+    "message": "“中庸”的“中”误标为 zhòng"
+   },
+   {
+    "pattern": "<ruby[^>]*>知<rt>zhì</rt></ruby>[之人天耻新味远风微斯所]",
+    "message": "“知”作知道/了解义时误标为 zhì"
+   }
+  ],
+  "requiredDeepDiveLabels": ["程朱理学", "陆王心学", "现代视界", "吴大哥"],
+  "requiredResonanceTitles": ["生活启发"]
  },
  "vars": {
   "LS_KEY": "zhongyong_start_v1",

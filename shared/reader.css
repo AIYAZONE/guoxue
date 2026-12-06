@@ -886,8 +886,8 @@ html,body{overflow-x:clip}
 .deep-dive .cgrid{gap:12px}
 .deep-dive .concept{padding:14px 16px}
 .deep-dive .sheng li{margin-bottom:10px;font-size:15px}
-.deep-notes .reading-notebook{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 14px;font:inherit;font-size:15.5px;line-height:1.95;min-height:180px;resize:vertical;color:var(--ink);min-width:0;scroll-margin-top:90px}
-.deep-notes .reading-notebook:focus{outline:none;border-color:var(--accent-deep)}
+.deep-dive .reading-notebook{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 14px;font:inherit;font-size:15.5px;line-height:1.95;min-height:180px;resize:vertical;color:var(--ink);min-width:0;scroll-margin-top:90px}
+.deep-dive .reading-notebook:focus{outline:none;border-color:var(--accent-deep)}
 .reading-notebook::placeholder{color:var(--muted)}
 .reading-note-label{display:block;font-size:12px;color:var(--soft);margin-bottom:10px}
 .reading-note-meta{display:flex;justify-content:space-between;gap:16px;font-size:11px;line-height:1.7;color:var(--muted);margin-top:10px}
