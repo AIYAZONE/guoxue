@@ -1029,7 +1029,7 @@
     syncSwitch('pyBtn', on, '开', '关');
   }
 
-  // 沉浸阅读（宽屏）：隐去侧栏与顶栏，只留当前正文，靠浮动入口 / Esc 退出
+  // 沉浸阅读：隐去导航外壳，只留当前正文；支持时同步进入浏览器全屏
   function applyFocus() {
     var on = lsGet(LS_FOCUS) === 'on';
     document.body.classList.toggle('immersive', on);
@@ -1037,9 +1037,52 @@
     if (b) { b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     syncSwitch('focusBtn2', on, '开启', '关闭');
   }
-  function toggleFocus() {
-    lsSet(LS_FOCUS, lsGet(LS_FOCUS) === 'on' ? 'off' : 'on');
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function enterFullscreenSafe() {
+    if (isFullscreen()) return;
+    var el = document.documentElement;
+    var fn = el && (el.requestFullscreen || el.webkitRequestFullscreen);
+    if (typeof fn !== 'function') {
+      toast('当前浏览器不支持全屏，已使用沉浸阅读');
+      return;
+    }
+    try {
+      var p = fn.call(el);
+      if (p && typeof p.catch === 'function') {
+        p.catch(function () { toast('当前浏览器不支持全屏，已使用沉浸阅读'); });
+      }
+    } catch (e) {
+      toast('当前浏览器不支持全屏，已使用沉浸阅读');
+    }
+  }
+  function exitFullscreenSafe() {
+    if (!isFullscreen()) return;
+    var fn = document.exitFullscreen || document.webkitExitFullscreen;
+    if (typeof fn !== 'function') return;
+    try {
+      var p = fn.call(document);
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+  function onFullscreenChange() {
+    // Esc 被浏览器截获、F11 或系统手势退出全屏时，同步收掉沉浸态
+    if (!isFullscreen() && lsGet(LS_FOCUS) === 'on') setFocus(false);
+  }
+  function setFocus(on, opts) {
+    opts = opts || {};
+    var next = !!on;
+    lsSet(LS_FOCUS, next ? 'on' : 'off');
     applyFocus();
+    if (next) {
+      if (opts.requestFullscreen) enterFullscreenSafe();
+    } else {
+      exitFullscreenSafe();
+    }
+  }
+  function toggleFocus(opts) {
+    setFocus(lsGet(LS_FOCUS) !== 'on', opts);
   }
 
   // -------------------------------------------------------- export -------
@@ -1187,8 +1230,8 @@
       tocBackdrop: function () { openToc(false); },
       themeBtn: toggleTheme,
       themeBtn2: toggleTheme,
-      focusBtn: toggleFocus,
-      focusBtn2: toggleFocus,
+      focusBtn: function () { toggleFocus({ requestFullscreen: true }); },
+      focusBtn2: function () { toggleFocus({ requestFullscreen: true }); },
       focusExit: toggleFocus,
       flowExit: function () {
         if (bodyClass('immersive')) {
@@ -1264,8 +1307,8 @@
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
         var tp = $('toolsPanel');
-        if (tp && tp.classList.contains('open')) { openTools(false); return; }
-        if (document.body.classList.contains('toc-open')) { openToc(false); return; }
+        if (tp && tp.classList.contains('open')) { openTools(false); e.preventDefault(); e.stopImmediatePropagation(); return; }
+        if (document.body.classList.contains('toc-open')) { openToc(false); e.preventDefault(); e.stopImmediatePropagation(); return; }
         if (bodyClass('immersive')) { toggleFocus(); return; }
         return;
       }
@@ -1274,6 +1317,8 @@
       if (e.key === 'ArrowRight') { showChapter(currentChapter + 1); location.hash = '#ch-' + currentChapter; }
     });
 
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
     window.addEventListener('scroll', onScrollSpy, { passive: true });
     window.addEventListener('hashchange', route);
     document.addEventListener('pointerdown', onTapStart, true);
