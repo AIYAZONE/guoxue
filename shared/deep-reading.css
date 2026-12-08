@@ -501,12 +501,12 @@ body.companion-open .companion-panel{display:flex}
   body.companion-open.immersive .companion-panel{display:none}
 }
 @media (min-width:1024px) and (max-width:1360px){
-  body.companion-open .sidebar{flex:0 0 240px;width:240px}
+  body.companion-open:not(.sb-collapsed) .sidebar{flex:0 0 240px;width:240px}
   body.companion-open .companion-panel{flex:0 0 330px;width:330px}
-  body.companion-open .topbar-inner{padding:0 12px;gap:8px}
-  body.companion-open .crumbs .home-name{display:none}
-  body.companion-open .top-actions{gap:4px}
-  body.companion-open .top-actions .btn{padding:5px 8px;font-size:12.5px}
+  body.companion-open:not(.sb-collapsed) .topbar-inner{padding:0 12px;gap:8px}
+  body.companion-open:not(.sb-collapsed) .crumbs .home-name{display:none}
+  body.companion-open:not(.sb-collapsed) .top-actions{gap:4px}
+  body.companion-open:not(.sb-collapsed) .top-actions .btn{padding:5px 8px;font-size:12.5px}
 }
 
 /* —— 移动端底部两段式上滑抽屉 —— */

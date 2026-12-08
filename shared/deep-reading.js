@@ -22,8 +22,8 @@
     companionOpen: false,
     sheetFull: false,
     compareTarget: null, // { bookKey, chapterN, paraIndex, collapsed, showTr }
-    comparePrevSidebarCollapsed: null,
-    sidebarTouchedInCompare: false,
+    panelPrevSidebarCollapsed: null,
+    sidebarTouchedInAutoPanel: false,
     draftQuote: '',
     sentencePickKey: null, // "book:ch:para"
     echoQuery: '',
@@ -565,12 +565,43 @@
     if (state.companionOpen) renderCompanion();
   }
 
+  function enterAutoCollapsedSidebar(explicitPrev) {
+    if (isMobile()) return;
+    if (state.panelPrevSidebarCollapsed === null) {
+      state.sidebarTouchedInAutoPanel = false;
+      if (typeof explicitPrev === 'boolean') {
+        state.panelPrevSidebarCollapsed = explicitPrev;
+      } else if (window.GuoxueReader && window.GuoxueReader.isSidebarCollapsed) {
+        state.panelPrevSidebarCollapsed = window.GuoxueReader.isSidebarCollapsed();
+      } else {
+        state.panelPrevSidebarCollapsed = false;
+      }
+    }
+    if (!state.sidebarTouchedInAutoPanel && window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
+      window.GuoxueReader.setSidebarCollapsed(true, { persist: false });
+    }
+  }
+
+  function maybeRestoreAutoCollapsedSidebar() {
+    if (state.companionOpen || state.compareTarget) return;
+    if (!isMobile() && !state.sidebarTouchedInAutoPanel && state.panelPrevSidebarCollapsed !== null) {
+      if (window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
+        window.GuoxueReader.setSidebarCollapsed(state.panelPrevSidebarCollapsed, { persist: false });
+      }
+    }
+    state.panelPrevSidebarCollapsed = null;
+    state.sidebarTouchedInAutoPanel = false;
+  }
+
   function setCompanionOpen(open) {
     var next = !!open;
+    if (next) {
+      enterAutoCollapsedSidebar();
+    }
+    state.companionOpen = next;
     if (next && !isMobile() && state.compareTarget) {
       closeCompare();
     }
-    state.companionOpen = next;
     document.body.classList.toggle('companion-open', state.companionOpen);
     var snapBtn = $('cpSnapBtn');
     if (snapBtn) snapBtn.style.display = isMobile() ? 'inline-flex' : 'none';
@@ -578,6 +609,7 @@
       state.sheetFull = false;
       var p = $('companionPanel');
       if (p) p.classList.remove('is-full');
+      maybeRestoreAutoCollapsedSidebar();
     }
   }
 
@@ -649,6 +681,7 @@
     if (state.activeTab === 'probe') renderProbeTab(body, ctx);
     else if (state.activeTab === 'echo') renderEchoTab(body, ctx);
     else renderNoteTab(body, ctx);
+    body.scrollTop = 0;
   }
 
   function renderProbeTab(body, ctx) {
@@ -796,24 +829,8 @@
     opts = opts || {};
     if (!bookKey) return;
 
-    var isFreshOpen = !state.compareTarget;
-    if (isFreshOpen) {
-      state.sidebarTouchedInCompare = false;
-      if (typeof opts.prevSidebarCollapsed === 'boolean') {
-        state.comparePrevSidebarCollapsed = opts.prevSidebarCollapsed;
-      } else if (window.GuoxueReader && window.GuoxueReader.isSidebarCollapsed) {
-        state.comparePrevSidebarCollapsed = window.GuoxueReader.isSidebarCollapsed();
-      } else {
-        state.comparePrevSidebarCollapsed = false;
-      }
-    }
-
-    if (state.companionOpen) {
-      setCompanionOpen(false);
-    }
-    if (!isMobile() && window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
-      window.GuoxueReader.setSidebarCollapsed(true, { persist: false });
-    }
+    var explicitPrev = typeof opts.prevSidebarCollapsed === 'boolean' ? opts.prevSidebarCollapsed : undefined;
+    enterAutoCollapsedSidebar(explicitPrev);
 
     var items = Array.isArray(opts.items) && opts.items.length
       ? opts.items
@@ -842,6 +859,9 @@
       collapsed: false,
       showTr: true,
     };
+    if (state.companionOpen) {
+      setCompanionOpen(false);
+    }
     document.body.classList.add('compare-open');
     renderComparePane();
   }
@@ -850,13 +870,7 @@
     if (!state.compareTarget && !document.body.classList.contains('compare-open')) return;
     state.compareTarget = null;
     document.body.classList.remove('compare-open');
-    if (!isMobile() && !state.sidebarTouchedInCompare && state.comparePrevSidebarCollapsed !== null) {
-      if (window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
-        window.GuoxueReader.setSidebarCollapsed(state.comparePrevSidebarCollapsed, { persist: false });
-      }
-    }
-    state.comparePrevSidebarCollapsed = null;
-    state.sidebarTouchedInCompare = false;
+    maybeRestoreAutoCollapsedSidebar();
   }
 
   function renderComparePane() {
@@ -1250,7 +1264,9 @@
     focusParagraph(bookKey, chN, paraIdx, { tab: 'note', open: true });
     setTimeout(function () {
       var ta = $('cpNoteInput');
-      if (ta) ta.focus();
+      if (ta) {
+        try { ta.focus({ preventScroll: true }); } catch (e) { ta.focus(); }
+      }
     }, 80);
   }
 
@@ -1420,7 +1436,10 @@
             var pos = e.target.selectionStart;
             renderCompanion();
             var inp = $('cpEchoSearch');
-            if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (err) {} }
+            if (inp) {
+              try { inp.focus({ preventScroll: true }); } catch (err) { inp.focus(); }
+              try { inp.setSelectionRange(pos, pos); } catch (err) {}
+            }
           }, 180);
         }
       });
@@ -1503,7 +1522,7 @@
                 compareChapterLabel: (curChObj && (curChObj.label || curChObj.title)) || '',
                 compareParaIndex: curPara,
                 reason: state.compareTarget.reason,
-                prevSidebarCollapsed: state.comparePrevSidebarCollapsed,
+                prevSidebarCollapsed: state.panelPrevSidebarCollapsed,
               }));
             } catch (err) {}
             window.location.href = '/' + tgtBook + '/#ch-' + tgtCh;
@@ -1719,7 +1738,7 @@
 
     // 监听手动折叠目录状态
     document.addEventListener('guoxue:sidebarmanual', function () {
-      if (state.compareTarget) state.sidebarTouchedInCompare = true;
+      if (state.companionOpen || state.compareTarget) state.sidebarTouchedInAutoPanel = true;
     });
 
     // 全局 Esc 分层收起（若当前焦点在输入框则先忽略，或仅当在弹窗/抽屉内关闭）
