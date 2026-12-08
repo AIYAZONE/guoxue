@@ -1,0 +1,16 @@
+{
+  "name": "guoxue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "国学经典共读：注音 · 逐句译文 · 多视角解读——让古籍不再难读",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js",
+    "build": "node --check server.js && node --check lib/api-handlers.js && node --check api/cross-index.js && node --check api/ai-config.js && node --check api/socratic.js && node --check shared/reader.js && node --check shared/deep-reading.js",
+    "lint": "node --check server.js && node --check lib/api-handlers.js && node --check api/cross-index.js && node --check api/ai-config.js && node --check api/socratic.js && node --check shared/reader.js && node --check shared/deep-reading.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

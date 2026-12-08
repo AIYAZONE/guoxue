@@ -1,6 +1,6 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v28';
+var VERSION = 'guoxue-v32';
 
 var SHELL = [
   '/',
@@ -14,6 +14,8 @@ var SHELL = [
   '/shared/pwa.css',
   '/shared/pwa.js',
   '/shared/reader.js',
+  '/shared/deep-reading.css',
+  '/shared/deep-reading.js',
   '/assets/cover-textures/wave.svg',
   '/assets/cover-textures/contour.svg',
   '/assets/cover-textures/concentric.svg',
@@ -97,6 +99,7 @@ self.addEventListener('fetch', function (e) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
+  if (/^\/api\//.test(url.pathname)) return;
 
   // 页面导航：网络优先，断网时回退同地址缓存，再退回首页
   if (req.mode === 'navigate') {

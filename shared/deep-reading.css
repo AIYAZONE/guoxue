@@ -1,0 +1,818 @@
+/* ================================================================
+   国学经典共读 · 极简思考与笔记辅助样式
+   - 沿用 palette.css 令牌，无硬编码色值
+   - 默认零正文干扰，仅划词或轻点段落时按需浮现
+   ================================================================ */
+
+/* 首页未加载 reader.css 时兜底按钮样式 */
+.deep-modal .btn,.companion-panel .btn,.compare-pane .btn{
+  font-family:inherit;
+  font-size:13.5px;
+  padding:6px 14px;
+  border:1px solid var(--accent);
+  background:transparent;
+  color:var(--accent);
+  border-radius:6px;
+  cursor:pointer;
+  line-height:1.5;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.deep-modal .btn:hover,.companion-panel .btn:hover,.compare-pane .btn:hover{
+  background:var(--accent);
+  color:var(--on-accent);
+}
+.deep-modal .btn.ghost,.companion-panel .btn.ghost,.compare-pane .btn.ghost{
+  border-color:var(--line-strong);
+  color:var(--soft);
+}
+.deep-modal .btn.ghost:hover,.companion-panel .btn.ghost:hover,.compare-pane .btn.ghost:hover{
+  border-color:var(--soft);
+  background:var(--soft);
+  color:var(--on-accent);
+}
+
+/* —— 侧栏与工具箱入口 —— */
+.sb-notes-nav{
+  width:calc(100% - 28px);
+  margin-top:8px;
+  cursor:pointer;
+  font-family:inherit;
+}
+.sb-card-cnt{
+  font-variant-numeric:tabular-nums;
+  font-size:11.5px;
+  color:var(--accent-deep);
+  font-weight:600;
+  margin-left:4px;
+}
+
+.tp-deep-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:6px;
+  margin-bottom:8px;
+}
+.tp-deep-grid .btn{padding:8px 6px;font-size:12.5px;min-height:40px;white-space:nowrap}
+
+/* —— 章首轻量导读（默认折叠，不抢正文视线） —— */
+.ch-map-slot{margin:0 0 16px}
+.ch-map{
+  border-top:1px dashed var(--line);
+  border-bottom:1px dashed var(--line);
+  padding:9px 2px;
+}
+.ch-map-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.ch-map-lead{
+  font-size:13px;
+  color:var(--soft);
+  line-height:1.65;
+  flex:1;
+  min-width:0;
+}
+.ch-map-lead strong{color:var(--accent-deep);font-weight:600;margin-right:6px}
+.ch-map-toggle{
+  flex:none;
+  font-family:inherit;
+  font-size:12px;
+  color:var(--soft);
+  background:transparent;
+  border:1px solid var(--line);
+  border-radius:6px;
+  padding:3px 10px;
+  min-height:30px;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.ch-map-toggle:hover{border-color:var(--accent);color:var(--accent-deep)}
+.ch-map-nodes{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:stretch;
+  gap:8px;
+  margin-top:10px;
+  padding-top:10px;
+  border-top:1px dashed var(--line);
+}
+.ch-map.is-collapsed .ch-map-nodes{display:none}
+.ch-map-node{
+  flex:1 1 160px;
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  text-align:left;
+  gap:3px;
+  padding:8px 10px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--paper);
+  color:var(--ink);
+  cursor:pointer;
+  font-family:inherit;
+  transition:border-color .15s,background .15s;
+  min-height:44px;
+}
+.ch-map-node:hover,.ch-map-node.active{border-color:var(--accent);background:var(--accent-bg)}
+.ch-map-node-top{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  width:100%;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--accent-deep);
+}
+.ch-map-idx{font-variant-numeric:tabular-nums;opacity:.65;font-size:11.5px}
+.ch-map-node-desc{
+  font-size:12px;
+  line-height:1.55;
+  color:var(--soft);
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+
+/* —— 纯净段落：默认零控件，仅轻点段落或划词时按需浮现 —— */
+.reading-paragraph{
+  position:relative;
+  border-radius:8px;
+  padding:4px 8px;
+  margin:0 -8px 1.05em;
+  transition:background .16s ease;
+}
+.reading-paragraph .para-src{cursor:pointer}
+.reading-paragraph.is-focused{
+  background:color-mix(in srgb,var(--accent-bg) 48%,transparent);
+}
+.reading-paragraph.pulse{
+  animation:paraPulse 1.5s ease;
+}
+@keyframes paraPulse{
+  0%,45%{box-shadow:0 0 0 2px var(--accent);background:var(--accent-bg)}
+  100%{box-shadow:none}
+}
+
+.para-inline-bar{
+  display:none;
+  align-items:center;
+  justify-content:flex-end;
+  gap:6px;
+  flex-wrap:wrap;
+  margin-top:8px;
+  padding-top:6px;
+  border-top:1px dashed var(--line);
+}
+.reading-paragraph.is-focused .para-inline-bar{display:flex}
+.para-act-btn{
+  font-family:inherit;
+  font-size:12.5px;
+  padding:4px 10px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--card);
+  color:var(--soft);
+  cursor:pointer;
+  white-space:nowrap;
+  min-height:32px;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.para-act-btn:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-bg)}
+
+/* 原文划线高亮（保留注音） */
+mark.gx-hl{
+  background:color-mix(in srgb,var(--accent-bg) 85%,transparent);
+  color:inherit;
+  border-bottom:1.5px solid var(--accent);
+  padding:0 1px;
+  border-radius:2px;
+  cursor:pointer;
+}
+mark.gx-hl:hover{background:var(--accent-bg)}
+
+/* 移动端点句摘录模式 */
+.sent-pick-hint{
+  font-size:12.5px;
+  color:var(--accent-deep);
+  background:var(--accent-bg);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:6px 10px;
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+}
+.sent-seg{
+  display:inline;
+  cursor:pointer;
+  border-bottom:1px dashed var(--accent);
+  padding:2px 0;
+  transition:background .15s;
+}
+.sent-seg:hover,.sent-seg:active{background:var(--accent-bg)}
+
+/* 桌面划词浮窗 */
+.sel-popover{
+  position:fixed;
+  z-index:280;
+  display:none;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  background:var(--card);
+  border:1px solid var(--line-strong);
+  border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.14);
+}
+.sel-popover.open{display:flex}
+.sel-popover button{
+  font-family:inherit;
+  font-size:12.5px;
+  padding:6px 11px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:var(--ink);
+  cursor:pointer;
+  white-space:nowrap;
+  min-height:32px;
+}
+.sel-popover button:hover{background:var(--accent-bg);color:var(--accent-deep)}
+
+/* —— 思考与笔记抽屉（桌面右侧栏 / 移动端底部两段式抽屉） —— */
+.companion-backdrop{
+  display:none;
+  position:fixed;
+  inset:0;
+  background:rgba(32,26,18,.35);
+  z-index:245;
+}
+.companion-panel{
+  display:none;
+  background:var(--card);
+  color:var(--ink);
+  flex-direction:column;
+  overflow:hidden;
+}
+body.companion-open .companion-panel{display:flex}
+.cp-grab{
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:8px 0 4px;
+  cursor:pointer;
+}
+.cp-grab span{width:38px;height:4px;border-radius:3px;background:var(--line-strong)}
+.cp-head{
+  flex:none;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:12px 16px;
+  border-bottom:1px solid var(--line);
+}
+.cp-title-wrap{min-width:0;flex:1}
+.cp-title{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:17px;
+  font-weight:600;
+  color:var(--ink);
+  letter-spacing:1px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cp-sub{
+  font-size:11.5px;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.cp-head-acts{display:flex;align-items:center;gap:4px;flex:none}
+.cp-icon-btn{
+  font-family:inherit;
+  font-size:12px;
+  padding:5px 9px;
+  min-height:34px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--paper);
+  color:var(--soft);
+  cursor:pointer;
+  white-space:nowrap;
+}
+.cp-icon-btn:hover{border-color:var(--accent);color:var(--accent-deep)}
+
+.cp-tabs{
+  flex:none;
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:4px;
+  padding:8px 12px;
+  border-bottom:1px solid var(--line);
+  background:var(--paper);
+}
+.cp-tab{
+  font-family:inherit;
+  font-size:13px;
+  padding:7px 4px;
+  min-height:36px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  color:var(--soft);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:background .15s,color .15s,border-color .15s;
+}
+.cp-tab:hover{color:var(--accent-deep)}
+.cp-tab.active{
+  background:var(--card);
+  border-color:var(--line);
+  color:var(--accent-deep);
+  font-weight:600;
+}
+
+.cp-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:14px 16px 24px;
+}
+
+.cp-quote{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:15px;
+  line-height:1.75;
+  color:var(--ink);
+  padding:10px 12px;
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:8px;
+  margin-bottom:14px;
+}
+.cp-sec{margin-bottom:18px;padding-bottom:14px;border-bottom:1px dashed var(--line)}
+.cp-sec:last-child{border-bottom:0;margin-bottom:0}
+.cp-sec-h{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--accent-deep);
+  letter-spacing:.5px;
+  margin-bottom:8px;
+}
+.cp-prose{font-size:14px;line-height:1.85;color:var(--ink);text-align:justify}
+.cp-question{
+  font-size:14.5px;
+  line-height:1.8;
+  color:var(--ink);
+  padding:10px 12px;
+  background:var(--accent-bg);
+  border:1px solid var(--line);
+  border-radius:8px;
+}
+
+.cp-textarea{
+  width:100%;
+  font-family:inherit;
+  font-size:14px;
+  line-height:1.75;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:9px 11px;
+  resize:vertical;
+  min-height:84px;
+}
+.cp-textarea:focus,.cp-input:focus{outline:none;border-color:var(--accent)}
+.cp-input{
+  width:100%;
+  font-family:inherit;
+  font-size:13.5px;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:7px 10px;
+  min-height:38px;
+}
+.cp-btn-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.cp-btn-row .btn{flex:1;min-height:38px;white-space:nowrap}
+
+/* 相关原文列表 */
+.echo-item{
+  padding:12px 0;
+  border-bottom:1px dashed var(--line);
+}
+.echo-item:last-child{border-bottom:0}
+.echo-meta{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:12px;
+  color:var(--muted);
+  margin-bottom:5px;
+}
+.echo-book{color:var(--accent-deep);font-weight:600}
+.echo-src{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:15px;
+  line-height:1.75;
+  color:var(--ink);
+  margin-bottom:4px;
+}
+.echo-tr{font-size:13px;line-height:1.75;color:var(--soft);margin-bottom:8px}
+.echo-acts{display:flex;gap:8px;flex-wrap:wrap}
+.echo-acts .btn{font-size:12px;padding:4px 10px;min-height:34px}
+
+.tag-suggest{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tag-suggest button{
+  font-family:inherit;
+  font-size:11.5px;
+  padding:3px 8px;
+  border:1px dashed var(--line-strong);
+  border-radius:6px;
+  background:transparent;
+  color:var(--soft);
+  cursor:pointer;
+}
+.tag-suggest button:hover{border-color:var(--accent);color:var(--accent-deep)}
+
+.mini-card{
+  padding:11px 12px;
+  border:1px solid var(--line);
+  border-radius:9px;
+  background:var(--paper);
+  margin-bottom:10px;
+}
+.mini-card-quote{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:13.5px;
+  color:var(--soft);
+  margin-bottom:4px;
+}
+.mini-card-note{font-size:13.5px;line-height:1.75;color:var(--ink)}
+.mini-card-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:6px;
+  font-size:11.5px;
+  color:var(--muted);
+}
+.mini-card-del{
+  font-family:inherit;
+  font-size:11.5px;
+  border:0;
+  background:transparent;
+  color:var(--muted);
+  cursor:pointer;
+  padding:2px 6px;
+}
+.mini-card-del:hover{color:var(--accent-deep)}
+
+/* —— 桌面三栏伴读适配 —— */
+@media (min-width:1024px){
+  body.companion-open .layout{max-width:1540px}
+  body.companion-open .companion-panel{
+    flex:0 0 370px;
+    width:370px;
+    position:sticky;
+    top:0;
+    height:100vh;
+    border-left:1px solid var(--line);
+    z-index:40;
+  }
+  body.companion-open.immersive .companion-panel{display:none}
+}
+@media (min-width:1024px) and (max-width:1360px){
+  body.companion-open .sidebar{flex:0 0 240px;width:240px}
+  body.companion-open .companion-panel{flex:0 0 330px;width:330px}
+  body.companion-open .topbar-inner{padding:0 12px;gap:8px}
+  body.companion-open .crumbs .home-name{display:none}
+  body.companion-open .top-actions{gap:4px}
+  body.companion-open .top-actions .btn{padding:5px 8px;font-size:12.5px}
+}
+
+/* —— 移动端底部两段式上滑抽屉 —— */
+@media (max-width:1023px){
+  body.companion-open .companion-backdrop{display:block}
+  body.companion-open .companion-panel{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    z-index:260;
+    height:56dvh;
+    max-height:92dvh;
+    border-radius:18px 18px 0 0;
+    border-top:1px solid var(--line-strong);
+    box-shadow:0 -10px 36px rgba(0,0,0,.22);
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    transition:height .22s cubic-bezier(.16,1,.3,1);
+  }
+  body.companion-open .companion-panel.is-full{height:88dvh}
+  .cp-grab{display:flex}
+  .ch-map-nodes{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    padding-bottom:4px;
+  }
+  .ch-map-node{flex:0 0 210px}
+  .para-act-btn{min-height:42px;padding:6px 12px;font-size:13px}
+}
+
+/* —— 双端同屏对照 —— */
+.compare-pane{
+  display:none;
+  background:var(--card);
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:hidden;
+}
+body.compare-open .compare-pane{display:flex;flex-direction:column}
+.cmp-bar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:10px 14px;
+  background:var(--paper);
+  border-bottom:1px solid var(--line);
+  flex-wrap:wrap;
+}
+.cmp-head-meta{
+  flex:1 1 180px;
+  min-width:0;
+}
+.cmp-head-title{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:15.5px;
+  font-weight:600;
+  color:var(--ink);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  line-height:1.35;
+}
+.cmp-head-sub{
+  font-size:11.5px;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  line-height:1.4;
+}
+.cmp-head-acts{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  flex:none;
+}
+.cmp-match-nav{
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  margin-right:2px;
+}
+.cmp-match-cnt{
+  font-size:11.5px;
+  font-variant-numeric:tabular-nums;
+  color:var(--muted);
+  padding:0 3px;
+  white-space:nowrap;
+}
+.cmp-body{
+  padding:18px 20px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  flex:1 1 auto;
+}
+.cmp-ch-title{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:20px;
+  margin-bottom:14px;
+  color:var(--ink);
+  padding-bottom:10px;
+  border-bottom:1px dashed var(--line);
+}
+.cmp-para{margin-bottom:14px;font-size:16.5px;line-height:1.95;color:var(--ink)}
+.cmp-para.is-target{
+  background:var(--accent-bg);
+  padding:8px 10px;
+  border-radius:8px;
+}
+.cmp-tr{margin-top:4px;font-size:13.5px;line-height:1.8;color:var(--soft)}
+
+@media (min-width:1024px){
+  body.compare-open .layout{max-width:1440px}
+  body.compare-open .topbar-inner{max-width:1360px}
+  body.compare-open .wrap{max-width:1360px}
+  body.compare-open .compare-workspace{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:24px;
+    align-items:start;
+    padding-top:20px;
+  }
+  body.compare-open .compare-main .chapter:first-child,
+  body.compare-open.paged .compare-main .chapter.active-view,
+  body.compare-open .compare-main .cover,
+  body.compare-open .compare-main .study{
+    margin-top:0;
+  }
+  body.compare-open .compare-pane{
+    position:sticky;
+    top:68px;
+    max-height:calc(100vh - 86px);
+  }
+  body.compare-open.sb-collapsed .cmp-bar{flex-wrap:nowrap}
+}
+@media (max-width:1023px){
+  body.compare-open .compare-pane{
+    position:sticky;
+    top:0;
+    z-index:75;
+    margin:8px 0 12px;
+    max-height:42dvh;
+    box-shadow:0 6px 22px rgba(0,0,0,.12);
+    border-color:var(--line-strong);
+  }
+  body.compare-open .compare-pane.is-collapsed{max-height:none}
+  body.compare-open .compare-pane.is-collapsed .cmp-body{display:none}
+}
+
+/* —— 全站模态框（我的笔记 & 主题索引） —— */
+.deep-modal-mask{
+  position:fixed;
+  inset:0;
+  z-index:350;
+  background:rgba(28,22,15,.48);
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:18px;
+}
+.deep-modal-mask.open{display:flex}
+.deep-modal{
+  width:100%;
+  max-width:920px;
+  max-height:88dvh;
+  background:var(--card);
+  color:var(--ink);
+  border:1px solid var(--line-strong);
+  border-radius:16px;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  box-shadow:0 20px 60px rgba(0,0,0,.25);
+}
+.dm-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  padding:14px 18px;
+  border-bottom:1px solid var(--line);
+  background:var(--paper);
+}
+.dm-title{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:21px;
+  letter-spacing:2px;
+  color:var(--ink);
+}
+.dm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dm-toolbar{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+  padding:10px 18px;
+  border-bottom:1px solid var(--line);
+  background:var(--card);
+}
+.dm-toolbar input,.dm-toolbar select{
+  font-family:inherit;
+  font-size:13px;
+  padding:6px 10px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--paper);
+  color:var(--ink);
+  min-height:36px;
+}
+.dm-toolbar input{flex:1 1 180px}
+.dm-body{
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  padding:16px 18px 24px;
+}
+
+.cardbox-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(280px,1fr));
+  gap:12px;
+}
+.cb-card{
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--paper);
+  padding:13px 14px;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.cb-card-top{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:12px;
+  color:var(--muted);
+}
+.cb-card-loc{color:var(--accent-deep);font-weight:600;text-decoration:none}
+.cb-card-loc:hover{text-decoration:underline}
+.cb-card-quote{
+  font-family:"STKaiti","KaiTi",serif;
+  font-size:14.5px;
+  line-height:1.7;
+  color:var(--soft);
+  padding-bottom:6px;
+  border-bottom:1px dashed var(--line);
+}
+.cb-card-note{font-size:13.5px;line-height:1.75;color:var(--ink)}
+.cb-card-tags{font-size:12px;color:var(--accent-deep)}
+.cb-card-links{font-size:12px;color:var(--soft)}
+.cb-card-foot{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:auto;
+  padding-top:6px;
+  border-top:1px dashed var(--line);
+}
+.cb-card-foot button{
+  font-family:inherit;
+  font-size:12px;
+  color:var(--soft);
+  background:transparent;
+  border:0;
+  cursor:pointer;
+  padding:3px 6px;
+}
+.cb-card-foot button:hover{color:var(--accent-deep)}
+
+/* 全站主题索引网格 */
+.concept-map-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(250px,1fr));
+  gap:12px;
+  margin-bottom:18px;
+}
+.cm-card{
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--paper);
+  padding:12px 14px;
+  cursor:pointer;
+  text-align:left;
+  font-family:inherit;
+  transition:border-color .15s,background .15s;
+}
+.cm-card:hover,.cm-card.active{border-color:var(--accent);background:var(--accent-bg)}
+.cm-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:4px}
+.cm-name{font-family:"STKaiti","KaiTi",serif;font-size:18px;font-weight:600;color:var(--ink)}
+.cm-cat{font-size:11.5px;color:var(--accent-deep)}
+.cm-desc{font-size:12.5px;line-height:1.7;color:var(--soft);margin-bottom:6px}
+.cm-books{font-size:11.5px;color:var(--muted)}
+
+@media (max-width:640px){
+  .deep-modal-mask{padding:0;align-items:flex-end}
+  .deep-modal{
+    max-height:92dvh;
+    border-radius:18px 18px 0 0;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+  }
+  .dm-head{padding:12px 14px}
+  .dm-toolbar{padding:8px 14px}
+  .dm-body{padding:12px 14px 20px}
+  .cardbox-grid,.concept-map-grid{grid-template-columns:1fr}
+}

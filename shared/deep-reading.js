@@ -1,0 +1,1868 @@
+/* ================================================================
+   国学经典共读 · 极简思考与笔记辅助
+   - 纯净阅读：默认不渲染段落工具条，仅划词或轻点段落时按需浮现
+   - 直观平实：思考题 · 相关原文 · 写笔记 · 同屏对照 · 我的笔记
+   - 动态书库：全站书目与跨书索引自动读取 books.json，新增书目即刻生效
+   ================================================================ */
+(function () {
+  'use strict';
+
+  var LS_CARDS = 'guoxue_cards_v1';
+  var LS_REFLECT = 'guoxue_reflect_v1';
+  var LS_JUMP = 'guoxue_jump_target_v1';
+  var LS_COMPARE_SWAP = 'guoxue_compare_swap_v1';
+
+  var state = {
+    crossIndex: null,
+    crossLoading: null,
+    booksList: null,
+    bookCache: {},
+    activeFocus: null, // { bookKey, bookName, chapterN, chapterLabel, paraIndex }
+    activeTab: 'probe', // 'probe' | 'echo' | 'note'
+    companionOpen: false,
+    sheetFull: false,
+    compareTarget: null, // { bookKey, chapterN, paraIndex, collapsed, showTr }
+    comparePrevSidebarCollapsed: null,
+    sidebarTouchedInCompare: false,
+    draftQuote: '',
+    sentencePickKey: null, // "book:ch:para"
+    echoQuery: '',
+    lastEchoItems: [],
+    lastThemeItems: [],
+    _echoTm: null,
+  };
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function lsGetJson(key, fallback) {
+    try {
+      var raw = window.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) {
+      return fallback;
+    }
+  }
+  function lsSetJson(key, val) {
+    try {
+      window.localStorage.setItem(key, JSON.stringify(val));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function toast(msg) {
+    if (window.GuoxueReader && window.GuoxueReader.toast) {
+      window.GuoxueReader.toast(msg);
+      return;
+    }
+    var t = $('gxDeepToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'gxDeepToast';
+      t.style.cssText = 'position:fixed;left:50%;bottom:78px;transform:translateX(-50%);z-index:500;background:rgba(43,36,24,.92);color:#fff;font-size:13px;padding:8px 16px;border-radius:999px;pointer-events:none;transition:opacity .2s;opacity:0;';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(t._tm);
+    t._tm = setTimeout(function () { t.style.opacity = '0'; }, 2200);
+  }
+
+  function isMobile() {
+    return window.matchMedia && window.matchMedia('(max-width:1023px)').matches;
+  }
+
+  function getNotes() { return lsGetJson(LS_CARDS, []); }
+  function saveNotes(list) {
+    lsSetJson(LS_CARDS, list);
+    updateNoteCountBadges();
+  }
+  function getReflects() { return lsGetJson(LS_REFLECT, {}); }
+  function saveReflects(map) { lsSetJson(LS_REFLECT, map); }
+
+  function updateNoteCountBadges() {
+    var count = getNotes().length;
+    var els = document.querySelectorAll('.sb-card-cnt, [data-card-count]');
+    for (var i = 0; i < els.length; i++) {
+      els[i].textContent = count > 0 ? String(count) : '';
+    }
+  }
+
+  function getKnownBooks() {
+    if (window.GuoxueReader && window.GuoxueReader.getBooks && window.GuoxueReader.getBooks().length) {
+      return window.GuoxueReader.getBooks();
+    }
+    if (state.crossIndex && state.crossIndex.books && state.crossIndex.books.length) {
+      return state.crossIndex.books;
+    }
+    if (state.booksList && state.booksList.length) return state.booksList;
+    if (Array.isArray(window.BOOKS) && window.BOOKS.length) return window.BOOKS;
+    return [];
+  }
+
+  function fetchBooksList() {
+    var cur = getKnownBooks();
+    if (cur.length) return Promise.resolve(cur);
+    return fetch('/books.json')
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) {
+        state.booksList = Array.isArray(list) ? list : [];
+        return state.booksList;
+      })
+      .catch(function () { return []; });
+  }
+
+  function fetchCrossIndex() {
+    if (state.crossIndex) return Promise.resolve(state.crossIndex);
+    if (state.crossLoading) return state.crossLoading;
+    state.crossLoading = fetch('/api/cross-index')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (idx) {
+        state.crossIndex = idx;
+        if (idx && Array.isArray(idx.books)) state.booksList = idx.books;
+        try { sessionStorage.setItem('guoxue_cross_idx_cache', JSON.stringify(idx)); } catch (e) {}
+        return idx;
+      })
+      .catch(function () {
+        try {
+          var cached = sessionStorage.getItem('guoxue_cross_idx_cache');
+          if (cached) {
+            state.crossIndex = JSON.parse(cached);
+            return state.crossIndex;
+          }
+        } catch (e) {}
+        return { books: [], concepts: [], passages: [] };
+      });
+    return state.crossLoading;
+  }
+
+  function fetchBookData(bookKey) {
+    if (state.bookCache[bookKey]) return Promise.resolve(state.bookCache[bookKey]);
+    if (window.GuoxueReader && window.GuoxueReader.getBookKey() === bookKey && window.GuoxueReader.getData()) {
+      state.bookCache[bookKey] = window.GuoxueReader.getData();
+      return Promise.resolve(state.bookCache[bookKey]);
+    }
+    return fetch('/' + bookKey + '/data.json')
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        state.bookCache[bookKey] = d;
+        return d;
+      });
+  }
+
+  function stripRubyFromElement(el) {
+    var clone = el.cloneNode(true);
+    var rts = clone.querySelectorAll('rt');
+    for (var i = 0; i < rts.length; i++) rts[i].remove();
+    return (clone.textContent || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function stripHtmlStr(html) {
+    return String(html || '')
+      .replace(/<rt>[\s\S]*?<\/rt>/gi, '')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function anchorKey(bookKey, chN, paraIdx) {
+    return bookKey + ':' + chN + ':' + paraIdx;
+  }
+
+  // ------------------------------------------------ 动态跨书关联推荐 ------
+  function findRelatedPassages(bookKey, chN, paraIdx, queryText) {
+    if (!state.crossIndex || !state.crossIndex.passages) return [];
+    var targetId = anchorKey(bookKey, chN, paraIdx);
+    var passages = state.crossIndex.passages;
+    var cur = null;
+    for (var i = 0; i < passages.length; i++) {
+      if (passages[i].id === targetId) { cur = passages[i]; break; }
+    }
+    var concepts = cur ? cur.concepts : [];
+    var curText = cur ? (cur.text + ' ' + cur.insight) : (queryText || '');
+    var q = (queryText || '').trim();
+
+    var scored = [];
+    for (var j = 0; j < passages.length; j++) {
+      var p = passages[j];
+      if (p.id === targetId) continue;
+
+      if (q) {
+        var hay = p.text + ' ' + p.translation + ' ' + p.insight + ' ' + p.bookName + ' ' + p.chapterLabel;
+        if (hay.indexOf(q) < 0) continue;
+        scored.push({ p: p, score: p.bookKey !== bookKey ? 10 : 6, shared: p.concepts });
+        continue;
+      }
+
+      var shared = [];
+      for (var k = 0; k < concepts.length; k++) {
+        if (p.concepts.indexOf(concepts[k]) >= 0) shared.push(concepts[k]);
+      }
+
+      // 即使新书或某段未命中预设主题，也检查常见二字义理词共现
+      var termScore = 0;
+      var keywords = ['知止', '修身', '诚意', '慎独', '中和', '正心', '格物', '致知', '义利', '刚柔', '用势', '识人', '神骨', '气色', '谦', '讷言', '释怨', '道德', '仁义', '知足', '无为', '自然'];
+      for (var b = 0; b < keywords.length; b++) {
+        if (curText.indexOf(keywords[b]) >= 0 && (p.text + p.insight).indexOf(keywords[b]) >= 0) {
+          termScore += 3;
+        }
+      }
+
+      if (!shared.length && termScore === 0) continue;
+
+      var score = shared.length * 4 + termScore;
+      if (p.bookKey !== bookKey) score += 5;
+      if (p.insight) score += 1;
+      scored.push({ p: p, score: score, shared: shared });
+    }
+
+    scored.sort(function (a, b) { return b.score - a.score; });
+
+    var out = [];
+    var perBook = {};
+    for (var m = 0; m < scored.length && out.length < 10; m++) {
+      var item = scored[m];
+      if (!q) {
+        perBook[item.p.bookKey] = (perBook[item.p.bookKey] || 0) + 1;
+        if (perBook[item.p.bookKey] > 2) continue;
+      }
+      out.push(item);
+    }
+    return out;
+  }
+
+  function themeNameById(cid) {
+    if (!state.crossIndex || !state.crossIndex.concepts) return cid;
+    for (var i = 0; i < state.crossIndex.concepts.length; i++) {
+      if (state.crossIndex.concepts[i].id === cid) return state.crossIndex.concepts[i].name;
+    }
+    return cid;
+  }
+
+  // ----------------------------------------- 章首导读（默认折叠收起） ----
+  function renderChapterMap(bookKey, chData, chEl) {
+    var slot = chEl.querySelector('.ch-map-slot');
+    if (!slot) return;
+    var r = chData.reading || {};
+    var guide = r.guide || {};
+    var map = Array.isArray(guide.map) && guide.map.length ? guide.map : null;
+    var anchors = Array.isArray(guide.anchors) ? guide.anchors : [];
+
+    if (!map) {
+      map = (chData.paras || []).slice(0, 6).map(function (p, idx) {
+        var clean = stripHtmlStr(p);
+        return {
+          label: '第 ' + (idx + 1) + ' 段',
+          text: clean.slice(0, 32) + (clean.length > 32 ? '…' : ''),
+        };
+      });
+      anchors = map.map(function (_, idx) { return idx; });
+    }
+
+    var nodesHtml = map.map(function (node, idx) {
+      var targetPara = typeof anchors[idx] === 'number' ? anchors[idx] : Math.min(idx, (chData.paras || []).length - 1);
+      return '<button type="button" class="ch-map-node" data-map-para="' + targetPara + '" data-map-idx="' + idx + '">'
+        + '<span class="ch-map-node-top"><span class="ch-map-idx">0' + (idx + 1) + '</span><span>' + esc(node.label) + '</span></span>'
+        + '<span class="ch-map-node-desc">' + esc(node.text) + '</span>'
+        + '</button>';
+    }).join('');
+
+    var leadText = guide.oneLine
+      ? '<strong>本章导读</strong>' + esc(guide.oneLine)
+      : '<strong>本章结构</strong>共 ' + map.length + ' 节，点击展开快速定位';
+
+    slot.innerHTML = '<div class="ch-map is-collapsed">'
+      + '<div class="ch-map-head">'
+      + '  <div class="ch-map-lead">' + leadText + '</div>'
+      + '  <button type="button" class="ch-map-toggle" aria-expanded="false">展开结构 (' + map.length + ')</button>'
+      + '</div>'
+      + '<div class="ch-map-nodes" role="list">' + nodesHtml + '</div>'
+      + '</div>';
+  }
+
+  // ---------------------------- 纯净段落：仅挂载高亮与按需浮现条 ----------
+  function decorateParagraphs(bookKey, chData, chEl) {
+    var paras = chEl.querySelectorAll('.reading-paragraph');
+    var notes = getNotes();
+
+    for (var i = 0; i < paras.length; i++) {
+      var pEl = paras[i];
+      var idx = parseInt(pEl.getAttribute('data-para-idx'), 10);
+      var pNotes = notes.filter(function (c) {
+        return c.bookKey === bookKey && c.chapterN === chData.n && c.paraIndex === idx;
+      });
+      var relatedCount = state.crossIndex ? findRelatedPassages(bookKey, chData.n, idx).length : 0;
+
+      // 移除旧版常驻 footer（若存在）
+      var oldFoot = pEl.querySelector('.para-footer');
+      if (oldFoot) oldFoot.remove();
+
+      var bar = pEl.querySelector('.para-inline-bar');
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.className = 'para-inline-bar';
+        var noteEl = pEl.querySelector('.paragraph-note');
+        if (noteEl) pEl.insertBefore(bar, noteEl);
+        else pEl.appendChild(bar);
+      }
+
+      bar.innerHTML = ''
+        + '<button type="button" class="para-act-btn" data-act="probe" data-para="' + idx + '">思考题</button>'
+        + '<button type="button" class="para-act-btn" data-act="echo" data-para="' + idx + '">相关原文' + (relatedCount ? ' ' + relatedCount : '') + '</button>'
+        + '<button type="button" class="para-act-btn" data-act="pick" data-para="' + idx + '">' + (pNotes.length ? '笔记 ' + pNotes.length : '写笔记') + '</button>'
+        + '<button type="button" class="para-act-btn" data-act="blur" data-para="' + idx + '">收起</button>';
+
+      applyHighlightsToPara(pEl, pNotes);
+    }
+  }
+
+  function applyHighlightsToPara(pEl, pNotes) {
+    var srcEl = pEl.querySelector('.para-src');
+    if (!srcEl) return;
+    var existing = srcEl.querySelectorAll('mark.gx-hl');
+    for (var i = 0; i < existing.length; i++) {
+      var mk = existing[i];
+      var parent = mk.parentNode;
+      while (mk.firstChild) parent.insertBefore(mk.firstChild, mk);
+      parent.removeChild(mk);
+      parent.normalize();
+    }
+    if (!pNotes || !pNotes.length) return;
+
+    for (var c = 0; c < pNotes.length; c++) {
+      var item = pNotes[c];
+      if (!item.quote || item.quote.length < 2) continue;
+      highlightTextInNode(srcEl, item.quote, item.id);
+    }
+  }
+
+  function highlightTextInNode(rootEl, quote, cardId) {
+    var walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (node.parentElement && node.parentElement.closest('rt, mark.gx-hl')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return node.nodeValue ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      },
+    });
+    var nodes = [];
+    var n;
+    while ((n = walker.nextNode())) nodes.push(n);
+
+    var shortQ = quote.replace(/\s+/g, '');
+    if (!shortQ) return;
+
+    for (var i = 0; i < nodes.length; i++) {
+      var text = nodes[i].nodeValue;
+      var pos = text.indexOf(quote);
+      if (pos < 0 && shortQ.length <= 24) pos = text.indexOf(shortQ);
+      if (pos >= 0) {
+        var matchLen = text.indexOf(quote) >= 0 ? quote.length : shortQ.length;
+        try {
+          var range = document.createRange();
+          range.setStart(nodes[i], pos);
+          range.setEnd(nodes[i], pos + matchLen);
+          var mark = document.createElement('mark');
+          mark.className = 'gx-hl';
+          mark.setAttribute('data-card-id', cardId);
+          mark.title = '点击查看该句笔记';
+          range.surroundContents(mark);
+          return;
+        } catch (e) {}
+      }
+    }
+  }
+
+  // ----------------------------------------- 移动端点句摘录（保护 ruby） ----
+  function enterSentencePickMode(pEl, bookKey, chN, paraIdx) {
+    exitSentencePickMode();
+    var srcEl = pEl.querySelector('.para-src');
+    if (!srcEl) return;
+    srcEl._origHtml = srcEl.innerHTML;
+    state.sentencePickKey = anchorKey(bookKey, chN, paraIdx);
+
+    var html = srcEl.innerHTML;
+    var segments = [];
+    var buf = '';
+    var inTag = false;
+    var inRt = false;
+    for (var i = 0; i < html.length; i++) {
+      var ch = html[i];
+      if (ch === '<') {
+        inTag = true;
+        if (html.slice(i, i + 3).toLowerCase() === '<rt') inRt = true;
+        if (html.slice(i, i + 5).toLowerCase() === '</rt>') inRt = false;
+      }
+      buf += ch;
+      if (ch === '>') { inTag = false; continue; }
+      if (!inTag && !inRt && /[。！？；]/.test(ch)) {
+        segments.push(buf);
+        buf = '';
+      }
+    }
+    if (buf.trim()) segments.push(buf);
+
+    if (segments.length <= 1) {
+      srcEl._origHtml = null;
+      state.sentencePickKey = null;
+      openNoteWithQuote(bookKey, chN, paraIdx, stripRubyFromElement(srcEl));
+      return;
+    }
+
+    var hint = document.createElement('div');
+    hint.className = 'sent-pick-hint';
+    hint.innerHTML = '<span>轻点下面任意一句即可摘录记笔记</span><button type="button" class="cp-icon-btn" data-cancel-pick="1">取消</button>';
+    pEl.insertBefore(hint, srcEl);
+
+    srcEl.innerHTML = segments.map(function (seg, idx) {
+      return '<span class="sent-seg" data-seg-idx="' + idx + '">' + seg + '</span>';
+    }).join('');
+  }
+
+  function exitSentencePickMode() {
+    if (!state.sentencePickKey) return;
+    var parts = state.sentencePickKey.split(':');
+    var pEl = document.querySelector('.reading-paragraph[data-book="' + parts[0] + '"][data-ch="' + parts[1] + '"][data-para-idx="' + parts[2] + '"]');
+    if (pEl) {
+      var hint = pEl.querySelector('.sent-pick-hint');
+      if (hint) hint.remove();
+      var srcEl = pEl.querySelector('.para-src');
+      if (srcEl && srcEl._origHtml != null) {
+        srcEl.innerHTML = srcEl._origHtml;
+        srcEl._origHtml = null;
+        var notes = getNotes().filter(function (c) {
+          return c.bookKey === parts[0] && c.chapterN === Number(parts[1]) && c.paraIndex === Number(parts[2]);
+        });
+        applyHighlightsToPara(pEl, notes);
+      }
+    }
+    state.sentencePickKey = null;
+  }
+
+  // -------------------------------------- 思考与笔记抽屉（三页签） --------
+  function ensureReaderShell() {
+    if ($('companionPanel')) return;
+    var layout = document.querySelector('.layout');
+    if (!layout) return;
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'companion-backdrop';
+    backdrop.id = 'companionBackdrop';
+    document.body.appendChild(backdrop);
+
+    var panel = document.createElement('aside');
+    panel.className = 'companion-panel';
+    panel.id = 'companionPanel';
+    panel.setAttribute('aria-label', '思考与笔记');
+    panel.innerHTML = ''
+      + '<div class="cp-grab" id="cpGrab" title="切换高度"><span></span></div>'
+      + '<div class="cp-head">'
+      + '  <div class="cp-title-wrap">'
+      + '    <div class="cp-title" id="cpTitle">思考与笔记</div>'
+      + '    <div class="cp-sub" id="cpSub">轻点正文任意段落切换当前经文</div>'
+      + '  </div>'
+      + '  <div class="cp-head-acts">'
+      + '    <button type="button" class="cp-icon-btn" id="cpSnapBtn" style="display:none">全屏</button>'
+      + '    <button type="button" class="cp-icon-btn" id="cpCloseBtn" aria-label="收起">收起</button>'
+      + '  </div>'
+      + '</div>'
+      + '<div class="cp-tabs" role="tablist">'
+      + '  <button type="button" class="cp-tab active" data-cp-tab="probe" role="tab">思考题</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="echo" role="tab">相关原文</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="note" role="tab">写笔记</button>'
+      + '</div>'
+      + '<div class="cp-body" id="cpBody"></div>';
+
+    layout.appendChild(panel);
+
+    var pop = document.createElement('div');
+    pop.className = 'sel-popover';
+    pop.id = 'selPopover';
+    pop.innerHTML = ''
+      + '<button type="button" data-sel-act="note">写笔记</button>'
+      + '<button type="button" data-sel-act="echo">相关原文</button>'
+      + '<button type="button" data-sel-act="probe">思考题</button>';
+    document.body.appendChild(pop);
+
+    var wrap = document.querySelector('.content .wrap');
+    if (wrap && !wrap.querySelector('.compare-workspace')) {
+      var ws = document.createElement('div');
+      ws.className = 'compare-workspace';
+      var mainCol = document.createElement('div');
+      mainCol.className = 'compare-main';
+      while (wrap.firstChild) mainCol.appendChild(wrap.firstChild);
+
+      var cmpPane = document.createElement('aside');
+      cmpPane.className = 'compare-pane';
+      cmpPane.id = 'comparePane';
+      cmpPane.setAttribute('aria-label', '同屏对照');
+
+      ws.appendChild(mainCol);
+      ws.appendChild(cmpPane);
+      wrap.appendChild(ws);
+    }
+
+    bindCompanionEvents();
+  }
+
+  function clearParagraphFocus() {
+    var allP = document.querySelectorAll('.reading-paragraph.is-focused');
+    for (var i = 0; i < allP.length; i++) allP[i].classList.remove('is-focused');
+  }
+
+  function focusParagraph(bookKey, chN, paraIdx, opts) {
+    opts = opts || {};
+    var reader = window.GuoxueReader;
+    if (!reader) return;
+    var data = reader.getData();
+    var ch = data && data.chapters ? data.chapters[chN - 1] : null;
+    if (!ch) return;
+
+    state.activeFocus = {
+      bookKey: bookKey,
+      bookName: data.meta.book,
+      chapterN: chN,
+      chapterLabel: ch.label || ch.title || ('第' + chN + '章'),
+      paraIndex: paraIdx,
+    };
+
+    clearParagraphFocus();
+    var pEl = document.querySelector('.reading-paragraph[data-book="' + bookKey + '"][data-ch="' + chN + '"][data-para-idx="' + paraIdx + '"]');
+    if (pEl) {
+      pEl.classList.add('is-focused');
+      if (opts.scroll) {
+        pEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        pEl.classList.remove('pulse');
+        void pEl.offsetWidth;
+        pEl.classList.add('pulse');
+      }
+    }
+
+    var chEl = document.getElementById('ch-' + chN);
+    if (chEl) {
+      var nodes = chEl.querySelectorAll('.ch-map-node');
+      for (var k = 0; k < nodes.length; k++) {
+        nodes[k].classList.toggle('active', Number(nodes[k].getAttribute('data-map-para')) === paraIdx);
+      }
+    }
+
+    if (opts.tab) state.activeTab = opts.tab;
+    if (opts.open === true) setCompanionOpen(true);
+    if (state.companionOpen) renderCompanion();
+  }
+
+  function setCompanionOpen(open) {
+    var next = !!open;
+    if (next && !isMobile() && state.compareTarget) {
+      closeCompare();
+    }
+    state.companionOpen = next;
+    document.body.classList.toggle('companion-open', state.companionOpen);
+    var snapBtn = $('cpSnapBtn');
+    if (snapBtn) snapBtn.style.display = isMobile() ? 'inline-flex' : 'none';
+    if (!state.companionOpen) {
+      state.sheetFull = false;
+      var p = $('companionPanel');
+      if (p) p.classList.remove('is-full');
+    }
+  }
+
+  function setSheetFull(full) {
+    state.sheetFull = !!full;
+    var p = $('companionPanel');
+    if (p) p.classList.toggle('is-full', state.sheetFull);
+    var sb = $('cpSnapBtn');
+    if (sb) sb.textContent = state.sheetFull ? '半屏' : '全屏';
+  }
+
+  function getFocusedContext() {
+    var reader = window.GuoxueReader;
+    if (!reader) return null;
+    var data = reader.getData();
+    if (!data || !data.chapters) return null;
+
+    var f = state.activeFocus;
+    if (!f) {
+      var curN = reader.getCurrentChapter() || 1;
+      var ch0 = data.chapters[curN - 1] || data.chapters[0];
+      f = {
+        bookKey: reader.getBookKey(),
+        bookName: data.meta.book,
+        chapterN: ch0.n,
+        chapterLabel: ch0.label || ch0.title,
+        paraIndex: 0,
+      };
+      state.activeFocus = f;
+    }
+
+    var ch = data.chapters[f.chapterN - 1];
+    if (!ch) return null;
+    var rawPara = (ch.paras && ch.paras[f.paraIndex]) || '';
+    var text = stripHtmlStr(rawPara);
+    var rr = reader.normalizeReading ? reader.normalizeReading(ch) : { paragraphs: [] };
+    var rp = (rr.paragraphs && rr.paragraphs[f.paraIndex]) || {};
+    return {
+      bookKey: f.bookKey,
+      bookName: f.bookName,
+      chapterN: f.chapterN,
+      chapterLabel: f.chapterLabel,
+      paraIndex: f.paraIndex,
+      text: text,
+      translation: rp.translation || '',
+      notes: rp.notes || '',
+      insight: rp.insight || '',
+      question: rp.question || '',
+    };
+  }
+
+  function renderCompanion() {
+    var body = $('cpBody');
+    if (!body) return;
+    var ctx = getFocusedContext();
+    if (!ctx) {
+      body.innerHTML = '<p class="cp-prose">请先打开任意章节，轻点段落即可开始。</p>';
+      return;
+    }
+
+    $('cpTitle').textContent = ctx.bookName + ' · ' + ctx.chapterLabel;
+    $('cpSub').textContent = '第 ' + (ctx.paraIndex + 1) + ' 段';
+
+    var tabs = document.querySelectorAll('.cp-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle('active', tabs[i].getAttribute('data-cp-tab') === state.activeTab);
+    }
+
+    if (state.activeTab === 'probe') renderProbeTab(body, ctx);
+    else if (state.activeTab === 'echo') renderEchoTab(body, ctx);
+    else renderNoteTab(body, ctx);
+  }
+
+  function renderProbeTab(body, ctx) {
+    var reflects = getReflects();
+    var k = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    var ref = reflects[k] || { answer: '' };
+
+    var html = '<div class="cp-quote">' + esc(ctx.text) + '</div>';
+    if (ctx.insight) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>本段要义</span></div>'
+        + '<p class="cp-prose">' + esc(ctx.insight) + '</p></div>';
+    } else if (ctx.translation) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>白话译文</span></div>'
+        + '<p class="cp-prose">' + esc(ctx.translation) + '</p></div>';
+    }
+
+    var qText = ctx.question || '如果把这段话放到眼下正在经历的一件事上，最值得警醒或借鉴的一点是什么？';
+    html += '<div class="cp-sec"><div class="cp-sec-h"><span>思考题</span></div>'
+      + '<div class="cp-question">' + esc(qText) + '</div></div>';
+
+    html += '<div class="cp-sec"><div class="cp-sec-h"><span>写下我的思考</span></div>'
+      + '<textarea class="cp-textarea" id="cpReflectInput" placeholder="试着用自己的话回答上面的问题，写下体会或疑惑……">' + esc(ref.answer || '') + '</textarea>'
+      + '<div class="cp-btn-row">'
+      + '  <button type="button" class="btn ghost" id="cpSaveReflectBtn">保存思考</button>'
+      + '  <button type="button" class="btn" id="cpReflectToCardBtn">存为我的笔记</button>'
+      + '</div></div>';
+
+    body.innerHTML = html;
+  }
+
+  function renderEchoTab(body, ctx) {
+    if (!state.crossIndex) {
+      body.innerHTML = '<p class="cp-prose">正在整理全站相关原文…</p>';
+      fetchCrossIndex().then(function () {
+        if (state.activeTab === 'echo' && state.companionOpen) renderCompanion();
+      });
+      return;
+    }
+
+    var searchQ = state.echoQuery || '';
+    var matches = findRelatedPassages(ctx.bookKey, ctx.chapterN, ctx.paraIndex, searchQ);
+    var curPassage = state.crossIndex.passages.filter(function (p) {
+      return p.id === anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    })[0];
+    var conceptLine = curPassage && curPassage.concepts.length
+      ? curPassage.concepts.map(themeNameById).join(' · ')
+      : '全书检索';
+
+    var html = '<div class="cp-sec" style="padding-bottom:10px;margin-bottom:10px">'
+      + '<div class="cp-sec-h"><span>跨书相关原文</span><span style="font-weight:400;color:var(--muted)">' + esc(conceptLine) + '</span></div>'
+      + '<input type="search" class="cp-input" id="cpEchoSearch" value="' + esc(searchQ) + '" placeholder="在全部书目中搜索原句、主题或词句…">'
+      + '</div>';
+
+    if (!matches.length) {
+      state.lastEchoItems = [];
+      html += '<p class="cp-prose" style="color:var(--muted)">暂无直接匹配的其他书句段，可尝试在上方输入关键词（如「止」「诚」「心」「德」）检索全站经典。</p>';
+    } else {
+      state.lastEchoItems = matches.map(function (m) {
+        var p = m.p;
+        var reasonTxt = m.shared && m.shared.length
+          ? '共有主题：' + m.shared.map(themeNameById).join(' · ')
+          : (searchQ ? '关键词检索：' + searchQ : '相关义理互参');
+        return {
+          bookKey: p.bookKey,
+          bookName: p.bookName,
+          chapterN: p.chapterN,
+          chapterLabel: p.chapterLabel,
+          paraIndex: p.paraIndex,
+          reason: reasonTxt,
+        };
+      });
+      html += matches.map(function (m, idx) {
+        var p = m.p;
+        var tagsTxt = m.shared && m.shared.length ? m.shared.map(themeNameById).join(' · ') : p.cat;
+        return '<div class="echo-item">'
+          + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>' + esc(tagsTxt) + '</span></div>'
+          + '<div class="echo-src">' + esc(p.text) + '</div>'
+          + (p.insight || p.translation ? '<div class="echo-tr">' + esc((p.insight || p.translation).slice(0, 110)) + ((p.insight || p.translation).length > 110 ? '…' : '') + '</div>' : '')
+          + '<div class="echo-acts">'
+          + '  <button type="button" class="btn" data-echo-compare="' + idx + '">同屏对照</button>'
+          + '  <button type="button" class="btn ghost" data-echo-jump="' + esc(p.bookKey) + ':' + p.chapterN + ':' + p.paraIndex + '">前往阅读</button>'
+          + '</div></div>';
+      }).join('');
+    }
+
+    body.innerHTML = html;
+  }
+
+  function renderNoteTab(body, ctx) {
+    var quote = state.draftQuote || ctx.text;
+    var notes = getNotes().filter(function (c) {
+      return c.bookKey === ctx.bookKey && c.chapterN === ctx.chapterN && c.paraIndex === ctx.paraIndex;
+    });
+
+    var curPassage = state.crossIndex && state.crossIndex.passages
+      ? state.crossIndex.passages.filter(function (p) { return p.id === anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex); })[0]
+      : null;
+    var suggestedTags = curPassage && curPassage.concepts.length
+      ? curPassage.concepts.map(themeNameById).slice(0, 3)
+      : ['修身', '体会', '疑问'];
+
+    var html = '<div class="cp-sec">'
+      + '<div class="cp-sec-h"><span>摘录原句</span>'
+      + (isMobile() ? '<button type="button" class="cp-icon-btn" id="cpTriggerPickBtn">重选句段</button>' : '')
+      + '</div>'
+      + '<div class="cp-quote" id="cpDraftQuote">' + esc(quote) + '</div>'
+      + '<textarea class="cp-textarea" id="cpNoteInput" placeholder="写下这一句给你的体会、疑问或现实对照……"></textarea>'
+      + '<input type="text" class="cp-input" id="cpTagsInput" style="margin-top:8px" placeholder="标签（空格分隔，可选）">'
+      + '<div class="tag-suggest">' + suggestedTags.map(function (tg) {
+          return '<button type="button" data-add-tag="' + esc(tg) + '">+' + esc(tg) + '</button>';
+        }).join('') + '</div>'
+      + '<div class="cp-btn-row"><button type="button" class="btn" id="cpSaveCardBtn">保存到我的笔记</button></div>'
+      + '</div>';
+
+    html += '<div class="cp-sec"><div class="cp-sec-h"><span>本段已有笔记（' + notes.length + '）</span>'
+      + '<button type="button" class="cp-icon-btn" id="cpOpenAllCardsBtn">全部笔记</button></div>';
+
+    if (!notes.length) {
+      html += '<p class="cp-prose" style="color:var(--muted)">本段还没有笔记。写下的思考会自动保存在「我的笔记」里。</p>';
+    } else {
+      html += notes.map(function (c) {
+        var tagsHtml = (c.tags && c.tags.length) ? c.tags.map(function (t) { return '#' + t; }).join(' ') : '';
+        return '<div class="mini-card">'
+          + '<div class="mini-card-quote">「' + esc(c.quote) + '」</div>'
+          + '<div class="mini-card-note">' + esc(c.note) + '</div>'
+          + '<div class="mini-card-foot"><span>' + esc(tagsHtml ? tagsHtml + ' · ' : '') + esc((c.createdAt || '').slice(0, 10)) + '</span>'
+          + '<button type="button" class="mini-card-del" data-del-card="' + esc(c.id) + '">删除</button></div>'
+          + '</div>';
+      }).join('');
+    }
+    html += '</div>';
+    body.innerHTML = html;
+  }
+
+  // ------------------------------------------- 按需同屏对照组件 ----------
+  function bookTitleByKey(bookKey) {
+    var books = getKnownBooks();
+    for (var i = 0; i < books.length; i++) {
+      if (books[i].key === bookKey) return books[i].book;
+    }
+    return bookKey;
+  }
+
+  function openCompare(bookKey, chapterN, paraIndex, opts) {
+    opts = opts || {};
+    if (!bookKey) return;
+
+    var isFreshOpen = !state.compareTarget;
+    if (isFreshOpen) {
+      state.sidebarTouchedInCompare = false;
+      if (typeof opts.prevSidebarCollapsed === 'boolean') {
+        state.comparePrevSidebarCollapsed = opts.prevSidebarCollapsed;
+      } else if (window.GuoxueReader && window.GuoxueReader.isSidebarCollapsed) {
+        state.comparePrevSidebarCollapsed = window.GuoxueReader.isSidebarCollapsed();
+      } else {
+        state.comparePrevSidebarCollapsed = false;
+      }
+    }
+
+    if (state.companionOpen) {
+      setCompanionOpen(false);
+    }
+    if (!isMobile() && window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
+      window.GuoxueReader.setSidebarCollapsed(true, { persist: false });
+    }
+
+    var items = Array.isArray(opts.items) && opts.items.length
+      ? opts.items
+      : [{
+          bookKey: bookKey,
+          bookName: opts.bookName || bookTitleByKey(bookKey),
+          chapterN: chapterN || 1,
+          chapterLabel: opts.chapterLabel || '',
+          paraIndex: paraIndex != null ? paraIndex : null,
+          reason: opts.reason || '相关原文互参',
+        }];
+    var currentIndex = typeof opts.currentIndex === 'number'
+      ? Math.min(Math.max(opts.currentIndex, 0), items.length - 1)
+      : 0;
+    var activeItem = items[currentIndex] || items[0];
+
+    state.compareTarget = {
+      bookKey: activeItem.bookKey,
+      bookName: activeItem.bookName || bookTitleByKey(activeItem.bookKey),
+      chapterN: activeItem.chapterN || 1,
+      chapterLabel: activeItem.chapterLabel || '',
+      paraIndex: activeItem.paraIndex != null ? activeItem.paraIndex : null,
+      reason: activeItem.reason || opts.reason || '相关原文互参',
+      items: items,
+      currentIndex: currentIndex,
+      collapsed: false,
+      showTr: true,
+    };
+    document.body.classList.add('compare-open');
+    renderComparePane();
+  }
+
+  function closeCompare() {
+    if (!state.compareTarget && !document.body.classList.contains('compare-open')) return;
+    state.compareTarget = null;
+    document.body.classList.remove('compare-open');
+    if (!isMobile() && !state.sidebarTouchedInCompare && state.comparePrevSidebarCollapsed !== null) {
+      if (window.GuoxueReader && window.GuoxueReader.setSidebarCollapsed) {
+        window.GuoxueReader.setSidebarCollapsed(state.comparePrevSidebarCollapsed, { persist: false });
+      }
+    }
+    state.comparePrevSidebarCollapsed = null;
+    state.sidebarTouchedInCompare = false;
+  }
+
+  function renderComparePane() {
+    var pane = $('comparePane');
+    if (!pane || !state.compareTarget) return;
+    var t = state.compareTarget;
+    var totalMatches = t.items ? t.items.length : 1;
+    var bName = t.bookName || bookTitleByKey(t.bookKey);
+    var chTitleTxt = t.chapterLabel ? (' · ' + t.chapterLabel) : (' · 第' + (t.chapterN || 1) + '章');
+
+    pane.classList.toggle('is-collapsed', !!t.collapsed);
+    pane.innerHTML = '<div class="cmp-bar">'
+      + '<div class="cmp-head-meta">'
+      + '  <div class="cmp-head-title" id="cmpHeadTitle">对照：《' + esc(bName) + '》' + esc(chTitleTxt) + '</div>'
+      + '  <div class="cmp-head-sub" id="cmpHeadSub">' + esc(t.reason || '相关原文互参') + '</div>'
+      + '</div>'
+      + '<div class="cmp-head-acts">'
+      + (totalMatches > 1
+          ? '<div class="cmp-match-nav">'
+            + '<button type="button" class="cp-icon-btn" id="cmpPrevMatch" title="上一条关联原文" aria-label="上一条关联原文">‹</button>'
+            + '<span class="cmp-match-cnt">' + (t.currentIndex + 1) + '/' + totalMatches + '</span>'
+            + '<button type="button" class="cp-icon-btn" id="cmpNextMatch" title="下一条关联原文" aria-label="下一条关联原文">›</button>'
+            + '</div>'
+          : '')
+      + (isMobile() ? '<button type="button" class="cp-icon-btn" id="cmpCollapseBtn">' + (t.collapsed ? '展开' : '收起') + '</button>' : '')
+      + '<button type="button" class="cp-icon-btn" id="cmpSwapBtn" title="将对照章节切为主读，原主读移入对照">互换主读</button>'
+      + '<button type="button" class="cp-icon-btn" id="cmpTrBtn">' + (t.showTr ? '藏译' : '显译') + '</button>'
+      + '<button type="button" class="cp-icon-btn" id="cmpSavePairBtn">存为笔记</button>'
+      + '<button type="button" class="cp-icon-btn" id="cmpCloseBtn">退出</button>'
+      + '</div>'
+      + '</div>'
+      + '<div class="cmp-body" id="cmpBody"><p class="cp-prose">正在载入…</p></div>';
+
+    fetchBookData(t.bookKey).then(function (bookData) {
+      if (!state.compareTarget || state.compareTarget.bookKey !== t.bookKey || state.compareTarget.chapterN !== t.chapterN) return;
+      var ch = bookData.chapters[Math.min(Math.max((t.chapterN || 1) - 1, 0), bookData.chapters.length - 1)];
+      if (!ch) return;
+      var resolvedTitle = '对照：《' + bookData.meta.book + '》 · ' + (ch.label || ch.title || ('第' + ch.n + '章'));
+      var titleEl = $('cmpHeadTitle');
+      if (titleEl) titleEl.textContent = resolvedTitle;
+
+      var r = ch.reading || {};
+      var parasHtml = (ch.paras || []).map(function (pHtml, idx) {
+        var rp = (r.paragraphs && r.paragraphs[idx]) || {};
+        var tr = rp.translation || (r.translations && r.translations[idx]) || '';
+        var isTarget = t.paraIndex === idx;
+        return '<div class="cmp-para' + (isTarget ? ' is-target' : '') + '" data-cmp-para="' + idx + '">'
+          + '<div>' + pHtml + '</div>'
+          + (t.showTr && tr ? '<div class="cmp-tr">' + esc(tr) + '</div>' : '')
+          + '</div>';
+      }).join('');
+      var cmpBody = $('cmpBody');
+      if (cmpBody) {
+        cmpBody.innerHTML = '<div class="cmp-ch-title">《' + esc(bookData.meta.book) + '》· ' + esc(ch.label || ch.title) + '</div>' + parasHtml;
+        if (t.paraIndex != null) {
+          var targetNode = cmpBody.querySelector('[data-cmp-para="' + t.paraIndex + '"]');
+          if (targetNode) {
+            setTimeout(function () {
+              cmpBody.scrollTop = Math.max(0, targetNode.offsetTop - 24);
+            }, 20);
+          }
+        }
+      }
+    }).catch(function () {
+      var cmpBody = $('cmpBody');
+      if (cmpBody) cmpBody.innerHTML = '<p class="cp-prose">载入对照章节失败，请重试。</p>';
+    });
+  }
+
+  // -------------------------------------- 全站弹窗：我的笔记 & 主题索引 ----
+  function ensureGlobalModals() {
+    if ($('deepModalMask')) return;
+    var mask = document.createElement('div');
+    mask.className = 'deep-modal-mask';
+    mask.id = 'deepModalMask';
+    mask.innerHTML = '<div class="deep-modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">'
+      + '<div class="dm-head">'
+      + '  <div class="dm-title" id="dmTitle">我的笔记</div>'
+      + '  <div class="dm-actions" id="dmHeadActions"></div>'
+      + '</div>'
+      + '<div class="dm-toolbar" id="dmToolbar"></div>'
+      + '<div class="dm-body" id="dmBody"></div>'
+      + '</div>';
+    document.body.appendChild(mask);
+
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask) closeGlobalModal();
+    });
+  }
+
+  function closeGlobalModal() {
+    var mask = $('deepModalMask');
+    if (mask) mask.classList.remove('open');
+  }
+
+  function openMyNotes(filterTag) {
+    ensureGlobalModals();
+    var mask = $('deepModalMask');
+    mask.classList.add('open');
+    $('dmTitle').textContent = '我的笔记';
+
+    $('dmHeadActions').innerHTML = ''
+      + '<button type="button" class="btn ghost" id="cbSwitchThemeBtn">主题索引</button>'
+      + '<button type="button" class="btn ghost" id="cbExportMdBtn">导出笔记</button>'
+      + '<button type="button" class="btn ghost" id="cbExportJsonBtn">备份</button>'
+      + '<label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">导入<input type="file" id="cbImportInput" accept=".json,application/json" hidden></label>'
+      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
+
+    $('dmToolbar').style.display = 'flex';
+    $('dmToolbar').innerHTML = ''
+      + '<input type="search" id="cbSearchInput" placeholder="搜索笔记、原句或 #标签…" value="' + esc(filterTag || '') + '">'
+      + '<select id="cbBookFilter"><option value="all">全部书目</option></select>';
+
+    // 动态读取全部书目填充筛选框（兼容任意新增书籍）
+    fetchBooksList().then(function (books) {
+      var sel = $('cbBookFilter');
+      if (!sel) return;
+      var curVal = sel.value || 'all';
+      sel.innerHTML = '<option value="all">全部书目</option>' + books.map(function (b) {
+        return '<option value="' + esc(b.key) + '">' + esc(b.book) + '</option>';
+      }).join('');
+      sel.value = curVal;
+    });
+
+    function renderList() {
+      var q = ($('cbSearchInput').value || '').trim().toLowerCase().replace(/^#/, '');
+      var bf = $('cbBookFilter').value;
+      var all = getNotes();
+      var filtered = all.filter(function (c) {
+        if (bf !== 'all' && c.bookKey !== bf) return false;
+        if (q) {
+          var hay = (c.quote + ' ' + c.note + ' ' + (c.tags || []).join(' ') + ' ' + c.bookName + ' ' + c.chapterLabel).toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+
+      var body = $('dmBody');
+      if (!filtered.length) {
+        body.innerHTML = '<p class="cp-prose" style="color:var(--muted);text-align:center;padding:36px 12px">'
+          + (all.length ? '没有符合筛选条件的笔记。' : '还没有笔记。阅读时划选经文，或轻点段落选择「写笔记」，思考便会记录在这里。')
+          + '</p>';
+        return;
+      }
+
+      body.innerHTML = '<div class="cardbox-grid">' + filtered.map(function (c) {
+        var jumpHref = '/' + esc(c.bookKey) + '/#ch-' + c.chapterN;
+        var compareHtml = c.compareRef
+          ? '<div class="cb-card-links">对照：<span>《' + esc(c.compareRef.bookName) + '》' + esc(c.compareRef.chapterLabel) + '</span></div>'
+          : '';
+
+        return '<article class="cb-card">'
+          + '<div class="cb-card-top">'
+          + '  <a href="' + jumpHref + '" class="cb-card-loc" data-cb-jump="' + esc(c.bookKey) + ':' + c.chapterN + ':' + c.paraIndex + '">《' + esc(c.bookName) + '》· ' + esc(c.chapterLabel) + ' · 第' + (c.paraIndex + 1) + '段</a>'
+          + '</div>'
+          + '<div class="cb-card-quote">「' + esc(c.quote) + '」</div>'
+          + '<div class="cb-card-note">' + esc(c.note) + '</div>'
+          + (c.tags && c.tags.length ? '<div class="cb-card-tags">' + esc(c.tags.map(function (t) { return '#' + t; }).join('  ')) + '</div>' : '')
+          + compareHtml
+          + '<div class="cb-card-foot">'
+          + '  <span>' + esc((c.createdAt || '').slice(0, 10)) + '</span>'
+          + '  <button type="button" data-cb-del="' + esc(c.id) + '">删除</button>'
+          + '</div>'
+          + '</article>';
+      }).join('') + '</div>';
+    }
+
+    renderList();
+
+    $('dmCloseBtn').onclick = closeGlobalModal;
+    $('cbSwitchThemeBtn').onclick = openThemeIndex;
+    $('cbSearchInput').oninput = renderList;
+    $('cbBookFilter').onchange = renderList;
+    $('cbExportMdBtn').onclick = exportAllMarkdown;
+    $('cbExportJsonBtn').onclick = exportAllJson;
+    $('cbImportInput').onchange = function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      var fr = new FileReader();
+      fr.onload = function () {
+        try {
+          var arr = JSON.parse(String(fr.result || '[]'));
+          if (!Array.isArray(arr)) throw new Error('格式无效');
+          var cur = getNotes();
+          var seen = {};
+          cur.forEach(function (x) { seen[x.id] = true; });
+          var added = 0;
+          arr.forEach(function (x) {
+            if (x && x.id && !seen[x.id]) { cur.unshift(x); seen[x.id] = true; added++; }
+          });
+          saveNotes(cur);
+          renderList();
+          toast('已导入 ' + added + ' 条笔记');
+        } catch (err) {
+          toast('导入失败：JSON 格式不正确');
+        }
+      };
+      fr.readAsText(file);
+    };
+
+    $('dmBody').onclick = function (e) {
+      var t = e.target;
+      var delBtn = t.closest('[data-cb-del]');
+      if (delBtn) {
+        var did = delBtn.getAttribute('data-cb-del');
+        saveNotes(getNotes().filter(function (x) { return x.id !== did; }));
+        renderList();
+        if (state.companionOpen && state.activeTab === 'note') renderCompanion();
+        refreshVisibleParagraphs();
+        return;
+      }
+      var jmp = t.closest('[data-cb-jump]');
+      if (jmp) {
+        e.preventDefault();
+        var parts = jmp.getAttribute('data-cb-jump').split(':');
+        jumpToBookParagraph(parts[0], Number(parts[1]), Number(parts[2]));
+        closeGlobalModal();
+      }
+    };
+  }
+
+  function openThemeIndex() {
+    ensureGlobalModals();
+    var mask = $('deepModalMask');
+    mask.classList.add('open');
+    $('dmTitle').textContent = '全站主题索引 · 触类旁通';
+    $('dmHeadActions').innerHTML = ''
+      + '<button type="button" class="btn ghost" id="tiToNotesBtn">我的笔记</button>'
+      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
+    $('dmToolbar').style.display = 'none';
+    $('dmCloseBtn').onclick = closeGlobalModal;
+    $('tiToNotesBtn').onclick = function () { openMyNotes(); };
+    $('dmBody').innerHTML = '<p class="cp-prose">正在梳理站内全部书籍的共有主题…</p>';
+
+    fetchCrossIndex().then(function (idx) {
+      var concepts = idx.concepts || [];
+      var selectedId = concepts[0] ? concepts[0].id : '';
+      var bookNameMap = {};
+      (idx.books || []).forEach(function (b) { bookNameMap[b.key] = b.book; });
+
+      function renderThemesModal() {
+        var cur = concepts.filter(function (c) { return c.id === selectedId; })[0] || concepts[0];
+        var grid = '<div class="concept-map-grid">' + concepts.map(function (c) {
+          var bNames = (c.books || []).map(function (bk) { return bookNameMap[bk] || bk; }).join(' · ');
+          return '<button type="button" class="cm-card' + (cur && c.id === cur.id ? ' active' : '') + '" data-cm-id="' + esc(c.id) + '">'
+            + '<div class="cm-head"><span class="cm-name">' + esc(c.name) + '</span><span class="cm-cat">' + esc(c.category) + '</span></div>'
+            + '<div class="cm-desc">' + esc(c.desc) + '</div>'
+            + '<div class="cm-books">收录于：' + esc(bNames || '站内典籍') + '</div>'
+            + '</button>';
+        }).join('') + '</div>';
+
+        var listHtml = '';
+        if (cur) {
+          var pidSet = {};
+          (cur.passageIds || []).forEach(function (id) { pidSet[id] = true; });
+          var hits = (idx.passages || []).filter(function (p) { return pidSet[p.id]; }).slice(0, 18);
+          state.lastThemeItems = hits.map(function (p) {
+            return {
+              bookKey: p.bookKey,
+              bookName: p.bookName,
+              chapterN: p.chapterN,
+              chapterLabel: p.chapterLabel,
+              paraIndex: p.paraIndex,
+              reason: '主题索引：' + cur.name,
+            };
+          });
+          listHtml = '<div class="cp-sec"><div class="cp-sec-h"><span>「' + esc(cur.name) + '」相关经文（' + hits.length + ' 处）</span></div>'
+            + hits.map(function (p, hIdx) {
+                return '<div class="echo-item">'
+                  + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>第 ' + (p.paraIndex + 1) + ' 段</span></div>'
+                  + '<div class="echo-src">' + esc(p.text) + '</div>'
+                  + (p.insight || p.translation ? '<div class="echo-tr">' + esc((p.insight || p.translation).slice(0, 120)) + '</div>' : '')
+                  + '<div class="echo-acts">'
+                  + (window.GuoxueReader ? '<button type="button" class="btn" data-cm-compare="' + hIdx + '">同屏对照</button>' : '')
+                  + '<button type="button" class="btn ghost" data-cm-jump="' + esc(p.bookKey) + ':' + p.chapterN + ':' + p.paraIndex + '">前往阅读</button>'
+                  + '</div></div>';
+              }).join('')
+            + '</div>';
+        }
+        $('dmBody').innerHTML = grid + listHtml;
+      }
+
+      renderThemesModal();
+
+      $('dmBody').onclick = function (e) {
+        var cm = e.target.closest('[data-cm-id]');
+        if (cm) {
+          selectedId = cm.getAttribute('data-cm-id');
+          renderThemesModal();
+          return;
+        }
+        var cmp = e.target.closest('[data-cm-compare]');
+        if (cmp) {
+          var idx1 = Number(cmp.getAttribute('data-cm-compare'));
+          var list = state.lastThemeItems || [];
+          var picked = list[idx1];
+          closeGlobalModal();
+          if (picked) {
+            openCompare(picked.bookKey, picked.chapterN, picked.paraIndex, {
+              items: list,
+              currentIndex: idx1,
+              reason: picked.reason,
+            });
+          }
+          return;
+        }
+        var jmp = e.target.closest('[data-cm-jump]');
+        if (jmp) {
+          var p2 = jmp.getAttribute('data-cm-jump').split(':');
+          closeGlobalModal();
+          jumpToBookParagraph(p2[0], Number(p2[1]), Number(p2[2]));
+        }
+      };
+    });
+  }
+
+  function jumpToBookParagraph(bookKey, chN, paraIdx) {
+    var reader = window.GuoxueReader;
+    if (reader && reader.getBookKey() === bookKey) {
+      reader.showChapter(chN, { flash: true });
+      setTimeout(function () {
+        focusParagraph(bookKey, chN, paraIdx || 0, { scroll: true, open: true });
+      }, 60);
+      return;
+    }
+    try {
+      sessionStorage.setItem(LS_JUMP, JSON.stringify({ bookKey: bookKey, chapterN: chN, paraIndex: paraIdx || 0 }));
+    } catch (e) {}
+    window.location.href = '/' + bookKey + '/#ch-' + chN;
+  }
+
+  // ----------------------------------------- 导出 Markdown & JSON --------
+  function exportAllMarkdown() {
+    fetchBooksList().then(function (books) {
+      var notes = getNotes();
+      var lines = ['# 国学经典共读 · 我的笔记', '', '导出时间：' + new Date().toLocaleString('zh-CN'), ''];
+      if (notes.length) {
+        lines.push('## 一、划词与句段笔记（' + notes.length + ' 条）', '');
+        notes.forEach(function (c, i) {
+          lines.push('### ' + (i + 1) + '. 《' + c.bookName + '》' + c.chapterLabel);
+          lines.push('> ' + c.quote);
+          lines.push('');
+          lines.push(c.note);
+          if (c.tags && c.tags.length) lines.push('', '标签：' + c.tags.map(function (t) { return '#' + t; }).join(' '));
+          if (c.compareRef) lines.push('对照：《' + c.compareRef.bookName + '》' + c.compareRef.chapterLabel);
+          lines.push('');
+        });
+      }
+
+      // 动态遍历当前书库全部书籍的章末省察手记（新增书籍自动包含）
+      var hasLegacy = false;
+      books.forEach(function (b) {
+        try {
+          var raw = localStorage.getItem(b.key + '_sheng_') || localStorage.getItem(b.key + '_sheng_v1');
+          if (!raw) return;
+          var obj = JSON.parse(raw);
+          Object.keys(obj).forEach(function (chN) {
+            if (obj[chN] && String(obj[chN]).trim()) {
+              if (!hasLegacy) { lines.push('## 二、各章省察手记', ''); hasLegacy = true; }
+              lines.push('- **《' + b.book + '》第 ' + chN + ' 章**：' + String(obj[chN]).trim());
+            }
+          });
+        } catch (e) {}
+      });
+
+      if (!notes.length && !hasLegacy) { toast('暂无可导出的笔记'); return; }
+      downloadFile(lines.join('\n'), '国学共读我的笔记.md', 'text/markdown;charset=utf-8');
+      toast('已导出 Markdown 笔记');
+    });
+  }
+
+  function exportAllJson() {
+    var notes = getNotes();
+    if (!notes.length) { toast('暂无笔记可备份'); return; }
+    downloadFile(JSON.stringify(notes, null, 2), 'guoxue-notes-backup.json', 'application/json;charset=utf-8');
+    toast('已备份 ' + notes.length + ' 条笔记');
+  }
+
+  function downloadFile(content, filename, mime) {
+    var blob = new Blob([content], { type: mime });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  // ----------------------------------------- 笔记写入 & 事件绑定 ---------
+  function openNoteWithQuote(bookKey, chN, paraIdx, quote) {
+    state.draftQuote = quote || '';
+    focusParagraph(bookKey, chN, paraIdx, { tab: 'note', open: true });
+    setTimeout(function () {
+      var ta = $('cpNoteInput');
+      if (ta) ta.focus();
+    }, 80);
+  }
+
+  function refreshVisibleParagraphs() {
+    var reader = window.GuoxueReader;
+    if (!reader || !reader.getData()) return;
+    var bookKey = reader.getBookKey();
+    var chs = reader.getData().chapters || [];
+    var arts = document.querySelectorAll('article.chapter');
+    for (var i = 0; i < arts.length; i++) {
+      var n = parseInt(arts[i].getAttribute('data-chapter'), 10);
+      var chData = chs[n - 1];
+      if (chData) {
+        var slot = arts[i].querySelector('.ch-map-slot');
+        if (slot && !slot.querySelector('.ch-map')) {
+          renderChapterMap(bookKey, chData, arts[i]);
+        }
+        decorateParagraphs(bookKey, chData, arts[i]);
+      }
+    }
+  }
+
+  function addNote(payload) {
+    var list = getNotes();
+    var note = {
+      id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+      bookKey: payload.bookKey,
+      bookName: payload.bookName,
+      chapterN: payload.chapterN,
+      chapterLabel: payload.chapterLabel,
+      paraIndex: payload.paraIndex,
+      quote: payload.quote,
+      note: payload.note,
+      tags: payload.tags || [],
+      compareRef: payload.compareRef || null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    list.unshift(note);
+    saveNotes(list);
+    refreshVisibleParagraphs();
+    return note;
+  }
+
+  function bindCompanionEvents() {
+    var backdrop = $('companionBackdrop');
+    if (backdrop) backdrop.addEventListener('click', function () { setCompanionOpen(false); });
+    if ($('cpCloseBtn')) $('cpCloseBtn').addEventListener('click', function () { setCompanionOpen(false); });
+    if ($('cpSnapBtn')) $('cpSnapBtn').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
+    if ($('cpGrab')) $('cpGrab').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
+
+    var cpPanel = $('companionPanel');
+    if (cpPanel) {
+      cpPanel.addEventListener('focusin', function (e) {
+        if (isMobile() && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
+          setSheetFull(true);
+        }
+      });
+
+      cpPanel.addEventListener('click', function (e) {
+        var t = e.target;
+        var tab = t.closest('[data-cp-tab]');
+        if (tab) {
+          state.activeTab = tab.getAttribute('data-cp-tab');
+          renderCompanion();
+          return;
+        }
+        if (t.id === 'cpSaveReflectBtn' || t.id === 'cpReflectToCardBtn') {
+          var ctx2 = getFocusedContext();
+          var val = ($('cpReflectInput') && $('cpReflectInput').value || '').trim();
+          if (!ctx2) return;
+          var rMap = getReflects();
+          var k2 = anchorKey(ctx2.bookKey, ctx2.chapterN, ctx2.paraIndex);
+          rMap[k2] = rMap[k2] || {};
+          rMap[k2].answer = val;
+          rMap[k2].updatedAt = new Date().toISOString();
+          saveReflects(rMap);
+          if (t.id === 'cpReflectToCardBtn') {
+            if (!val) { toast('请先写下一点思考内容'); return; }
+            addNote({
+              bookKey: ctx2.bookKey, bookName: ctx2.bookName,
+              chapterN: ctx2.chapterN, chapterLabel: ctx2.chapterLabel,
+              paraIndex: ctx2.paraIndex, quote: ctx2.text,
+              note: val, tags: ['思考'],
+            });
+            toast('已存入我的笔记');
+          } else {
+            toast('已保存思考');
+          }
+          return;
+        }
+        var cmpBtn = t.closest('[data-echo-compare]');
+        if (cmpBtn) {
+          var idxEcho = Number(cmpBtn.getAttribute('data-echo-compare'));
+          var echoList = state.lastEchoItems || [];
+          var echoPicked = echoList[idxEcho];
+          if (echoPicked) {
+            openCompare(echoPicked.bookKey, echoPicked.chapterN, echoPicked.paraIndex, {
+              items: echoList,
+              currentIndex: idxEcho,
+              reason: echoPicked.reason,
+            });
+          }
+          return;
+        }
+        var jmpBtn = t.closest('[data-echo-jump]');
+        if (jmpBtn) {
+          var ps2 = jmpBtn.getAttribute('data-echo-jump').split(':');
+          jumpToBookParagraph(ps2[0], Number(ps2[1]), Number(ps2[2]));
+          return;
+        }
+        var addTagBtn = t.closest('[data-add-tag]');
+        if (addTagBtn) {
+          var inp = $('cpTagsInput');
+          var tg = addTagBtn.getAttribute('data-add-tag');
+          if (inp) {
+            var curTags = inp.value.trim() ? inp.value.trim().split(/[\s,，]+/) : [];
+            if (curTags.indexOf(tg) < 0) curTags.push(tg);
+            inp.value = curTags.join(' ');
+          }
+          return;
+        }
+        if (t.id === 'cpTriggerPickBtn') {
+          var ctx3 = getFocusedContext();
+          if (ctx3) {
+            var pEl = document.querySelector('.reading-paragraph[data-book="' + ctx3.bookKey + '"][data-ch="' + ctx3.chapterN + '"][data-para-idx="' + ctx3.paraIndex + '"]');
+            if (pEl) {
+              setCompanionOpen(false);
+              enterSentencePickMode(pEl, ctx3.bookKey, ctx3.chapterN, ctx3.paraIndex);
+            }
+          }
+          return;
+        }
+        if (t.id === 'cpSaveCardBtn') {
+          var ctx4 = getFocusedContext();
+          var noteVal = ($('cpNoteInput') && $('cpNoteInput').value || '').trim();
+          if (!ctx4 || !noteVal) { toast('请先写下一点笔记内容'); return; }
+          var rawTags = ($('cpTagsInput') && $('cpTagsInput').value || '').trim();
+          var tags = rawTags ? rawTags.replace(/#/g, '').split(/[\s,，]+/).filter(Boolean) : [];
+          addNote({
+            bookKey: ctx4.bookKey, bookName: ctx4.bookName,
+            chapterN: ctx4.chapterN, chapterLabel: ctx4.chapterLabel,
+            paraIndex: ctx4.paraIndex, quote: state.draftQuote || ctx4.text,
+            note: noteVal, tags: tags,
+          });
+          state.draftQuote = '';
+          toast('已保存到我的笔记');
+          renderCompanion();
+          return;
+        }
+        if (t.id === 'cpOpenAllCardsBtn') { openMyNotes(); return; }
+        var delBtn = t.closest('[data-del-card]');
+        if (delBtn) {
+          var id = delBtn.getAttribute('data-del-card');
+          saveNotes(getNotes().filter(function (x) { return x.id !== id; }));
+          refreshVisibleParagraphs();
+          renderCompanion();
+          toast('已删除笔记');
+        }
+      });
+
+      cpPanel.addEventListener('input', function (e) {
+        if (e.target.id === 'cpEchoSearch') {
+          state.echoQuery = e.target.value;
+          clearTimeout(state._echoTm);
+          state._echoTm = setTimeout(function () {
+            var pos = e.target.selectionStart;
+            renderCompanion();
+            var inp = $('cpEchoSearch');
+            if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (err) {} }
+          }, 180);
+        }
+      });
+    }
+
+    // 同屏对照事件
+    var cmpPane = $('comparePane');
+    if (cmpPane) {
+      cmpPane.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.id === 'cmpCloseBtn') closeCompare();
+        else if (t.id === 'cmpPrevMatch' && state.compareTarget && state.compareTarget.items && state.compareTarget.items.length > 1) {
+          var len1 = state.compareTarget.items.length;
+          var prevIdx = (state.compareTarget.currentIndex - 1 + len1) % len1;
+          var prevItem = state.compareTarget.items[prevIdx];
+          state.compareTarget.currentIndex = prevIdx;
+          state.compareTarget.bookKey = prevItem.bookKey;
+          state.compareTarget.bookName = prevItem.bookName || bookTitleByKey(prevItem.bookKey);
+          state.compareTarget.chapterN = prevItem.chapterN || 1;
+          state.compareTarget.chapterLabel = prevItem.chapterLabel || '';
+          state.compareTarget.paraIndex = prevItem.paraIndex != null ? prevItem.paraIndex : null;
+          state.compareTarget.reason = prevItem.reason || state.compareTarget.reason;
+          renderComparePane();
+        } else if (t.id === 'cmpNextMatch' && state.compareTarget && state.compareTarget.items && state.compareTarget.items.length > 1) {
+          var len2 = state.compareTarget.items.length;
+          var nextIdx = (state.compareTarget.currentIndex + 1) % len2;
+          var nextItem = state.compareTarget.items[nextIdx];
+          state.compareTarget.currentIndex = nextIdx;
+          state.compareTarget.bookKey = nextItem.bookKey;
+          state.compareTarget.bookName = nextItem.bookName || bookTitleByKey(nextItem.bookKey);
+          state.compareTarget.chapterN = nextItem.chapterN || 1;
+          state.compareTarget.chapterLabel = nextItem.chapterLabel || '';
+          state.compareTarget.paraIndex = nextItem.paraIndex != null ? nextItem.paraIndex : null;
+          state.compareTarget.reason = nextItem.reason || state.compareTarget.reason;
+          renderComparePane();
+        } else if (t.id === 'cmpCollapseBtn' && state.compareTarget) {
+          state.compareTarget.collapsed = !state.compareTarget.collapsed;
+          renderComparePane();
+        } else if (t.id === 'cmpSwapBtn' && state.compareTarget) {
+          var reader = window.GuoxueReader;
+          if (!reader) return;
+          var curBook = reader.getBookKey();
+          var curBookData = reader.getData();
+          var curCh = reader.getCurrentChapter() || 1;
+          var curChObj = curBookData && curBookData.chapters ? curBookData.chapters[curCh - 1] : null;
+          var curPara = state.activeFocus && state.activeFocus.bookKey === curBook && state.activeFocus.chapterN === curCh
+            ? state.activeFocus.paraIndex
+            : 0;
+          var tgtBook = state.compareTarget.bookKey;
+          var tgtCh = state.compareTarget.chapterN || 1;
+          var tgtPara = state.compareTarget.paraIndex;
+          if (tgtBook === curBook) {
+            state.compareTarget.chapterN = curCh;
+            state.compareTarget.chapterLabel = (curChObj && (curChObj.label || curChObj.title)) || '';
+            state.compareTarget.paraIndex = curPara;
+            if (state.compareTarget.items && state.compareTarget.items[state.compareTarget.currentIndex]) {
+              state.compareTarget.items[state.compareTarget.currentIndex] = {
+                bookKey: curBook,
+                bookName: (curBookData && curBookData.meta && curBookData.meta.book) || curBook,
+                chapterN: curCh,
+                chapterLabel: state.compareTarget.chapterLabel,
+                paraIndex: curPara,
+                reason: state.compareTarget.reason,
+              };
+            }
+            reader.showChapter(tgtCh, { flash: true });
+            if (tgtPara != null) {
+              setTimeout(function () {
+                focusParagraph(curBook, tgtCh, tgtPara, { scroll: true, open: false });
+              }, 60);
+            }
+            renderComparePane();
+            toast('已互换主读与对照章节');
+          } else {
+            try {
+              sessionStorage.setItem(LS_COMPARE_SWAP, JSON.stringify({
+                compareBookKey: curBook,
+                compareBookName: (curBookData && curBookData.meta && curBookData.meta.book) || curBook,
+                compareChapterN: curCh,
+                compareChapterLabel: (curChObj && (curChObj.label || curChObj.title)) || '',
+                compareParaIndex: curPara,
+                reason: state.compareTarget.reason,
+                prevSidebarCollapsed: state.comparePrevSidebarCollapsed,
+              }));
+            } catch (err) {}
+            window.location.href = '/' + tgtBook + '/#ch-' + tgtCh;
+          }
+        } else if (t.id === 'cmpTrBtn' && state.compareTarget) {
+          state.compareTarget.showTr = !state.compareTarget.showTr;
+          renderComparePane();
+        } else if (t.id === 'cmpSavePairBtn' && state.compareTarget) {
+          var ctx = getFocusedContext();
+          var targetData = state.bookCache[state.compareTarget.bookKey];
+          if (!ctx || !targetData) return;
+          var targetCh = targetData.chapters[(state.compareTarget.chapterN || 1) - 1];
+          var targetPara = targetCh && targetCh.paras[state.compareTarget.paraIndex || 0];
+          var targetClean = stripHtmlStr(targetPara || '');
+          addNote({
+            bookKey: ctx.bookKey, bookName: ctx.bookName,
+            chapterN: ctx.chapterN, chapterLabel: ctx.chapterLabel,
+            paraIndex: ctx.paraIndex, quote: ctx.text,
+            note: '【同屏对照】《' + targetData.meta.book + '·' + (targetCh ? targetCh.label : '') + '》：「' + targetClean.slice(0, 120) + '」',
+            tags: ['同屏对照', targetData.meta.book],
+            compareRef: {
+              bookKey: state.compareTarget.bookKey,
+              bookName: targetData.meta.book,
+              chapterN: state.compareTarget.chapterN,
+              chapterLabel: targetCh ? targetCh.label : '',
+            },
+          });
+          toast('已存为对照笔记');
+        }
+      });
+    }
+
+    // 桌面划词浮窗监听
+    var selPop = $('selPopover');
+    var pendingSel = null;
+    function checkSelection() {
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed) { if (selPop) selPop.classList.remove('open'); return; }
+      var text = String(sel).replace(/\s+/g, ' ').trim();
+      if (text.length < 2 || text.length > 260) { if (selPop) selPop.classList.remove('open'); return; }
+      var anchor = sel.anchorNode && sel.anchorNode.parentElement ? sel.anchorNode.parentElement.closest('.reading-paragraph') : null;
+      var focus = sel.focusNode && sel.focusNode.parentElement ? sel.focusNode.parentElement.closest('.reading-paragraph') : null;
+      if (!anchor || anchor !== focus || !sel.anchorNode.parentElement.closest('.para-src')) {
+        if (selPop) selPop.classList.remove('open');
+        return;
+      }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      pendingSel = {
+        bookKey: anchor.getAttribute('data-book'),
+        chapterN: Number(anchor.getAttribute('data-ch')),
+        paraIndex: Number(anchor.getAttribute('data-para-idx')),
+        quote: text,
+      };
+      selPop.style.left = Math.max(12, Math.min(window.innerWidth - 220, rect.left + rect.width / 2 - 100)) + 'px';
+      selPop.style.top = Math.max(12, rect.top - 44) + 'px';
+      selPop.classList.add('open');
+    }
+    document.addEventListener('mouseup', function () { setTimeout(checkSelection, 20); });
+    document.addEventListener('mousedown', function (e) {
+      if (selPop && !selPop.contains(e.target)) selPop.classList.remove('open');
+    });
+    if (selPop) {
+      selPop.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-sel-act]');
+        if (!btn || !pendingSel) return;
+        var act = btn.getAttribute('data-sel-act');
+        selPop.classList.remove('open');
+        if (act === 'note') {
+          openNoteWithQuote(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, pendingSel.quote);
+        } else if (act === 'echo') {
+          state.echoQuery = '';
+          focusParagraph(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, { tab: 'echo', open: true });
+        } else if (act === 'probe') {
+          focusParagraph(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, { tab: 'probe', open: true });
+        }
+      });
+    }
+
+    // 主文档委托：导读折叠、轻点段落浮现、高亮点击、点句摘录、工具按钮
+    document.body.addEventListener('click', function (e) {
+      var t = e.target;
+
+      if (t.id === 'tpCompanionBtn') {
+        if (window.GuoxueReader) window.GuoxueReader.openTools(false);
+        setCompanionOpen(!state.companionOpen);
+        if (state.companionOpen) renderCompanion();
+        return;
+      }
+      if (t.id === 'sbCardBox' || t.id === 'tpCardBoxBtn') {
+        if (window.GuoxueReader) {
+          window.GuoxueReader.openTools(false);
+          window.GuoxueReader.openToc(false);
+        }
+        openMyNotes();
+        return;
+      }
+      if (t.id === 'tpConceptBtn') {
+        if (window.GuoxueReader) {
+          window.GuoxueReader.openTools(false);
+          window.GuoxueReader.openToc(false);
+        }
+        openThemeIndex();
+        return;
+      }
+
+      var mapToggle = t.closest('.ch-map-toggle');
+      if (mapToggle) {
+        var box = mapToggle.closest('.ch-map');
+        var isCol = box.classList.toggle('is-collapsed');
+        var cnt = box.querySelectorAll('.ch-map-node').length;
+        mapToggle.textContent = isCol ? '展开结构 (' + cnt + ')' : '收起结构';
+        mapToggle.setAttribute('aria-expanded', isCol ? 'false' : 'true');
+        return;
+      }
+
+      var mapNode = t.closest('.ch-map-node');
+      if (mapNode) {
+        var chArt = mapNode.closest('article.chapter');
+        var chN = chArt ? Number(chArt.getAttribute('data-chapter')) : 1;
+        var pIdx = Number(mapNode.getAttribute('data-map-para'));
+        focusParagraph(window.GuoxueReader.getBookKey(), chN, pIdx, { scroll: true, tab: 'probe', open: !isMobile() });
+        var bx = mapNode.closest('.ch-map');
+        if (bx) {
+          bx.classList.add('is-collapsed');
+          var tgBtn = bx.querySelector('.ch-map-toggle');
+          if (tgBtn) {
+            tgBtn.textContent = '展开结构 (' + bx.querySelectorAll('.ch-map-node').length + ')';
+            tgBtn.setAttribute('aria-expanded', 'false');
+          }
+        }
+        return;
+      }
+
+      if (t.closest('[data-cancel-pick]')) {
+        exitSentencePickMode();
+        return;
+      }
+
+      var seg = t.closest('.sent-seg');
+      if (seg && state.sentencePickKey) {
+        var quoteTxt = stripRubyFromElement(seg);
+        var parts = state.sentencePickKey.split(':');
+        exitSentencePickMode();
+        openNoteWithQuote(parts[0], Number(parts[1]), Number(parts[2]), quoteTxt);
+        return;
+      }
+
+      var hl = t.closest('mark.gx-hl');
+      if (hl) {
+        var pEl = hl.closest('.reading-paragraph');
+        if (pEl) {
+          focusParagraph(pEl.getAttribute('data-book'), Number(pEl.getAttribute('data-ch')), Number(pEl.getAttribute('data-para-idx')), { tab: 'note', open: true });
+        }
+        return;
+      }
+
+      var actBtn = t.closest('.para-act-btn');
+      if (actBtn) {
+        var pWrap = actBtn.closest('.reading-paragraph');
+        if (!pWrap) return;
+        var bk = pWrap.getAttribute('data-book');
+        var chNum = Number(pWrap.getAttribute('data-ch'));
+        var pNum = Number(pWrap.getAttribute('data-para-idx'));
+        var act = actBtn.getAttribute('data-act');
+
+        if (act === 'probe') {
+          focusParagraph(bk, chNum, pNum, { tab: 'probe', open: true });
+        } else if (act === 'echo') {
+          state.echoQuery = '';
+          focusParagraph(bk, chNum, pNum, { tab: 'echo', open: true });
+        } else if (act === 'pick') {
+          if (isMobile()) {
+            enterSentencePickMode(pWrap, bk, chNum, pNum);
+          } else {
+            openNoteWithQuote(bk, chNum, pNum, stripRubyFromElement(pWrap.querySelector('.para-src')));
+          }
+        } else if (act === 'blur') {
+          clearParagraphFocus();
+        }
+        return;
+      }
+
+      // 轻点正文段落：仅当没有划词选区且不是通假注音点击时，才浮现单段操作条
+      var srcHit = t.closest('.para-src');
+      if (srcHit && !t.closest('ruby.tj')) {
+        var selObj = window.getSelection();
+        if (selObj && !selObj.isCollapsed && String(selObj).trim().length >= 2) return;
+        var pHit = srcHit.closest('.reading-paragraph');
+        if (pHit) {
+          var alreadyFocused = pHit.classList.contains('is-focused');
+          if (alreadyFocused && !state.companionOpen) {
+            clearParagraphFocus();
+          } else {
+            focusParagraph(
+              pHit.getAttribute('data-book'),
+              Number(pHit.getAttribute('data-ch')),
+              Number(pHit.getAttribute('data-para-idx')),
+              { open: false }
+            );
+          }
+        }
+        return;
+      }
+
+      // 轻点非段落空白区域：顺手收起段落浮现条
+      if (!t.closest('.reading-paragraph, .para-inline-bar, .sel-popover, .companion-panel, .compare-pane, .deep-modal, .tools-panel, .sidebar, .topbar, .ch-map, a, button, input, textarea, select, label, summary')) {
+        var selBlank = window.getSelection();
+        if (!selBlank || selBlank.isCollapsed) {
+          clearParagraphFocus();
+        }
+      }
+    });
+
+    // 监听手动折叠目录状态
+    document.addEventListener('guoxue:sidebarmanual', function () {
+      if (state.compareTarget) state.sidebarTouchedInCompare = true;
+    });
+
+    // 全局 Esc 分层收起（若当前焦点在输入框则先忽略，或仅当在弹窗/抽屉内关闭）
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      var tag = e.target && e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if (state.sentencePickKey) {
+        exitSentencePickMode();
+        e.preventDefault();
+        return;
+      }
+      var mask = $('deepModalMask');
+      if (mask && mask.classList.contains('open')) {
+        closeGlobalModal();
+        e.preventDefault();
+        return;
+      }
+      var tp = $('toolsPanel');
+      if (tp && tp.classList.contains('open') && window.GuoxueReader) {
+        window.GuoxueReader.openTools(false);
+        e.preventDefault();
+        return;
+      }
+      if (document.body.classList.contains('toc-open') && window.GuoxueReader) {
+        window.GuoxueReader.openToc(false);
+        e.preventDefault();
+        return;
+      }
+      if (state.companionOpen) {
+        setCompanionOpen(false);
+        e.preventDefault();
+        return;
+      }
+      if (state.compareTarget) {
+        closeCompare();
+        e.preventDefault();
+        return;
+      }
+      if (document.querySelector('.reading-paragraph.is-focused')) {
+        clearParagraphFocus();
+        e.preventDefault();
+        return;
+      }
+      if (window.GuoxueReader && window.GuoxueReader.isFocusMode && window.GuoxueReader.isFocusMode()) {
+        window.GuoxueReader.toggleFocus();
+        e.preventDefault();
+      }
+    });
+  }
+
+  // ----------------------------------------- 首页入口（仅低调挂入「我的笔记」） ---
+  function mountHomeFeatures() {
+    var navRight = document.querySelector('.nav .nav-right');
+    if (navRight && !$('homeCardBoxBtn')) {
+      var cardBtn = document.createElement('button');
+      cardBtn.className = 'icon-btn';
+      cardBtn.id = 'homeCardBoxBtn';
+      cardBtn.type = 'button';
+      cardBtn.innerHTML = '我的笔记 <span data-card-count></span>';
+      cardBtn.addEventListener('click', function () { openMyNotes(); });
+      navRight.insertBefore(cardBtn, navRight.firstChild);
+    }
+    updateNoteCountBadges();
+    fetchCrossIndex();
+  }
+
+  // ----------------------------------------- 初始化生命周期 -------------
+  document.addEventListener('guoxue:readerready', function () {
+    ensureReaderShell();
+    updateNoteCountBadges();
+    refreshVisibleParagraphs();
+    fetchCrossIndex().then(function () {
+      refreshVisibleParagraphs();
+      if (state.companionOpen) renderCompanion();
+    });
+
+    try {
+      var rawJump = sessionStorage.getItem(LS_JUMP);
+      if (rawJump) {
+        var jmp = JSON.parse(rawJump);
+        sessionStorage.removeItem(LS_JUMP);
+        if (jmp && jmp.bookKey === window.GuoxueReader.getBookKey()) {
+          setTimeout(function () {
+            if (!document.getElementById('ch-' + jmp.chapterN) && window.GuoxueReader.showChapter) {
+              window.GuoxueReader.showChapter(jmp.chapterN, { flash: true });
+            }
+            focusParagraph(jmp.bookKey, jmp.chapterN, jmp.paraIndex || 0, { scroll: true, open: !isMobile() });
+          }, 150);
+        }
+      }
+      var rawSwap = sessionStorage.getItem(LS_COMPARE_SWAP);
+      if (rawSwap) {
+        var swap = JSON.parse(rawSwap);
+        sessionStorage.removeItem(LS_COMPARE_SWAP);
+        if (swap && swap.compareBookKey) {
+          setTimeout(function () {
+            openCompare(swap.compareBookKey, swap.compareChapterN || 1, swap.compareParaIndex != null ? swap.compareParaIndex : null, {
+              bookName: swap.compareBookName,
+              chapterLabel: swap.compareChapterLabel,
+              reason: swap.reason || '互换前主读',
+              prevSidebarCollapsed: typeof swap.prevSidebarCollapsed === 'boolean' ? swap.prevSidebarCollapsed : false,
+            });
+          }, 80);
+        }
+      }
+    } catch (e) {}
+  });
+
+  document.addEventListener('guoxue:chapterrendered', function (e) {
+    var d = e.detail;
+    if (!d) return;
+    renderChapterMap(d.book, d.chapterData, d.element);
+    decorateParagraphs(d.book, d.chapterData, d.element);
+  });
+
+  document.addEventListener('guoxue:viewchange', function (e) {
+    var d = e.detail;
+    if (!d) return;
+    exitSentencePickMode();
+    if (d.view === 'ch' && d.chapter) {
+      if (!state.activeFocus || state.activeFocus.chapterN !== d.chapter) {
+        state.activeFocus = {
+          bookKey: d.book,
+          bookName: window.GuoxueReader.getData().meta.book,
+          chapterN: d.chapter,
+          chapterLabel: (d.chapterData && (d.chapterData.label || d.chapterData.title)) || ('第' + d.chapter + '章'),
+          paraIndex: 0,
+        };
+        if (state.companionOpen) renderCompanion();
+      }
+    }
+  });
+
+  function init() {
+    if (!document.body.getAttribute('data-book')) {
+      mountHomeFeatures();
+    } else if (window.GuoxueReader) {
+      document.dispatchEvent(new CustomEvent('guoxue:readerready'));
+    }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

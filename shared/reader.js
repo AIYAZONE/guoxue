@@ -81,7 +81,7 @@
   var preserveImmersiveNav = false; // 通过沉浸底部链接跳转时保持底栏收起
 
   function lsKey(name) { return (V[name] || BOOK + '_' + name); }
-  var LS_START, LS_LAST, LS_SHENG, LS_READ, LS_PY, LS_THEME, LS_PAGED, LS_PAL, LS_FOCUS;
+  var LS_START, LS_LAST, LS_SHENG, LS_READ, LS_PY, LS_THEME, LS_PAGED, LS_PAL, LS_FOCUS, LS_SB;
 
   function initKeys() {
     LS_START = lsKey('LS_KEY') || (BOOK + '_start_v1');
@@ -93,6 +93,7 @@
     LS_FOCUS = BOOK + '_focus';
     LS_THEME = 'guoxue_theme';
     LS_PAL = 'guoxue_pal';
+    LS_SB = 'guoxue_sb_collapsed';
   }
 
   function dayIndex() {
@@ -120,15 +121,21 @@
       + '<div id="tocBackdrop"></div>'
       + '<aside class="sidebar">'
       + '  <div class="sidebar-head">'
-      + '    <div class="sb-book">'
-      + '      <a class="sb-cover" href="#cover" title="回到本书封面">' + coverMarkup(currentBook(), { size: 'mini' }) + '</a>'
-      + '      <div class="sb-text">'
-      + '        <a class="sb-title" href="#cover" title="回到本书封面">' + esc(m.book) + '</a>'
-      + '        <div class="sb-meta">共' + esc(cnNum(TOTAL)) + '章 · 一天一章</div>'
+      + '    <div class="sb-head-row">'
+      + '      <div class="sb-book">'
+      + '        <a class="sb-cover" href="#cover" title="回到本书封面">' + coverMarkup(currentBook(), { size: 'mini' }) + '</a>'
+      + '        <div class="sb-text">'
+      + '          <a class="sb-title" href="#cover" title="回到本书封面">' + esc(m.book) + '</a>'
+      + '          <div class="sb-meta">共' + esc(cnNum(TOTAL)) + '章 · 一天一章</div>'
+      + '        </div>'
       + '      </div>'
+      + '      <button class="sb-icon-btn sb-collapse-btn" id="sbCollapseBtn" type="button" title="收起目录" aria-label="收起目录">'
+      + '        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><path d="M15.5 9.5L13 12l2.5 2.5"/></svg>'
+      + '      </button>'
       + '    </div>'
       + '  </div>'
       + '  <a href="#study" class="study-nav"><span class="sn-ico">研</span><span class="sn-t">研读专区</span><span class="sn-ar">›</span></a>'
+      + '  <button type="button" class="study-nav sb-notes-nav" id="sbCardBox"><span class="sn-ico">记</span><span class="sn-t">我的笔记 <span class="sb-card-cnt" id="sbCardCnt"></span></span><span class="sn-ar">›</span></button>'
       + '  <div class="search-box"><div class="search-field">'
       + '    <svg class="sicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M19.5 19.5l-4-4"/></svg>'
       + '    <input id="searchInput" type="search" placeholder="搜索经文 / 译文 / 注解" autocomplete="off">'
@@ -141,6 +148,9 @@
       + '</aside>'
       + '<div class="content">'
       + '  <header class="topbar"><div class="topbar-inner">'
+      + '    <button class="sb-icon-btn sb-expand-btn" id="sbToggleBtn" type="button" title="展开目录" aria-label="展开目录" aria-expanded="true">'
+      + '      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9.5" y1="4" x2="9.5" y2="20"/><path d="M13.5 9.5L16 12l-2.5 2.5"/></svg>'
+      + '    </button>'
       + '    <nav class="crumbs">'
       + '      <a class="home-link" href="/" title="返回国学经典共读首页" aria-label="返回国学经典共读首页">'
       + '        <span class="home-mark" aria-hidden="true">学</span><span class="home-name">国学经典共读</span>'
@@ -150,9 +160,7 @@
       + '      <button class="btn ghost nav-btn" id="homeBtn" title="回到本书封面">封面</button>'
       + '      <button class="btn ghost nav-btn" id="studyBtn" title="研读专区">研读</button>'
       + '      <button class="btn nav-btn" id="todayBtn" title="跳到今日共读">今日</button>'
-      + '      <button class="btn ghost nav-btn" id="themeBtn" title="夜间 / 日间">夜览</button>'
-      + '      <button class="btn ghost nav-btn" id="focusBtn" title="沉浸阅读：只留当前正文" aria-pressed="false">沉浸</button>'
-      + '      <button class="btn ghost" id="toolsBtn" title="工具箱">工具箱</button>'
+      + '      <button class="btn ghost" id="toolsBtn" title="工具箱（笔记·夜览·设置）">工具箱</button>'
       + '    </div>'
       + '  </div></header>'
       + '  <div class="readbar" id="readbar"></div>'
@@ -191,19 +199,24 @@
       + '<div class="tools-mask" id="toolsMask"></div>'
       + '<div class="tools-panel" id="toolsPanel" role="dialog" aria-label="工具箱">'
       + '  <div class="tp-head"><span>工具箱</span><button class="tp-close" id="toolsClose" type="button" aria-label="关闭">×</button></div>'
-      + '  <div class="tp-sec"><div class="tp-sec-t">我的践行笔记</div>'
+      + '  <div class="tp-sec"><div class="tp-sec-t">思考与笔记</div>'
+      + '    <div class="tp-deep-grid">'
+      + '      <button class="btn ghost" id="tpCompanionBtn" type="button">思考与笔记</button>'
+      + '      <button class="btn ghost" id="tpConceptBtn" type="button">主题索引</button>'
+      + '      <button class="btn ghost" id="tpCardBoxBtn" type="button">我的笔记</button>'
+      + '    </div>'
       + '    <button class="btn block" id="exportSheng" type="button">导出我的' + esc(cnNum(TOTAL)) + '天自省</button>'
-      + '    <div class="tp-note">笔记与导出都只保存在当前浏览器，不会上传云端。清除缓存、更换设备或浏览器后将不可见，建议定期导出备份。</div>'
+      + '    <div class="tp-note">笔记与省察仅保存在当前浏览器，不会上传云端，建议定期导出备份。</div>'
       + '    <div class="tp-note" id="exportTip"></div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">阅读设置</div>'
       + '    <div class="tp-row"><span class="tp-label">疑难字注音<small>开：显示拼音 · 关：隐藏</small></span>'
       + '      <button class="tp-switch" id="pyBtn" type="button" role="switch" aria-checked="true" aria-label="疑难字注音"><span class="tp-switch-txt">开</span><i></i></button></div>'
-      + '    <div class="tp-row mob-only"><span class="tp-label">夜间模式<small>开：夜览 · 关：日间</small></span>'
+      + '    <div class="tp-row"><span class="tp-label">夜间模式<small>开：夜览 · 关：日间</small></span>'
       + '      <button class="tp-switch" id="themeBtn2" type="button" role="switch" aria-checked="false" aria-label="夜间模式"><span class="tp-switch-txt">日间</span><i></i></button></div>'
       + '    <div class="tp-row tp-col"><span>主题配色</span><div class="pal-swatches" id="palSwatches"></div></div>'
       + '    <div class="tp-row"><span class="tp-label">分页阅读<small>开：分页 · 关：连续</small></span>'
       + '      <button class="tp-switch" id="modeBtn" type="button" role="switch" aria-checked="true" aria-label="分页阅读"><span class="tp-switch-txt">分页</span><i></i></button></div>'
-      + '    <div class="tp-row mob-only"><span class="tp-label">沉浸阅读<small>开：只留正文 · 关：显示完整</small></span>'
+      + '    <div class="tp-row"><span class="tp-label">沉浸阅读<small>开：只留正文 · 关：显示完整</small></span>'
       + '      <button class="tp-switch" id="focusBtn2" type="button" role="switch" aria-checked="false" aria-label="沉浸阅读"><span class="tp-switch-txt">关闭</span><i></i></button></div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">共读设置</div>'
       + '    <div class="tp-row"><span>开始日期</span><input type="date" id="startDate" class="tp-date"></div>'
@@ -404,12 +417,13 @@
     for (var i = 0; i < c.paras.length; i++) {
       var tr = rr.paragraphs[i].translation, nt = rr.paragraphs[i].notes;
       var noteId = 'reading-note-' + c.n + '-' + i;
+      var pAttr = ' class="reading-paragraph" data-para-idx="' + i + '" data-book="' + esc(BOOK) + '" data-ch="' + c.n + '"';
       if (!tr && !nt) {
-        body += '<div class="reading-paragraph"><p>' + c.paras[i] + '</p></div>';
+        body += '<div' + pAttr + '><p class="para-src">' + c.paras[i] + '</p></div>';
         continue;
       }
       ids.push(noteId);
-      body += '<div class="reading-paragraph"><p>' + c.paras[i] + '</p>'
+      body += '<div' + pAttr + '><p class="para-src">' + c.paras[i] + '</p>'
         + '<div class="paragraph-note" id="' + noteId + '" hidden>'
         + (tr ? '<p class="paragraph-note-label">译文</p><p class="paragraph-translation">' + esc(tr) + '</p>' : '')
         + (nt ? '<p class="paragraph-terms">' + esc(nt) + '</p>' : '')
@@ -475,7 +489,8 @@
       + '<span class="spacer"></span>'
       + '<button class="btn ghost share-btn" data-n="' + c.n + '">分享本章</button>'
       + '</div>'
-      + (c.reading ? readingTextHtml(c) : '<div class="ch-text">' + c.paras.map(function (t) { return '<p>' + t + '</p>'; }).join('') + '</div>');
+      + '<div class="ch-map-slot" data-ch-map="' + c.n + '"></div>'
+      + (c.reading ? readingTextHtml(c) : '<div class="ch-text">' + c.paras.map(function (t, i) { return '<div class="reading-paragraph" data-para-idx="' + i + '" data-book="' + esc(BOOK) + '" data-ch="' + c.n + '"><p class="para-src">' + t + '</p></div>'; }).join('') + '</div>');
     if (c.reading) return h + deepDiveHtml(c) + '</article>';
     // tabs：仅渲染有内容的面板
     var tabs = [], panels = [], tabNames = [];
@@ -534,6 +549,9 @@
     rendered[n] = true;
     restoreShengNote(n);
     if (bodyClass('paged')) setActiveView($('ch-' + n));
+    document.dispatchEvent(new CustomEvent('guoxue:chapterrendered', {
+      detail: { book: BOOK, chapter: n, chapterData: c, element: el }
+    }));
   }
 
   function restoreShengNote(n) {
@@ -593,6 +611,7 @@
     }
     if (location.hash && location.hash !== '#cover') history.replaceState(null, '', '#cover');
     refreshCover();
+    document.dispatchEvent(new CustomEvent('guoxue:viewchange', { detail: { view: 'cover', book: BOOK } }));
   }
 
   function showStudy(scroll) {
@@ -607,6 +626,7 @@
       var y = $('study').getBoundingClientRect().top + window.scrollY - offset;
       window.scrollTo(0, Math.max(0, y));
     }
+    document.dispatchEvent(new CustomEvent('guoxue:viewchange', { detail: { view: 'study', book: BOOK } }));
   }
 
   function showChapter(n, opts) {
@@ -628,6 +648,9 @@
       window.scrollTo(0, Math.max(0, y));
       if (opts.flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
     }
+    document.dispatchEvent(new CustomEvent('guoxue:viewchange', {
+      detail: { view: 'ch', book: BOOK, chapter: n, chapterData: data.chapters[n - 1] }
+    }));
   }
 
   function updatePager() {
@@ -829,7 +852,7 @@
     if (Date.now() - s.t > 320) return;
     var t = e.target;
     if (!t || !t.closest) return;
-    if (t.closest('a,button,summary,input,textarea,select,label,.bottom-nav,.nav-handle')) return;
+    if (t.closest('a,button,summary,input,textarea,select,label,.bottom-nav,.nav-handle,.para-inline-bar,.para-src,.ch-map,.companion-panel,.compare-pane,.deep-modal,.sel-popover,.sent-seg,.gx-hl')) return;
     // 章节视图下整块内容区都可轻点收展，避免翻页条收起后底部出现点不动的死区
     var inRead = t.closest('article.chapter') || t.closest('.pager')
       || (document.body.classList.contains('view-chapter') && t.closest('.content'));
@@ -901,6 +924,30 @@
   function openToc(open) {
     if (open) showNav();
     document.body.classList.toggle('toc-open', open);
+  }
+
+  function isSidebarCollapsed() {
+    return document.body.classList.contains('sb-collapsed');
+  }
+
+  function setSidebarCollapsed(collapsed, opts) {
+    opts = opts || {};
+    var next = !!collapsed;
+    document.body.classList.toggle('sb-collapsed', next);
+    if (opts.persist !== false) {
+      lsSet(LS_SB, next ? '1' : '0');
+    }
+    var expandBtn = $('sbToggleBtn');
+    if (expandBtn) {
+      expandBtn.setAttribute('aria-expanded', next ? 'false' : 'true');
+    }
+    var collapseBtn = $('sbCollapseBtn');
+    if (collapseBtn) {
+      collapseBtn.setAttribute('aria-expanded', next ? 'false' : 'true');
+    }
+    if (opts.manual) {
+      document.dispatchEvent(new CustomEvent('guoxue:sidebarmanual', { detail: { collapsed: next } }));
+    }
   }
 
   function openTools(open) {
@@ -1133,6 +1180,8 @@
         if (b) b.focus({ preventScroll: true });
       },
       toolsBtn: function () { openTools(true); },
+      sbToggleBtn: function () { setSidebarCollapsed(false, { manual: true }); },
+      sbCollapseBtn: function () { setSidebarCollapsed(true, { manual: true }); },
       toolsClose: function () { openTools(false); },
       toolsMask: function () { openTools(false); },
       tocBackdrop: function () { openToc(false); },
@@ -1209,11 +1258,17 @@
       location.hash = '#ch-' + n;
     });
 
-    // 键盘翻章
+    // 键盘翻章 & Esc 兜底
     document.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      // Esc 退出沉浸阅读
-      if (e.key === 'Escape' && bodyClass('immersive')) { toggleFocus(); return; }
+      if (e.key === 'Escape') {
+        if (e.defaultPrevented) return;
+        var tp = $('toolsPanel');
+        if (tp && tp.classList.contains('open')) { openTools(false); return; }
+        if (document.body.classList.contains('toc-open')) { openToc(false); return; }
+        if (bodyClass('immersive')) { toggleFocus(); return; }
+        return;
+      }
       if (!bodyClass('paged') || currentView() !== 'ch') return;
       if (e.key === 'ArrowLeft') { showChapter(currentChapter - 1); location.hash = '#ch-' + currentChapter; }
       if (e.key === 'ArrowRight') { showChapter(currentChapter + 1); location.hash = '#ch-' + currentChapter; }
@@ -1250,11 +1305,32 @@
         applyPaged();
         applyPy();
         applyFocus();
+        setSidebarCollapsed(lsGet(LS_SB) === '1', { persist: false });
         refreshTocDates();
         buildSearchIndex();
         bind();
         refreshCover();   // 工具箱里的安心签/封面信息随时可用
         applyLook();
+        window.GuoxueReader = {
+          getBookKey: function () { return BOOK; },
+          getData: function () { return data; },
+          getBooks: function () { return books; },
+          getCurrentChapter: function () { return currentChapter; },
+          showChapter: function (n, opts) { showChapter(n, opts); location.hash = '#ch-' + Math.min(Math.max(n, 1), TOTAL); },
+          openToc: openToc,
+          openTools: openTools,
+          isSidebarCollapsed: isSidebarCollapsed,
+          setSidebarCollapsed: setSidebarCollapsed,
+          isFocusMode: function () { return bodyClass('immersive'); },
+          toggleFocus: toggleFocus,
+          cnNum: cnNum,
+          stripTags: stripTags,
+          toast: toast,
+          normalizeReading: normalizeReading
+        };
+        document.dispatchEvent(new CustomEvent('guoxue:readerready', {
+          detail: { book: BOOK, data: data, books: books }
+        }));
         route();
         $('appLoading').style.display = 'none';
         $('app').style.display = 'block';

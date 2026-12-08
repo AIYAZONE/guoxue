@@ -40,10 +40,10 @@ body.toc-open #tocBackdrop{opacity:1;visibility:visible}
 
 /* 顶栏 */
 .topbar{position:sticky;top:0;z-index:50;background:rgba(246,241,230,.93);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
-.topbar-inner{max-width:780px;margin:0 auto;padding:0 18px;height:54px;display:flex;align-items:center;justify-content:space-between}
+.topbar-inner{max-width:780px;margin:0 auto;padding:0 18px;height:54px;display:flex;align-items:center;justify-content:space-between;gap:14px}
 .brand{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:22px;letter-spacing:2px;white-space:nowrap;flex:none}
 .brand small{font-size:12px;letter-spacing:3px;color:var(--soft);margin-left:6px}
-.top-actions{display:flex;gap:8px;align-items:center;flex:1;min-width:0}
+.top-actions{display:flex;gap:6px;align-items:center;flex:0 0 auto;min-width:0;flex-wrap:nowrap}
 .top-spacer{flex:1}
 /* 顶栏导航「当前页」选中态 */
 .nav-btn.active{background:var(--accent)!important;color:var(--on-accent)!important;border-color:var(--accent)!important}
@@ -246,7 +246,7 @@ body.no-py ruby rt{display:none}
   body.immersive .flow-nav,body.nav-hidden .flow-nav{display:flex;bottom:calc(34px + env(safe-area-inset-bottom,0px))}
   body.immersive .flow-exit,body.nav-hidden .flow-exit{display:inline-flex}
   /* 工具入口统一走底部导航，避免重复 */
-  #toolsBtn{display:none}
+  #toolsBtn,#sbToggleBtn,#sbCollapseBtn{display:none}
 }
 
 /* 目录已读进度标记：底色去饱和以弱化，但文字保持 --ink 保证可读 */
@@ -686,7 +686,7 @@ body{
 .sb-meta:before{content:"";width:16px;height:1px;background:var(--accent);opacity:.6}
 
 /* —— 顶栏面包屑 + 按钮 —— */
-.crumbs{display:flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:1px;color:var(--muted);min-width:0;white-space:nowrap;overflow:hidden}
+.crumbs{display:flex;align-items:center;gap:8px;font-size:12.5px;letter-spacing:1px;color:var(--muted);flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden}
 .crumbs a{color:var(--muted);text-decoration:none;transition:.16s}
 .crumbs a:hover{color:var(--accent)}
 .crumbs .sep{opacity:.45}
@@ -696,7 +696,17 @@ body{
 .crumbs .home-mark{flex:none;width:24px;height:24px;border-radius:6px;background:var(--accent);color:var(--on-accent);display:inline-flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:14px;line-height:1;box-shadow:inset 0 -1px 0 rgba(0,0,0,.1);transition:background .16s}
 .crumbs .home-link:hover .home-mark{background:var(--accent-deep)}
 .crumbs .home-name{white-space:nowrap}
-.top-actions .btn{border-radius:8px;font-size:13.5px;padding:6px 13px;border-color:var(--line);color:var(--soft);background:transparent}
+/* 业界通用无边框侧栏折叠图标（默认隐去顶栏展开按钮，仅折叠后浮现） */
+.sb-icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;padding:0;border:0;border-radius:8px;
+  background:transparent;color:var(--muted);cursor:pointer;flex:none;
+  transition:background .15s,color .15s;
+}
+.sb-icon-btn:hover{background:var(--accent-bg);color:var(--ink)}
+.sb-icon-btn:active{opacity:.7}
+.sb-expand-btn{display:none;margin-right:-4px}
+.top-actions .btn{border-radius:8px;font-size:13px;padding:5px 11px;line-height:1.45;white-space:nowrap;flex:none;border-color:var(--line);color:var(--soft);background:transparent}
 .top-actions .btn:hover{background:var(--card);color:var(--accent);border-color:var(--accent)}
 .top-actions .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .top-actions .btn.active:hover{background:var(--accent-deep);color:var(--on-accent)}
@@ -753,9 +763,11 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
 
 /* ========== 侧栏：书签式头部 + 研读入口 + 目录独立滚动 ========== */
 .sidebar-head{padding:20px 14px 17px;background:var(--card);border-bottom:1px solid var(--line)}
-.sb-book{display:flex;align-items:center;gap:12px;margin-top:0}
+.sb-head-row{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.sb-book{display:flex;align-items:center;gap:12px;margin-top:0;min-width:0;flex:1}
+.sb-collapse-btn{margin:-2px -4px 0 0}
 .sb-seal{flex:none;width:44px;height:44px;border-radius:10px;background:var(--accent);color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi",serif;font-size:23px;line-height:1;box-shadow:inset 0 -1px 0 rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.12)}
-.sb-text{min-width:0}
+.sb-text{min-width:0;flex:1}
 .sb-title{display:block;font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:26px;line-height:1.24;letter-spacing:2px;color:var(--ink);text-decoration:none;font-weight:600;transition:color .16s;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sb-title:hover{color:var(--accent-deep)}
 .sb-meta{margin-top:3px;font-size:11px;letter-spacing:.5px;color:var(--muted);display:block}
@@ -783,6 +795,14 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
   .toc-details::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
   .sidebar .toc{padding:8px 14px 16px}
   .sidebar-foot{padding-left:14px;padding-right:14px}
+
+  /* 电脑端目录折叠态：隐去左栏，仅在顶栏最左留一枚无框展开图标 */
+  body.sb-collapsed .sidebar{display:none}
+  body.sb-collapsed .sb-expand-btn{display:inline-flex}
+  body.sb-collapsed .layout{max-width:1360px}
+  body.sb-collapsed .topbar-inner{max-width:1060px}
+  body.sb-collapsed .wrap{max-width:960px}
+  body.sb-collapsed.paged .chapter.active-view{max-width:960px}
 }
 
 /* —— 翻页按钮：箭头改为图标，窄屏放大 —— */
