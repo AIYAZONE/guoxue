@@ -31,13 +31,35 @@
     └── validate.py         # 数据完整性校验（章数/译文/省察问题/meta）
 ```
 
-## 本地预览
+## 本地开发
 
 ```bash
-python3 -m http.server 8080
-# 打开 http://localhost:8080/            首页书架
-# 打开 http://localhost:8080/zhixue/     止学阅读器
+npm install
+npm run dev
+# 打开 http://localhost:3000/          首页书架
+# 打开 http://localhost:3000/daxue/    大学阅读器
 ```
+
+`npm run dev` 会启动本地服务端（含 `/api/*`）。若 `3000` 已被占用，会自动顺延到 `3001`、`3002`……**以控制台打印的地址为准**。也可用环境变量指定起始端口与监听地址：
+
+```bash
+PORT=3100 npm run dev
+HOST=0.0.0.0 npm run dev   # 仅在需要局域网访问时使用
+```
+
+纯静态预览仍可用 `python3 -m http.server 8080`，但 `/api/*` 不可用，跨书主题索引与 AI 伴读无法工作。
+
+## AI 伴读配置
+
+服务端默认关闭 AI 伴读。本地启用方式：
+
+```bash
+cp .env.example .env
+# 编辑 .env：AI_ENABLED=true，并填入 AI_API_KEY
+npm run dev
+```
+
+配置生效后，在任意书的阅读器中轻点段落，打开「思考与笔记」面板，切到「AI 伴读」tab 即可使用。`.env` 已加入 `.gitignore`，请勿提交真实密钥。
 
 ## 修改内容的正确姿势
 

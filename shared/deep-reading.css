@@ -314,7 +314,7 @@ body.companion-open .companion-panel{display:flex}
 .cp-tabs{
   flex:none;
   display:grid;
-  grid-template-columns:repeat(3,1fr);
+  grid-template-columns:repeat(4,1fr);
   gap:4px;
   padding:8px 12px;
   border-bottom:1px solid var(--line);
@@ -411,6 +411,35 @@ body.companion-open .companion-panel{display:flex}
 }
 .cp-btn-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .cp-btn-row .btn{flex:1;min-height:38px;white-space:nowrap}
+
+/* AI 伴读 */
+.cp-ai-modes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.cp-ai-mode{
+  font-family:inherit;font-size:12px;line-height:1;
+  padding:6px 9px;min-height:30px;
+  border:1px solid var(--line);border-radius:999px;
+  background:var(--paper);color:var(--soft);cursor:pointer;
+}
+.cp-ai-mode:hover{border-color:var(--accent);color:var(--accent-deep)}
+.cp-ai-mode.active{background:var(--accent-bg);border-color:var(--accent);color:var(--accent-deep);font-weight:600}
+.cp-ai-output{
+  min-height:120px;max-height:320px;overflow-y:auto;
+  padding:10px 11px;border:1px solid var(--line);border-radius:8px;
+  background:var(--paper);font-size:13.5px;line-height:1.8;color:var(--ink);
+}
+.cp-ai-msg{padding:6px 0;white-space:pre-wrap;word-break:break-word}
+.cp-ai-msg + .cp-ai-msg{border-top:1px dashed var(--line);margin-top:6px;padding-top:10px}
+.cp-ai-msg.is-user{color:var(--accent-deep)}
+.cp-ai-msg.is-assistant{color:var(--ink)}
+.cp-ai-input{min-height:72px}
+.cp-ai-disabled{
+  padding:14px;border:1px dashed var(--line);border-radius:8px;
+  background:var(--accent-bg);color:var(--soft);font-size:13.5px;line-height:1.8;
+}
+@media (max-width:600px){
+  .cp-tabs{grid-template-columns:repeat(4,1fr);gap:2px;padding:8px 6px}
+  .cp-tab{font-size:12px;padding:6px 2px}
+}
 
 /* 相关原文列表 */
 .echo-item{

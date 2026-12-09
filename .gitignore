@@ -6,3 +6,7 @@ __pycache__/
 .uploads/
 .screenshots/
 .codebuddy/
+.env
+.env.local
+.env.*
+!.env.example

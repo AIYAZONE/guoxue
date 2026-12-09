@@ -2,6 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertAiRequestAllowed,
   getAiConfig,
   getCrossIndex,
   handleSocraticRequest,
@@ -10,9 +11,41 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const LOG_METHODS = { INFO: 'log', WARN: 'warn', ERROR: 'error' };
+function log(level, message) {
+  console[LOG_METHODS[level] || 'log'](
+    `[${new Date().toISOString()}] [${level}] ${message}`
+  );
+}
+
+try {
+  process.loadEnvFile?.('.env');
+} catch (err) {
+  log('WARN', `.env 加载失败：${err.message}`);
+}
+
+function parsePort(value) {
+  if (value === undefined || value === null || String(value).trim() === '') return 3000;
+  const raw = String(value).trim();
+  const port = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`PORT 必须是 1-65535 的整数，收到：${raw}`);
+  }
+  return port;
+}
+
+let START_PORT;
+try {
+  START_PORT = parsePort(process.env.PORT);
+} catch (err) {
+  log('ERROR', err.message);
+  process.exit(1);
+}
+
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = '0.0.0.0';
+const HOST = String(process.env.HOST || '127.0.0.1').trim();
+const EXPOSED_HOST = !['127.0.0.1', 'localhost', '::1'].includes(HOST);
+const MAX_PORT_ATTEMPTS = 21;
 
 app.use(express.json({ limit: '1mb' }));
 
@@ -64,25 +97,69 @@ app.get('/api/ai-config', (req, res) => {
 });
 
 app.post('/api/socratic', async (req, res) => {
-  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.setHeader('Connection', 'keep-alive');
+  const guard = assertAiRequestAllowed(req);
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
 
+  const cfg = getAiConfig();
+  if (!cfg.enabled) {
+    res.status(503).json({
+      error:
+        cfg.reason === 'disabled'
+          ? 'AI 思辨伴读已关闭'
+          : '服务端尚未配置 AI_API_KEY',
+      reason: cfg.reason || null,
+      providerName: cfg.providerName,
+      model: cfg.model,
+    });
+    return;
+  }
+
+  const controller = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) controller.abort();
+  });
+
+  let headersSent = false;
+  const ensureSseHeaders = () => {
+    if (headersSent) return;
+    headersSent = true;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Connection', 'keep-alive');
+  };
   const writeSse = (obj) => {
+    if (res.destroyed || res.writableEnded) return;
+    ensureSseHeaders();
     res.write(`data: ${JSON.stringify(obj)}\n\n`);
+  };
+  const finish = () => {
+    if (res.destroyed || res.writableEnded) return;
+    ensureSseHeaders();
+    res.write('data: [DONE]\n\n');
+    res.end();
   };
 
   try {
-    const result = await handleSocraticRequest(req.body || {}, writeSse);
-    if (result.error) {
-      writeSse({ error: result.error });
+    const result = await handleSocraticRequest(req.body || {}, writeSse, {
+      signal: controller.signal,
+    });
+    if (result.error && !headersSent) {
+      res.status(result.status || 502).json({ error: result.error });
+      return;
     }
-    res.write('data: [DONE]\n\n');
-    res.end();
+    if (result.error) writeSse({ error: result.error });
+    finish();
   } catch (err) {
-    writeSse({ error: err.message || 'AI 请求失败' });
-    res.write('data: [DONE]\n\n');
-    res.end();
+    const message = err?.message || 'AI 请求失败';
+    if (!headersSent) {
+      res.status(502).json({ error: message });
+      return;
+    }
+    writeSse({ error: message });
+    finish();
   }
 });
 
@@ -117,6 +194,69 @@ app.use(
   })
 );
 
-app.listen(PORT, HOST, () => {
-  console.log(`Server listening on http://${HOST}:${PORT}`);
+function listenOnce(port) {
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, HOST);
+    const onError = (error) => {
+      server.off('listening', onListening);
+      try { server.close(); } catch {}
+      reject(error);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolve(server);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+  });
+}
+
+function registerShutdown(server) {
+  let closing = false;
+  const shutdown = (signal) => {
+    if (closing) return;
+    closing = true;
+    log('INFO', `收到 ${signal}，正在关闭服务`);
+    server.close(() => {
+      log('INFO', '服务已关闭');
+      process.exit(0);
+    });
+    setTimeout(() => {
+      log('WARN', '关闭超时，强制退出');
+      process.exit(1);
+    }, 5000).unref();
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}
+
+async function startServer() {
+  for (let attempt = 0; attempt < MAX_PORT_ATTEMPTS; attempt += 1) {
+    const port = START_PORT + attempt;
+    try {
+      const server = await listenOnce(port);
+      if (attempt > 0) {
+        log('WARN', `端口 ${START_PORT} 被占用，已切换到 ${port}`);
+      }
+      log('INFO', `服务已启动：http://localhost:${port}`);
+      if (EXPOSED_HOST) {
+        log('WARN', `HOST=${HOST} 会监听所有网卡，局域网设备可访问`);
+      }
+      registerShutdown(server);
+      return server;
+    } catch (error) {
+      if (error.code === 'EADDRINUSE') continue;
+      log('ERROR', `启动失败：${error.message}`);
+      process.exit(1);
+    }
+  }
+
+  const lastPort = START_PORT + MAX_PORT_ATTEMPTS - 1;
+  log('ERROR', `端口 ${START_PORT}-${lastPort} 均被占用，请设置 PORT 指定其他起始端口`);
+  process.exit(1);
+}
+
+startServer().catch((error) => {
+  log('ERROR', `启动失败：${error.message || error}`);
+  process.exit(1);
 });
