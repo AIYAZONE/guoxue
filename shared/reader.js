@@ -174,7 +174,7 @@
       + '  </nav>'
       + '  <button class="nav-handle" id="navHandle" type="button" aria-label="显示底部导航" aria-controls="bottomNav"><span></span></button>'
       + '  <button class="focus-exit" id="focusExit" type="button" title="退出沉浸阅读（Esc）">退出沉浸</button>'
-      + '  <nav class="flow-nav" id="flowNav" aria-label="沉浸阅读顺序导航">'
+      + '  <nav class="flow-nav" id="flowNav" aria-label="沉浸阅读顺序导航" title="拖动可停靠到左侧或右侧">'
       + '    <a class="flow-link" id="flowPrev" href="#cover">← 封面</a>'
       + '    <span class="flow-info" id="flowInfo">封面</span>'
       + '    <a class="flow-link" id="flowNext" href="#study">研读 →</a>'
@@ -1152,6 +1152,88 @@
     preserveImmersiveNav = false;
   }
 
+  // 沉浸顺序条：可拖拽到左右边缘停靠，停靠后由横向改为纵向排列
+  function bindFlowDrag() {
+    var nav = $('flowNav');
+    if (!nav) return;
+    var KEY = 'guoxue_flowdock';
+    var st = null, dragging = false, mute = false;
+    var dockSide = null, dockRatio = 0.5;
+
+    function dock(side, ratio) {
+      dockSide = side;
+      dockRatio = Math.max(0.08, Math.min(0.92, ratio));
+      nav.classList.add('dock-side');
+      nav.classList.toggle('dock-left', side === 'left');
+      nav.classList.toggle('dock-right', side === 'right');
+      nav.style.transform = '';
+      nav.style.bottom = 'auto';
+      nav.style.left = side === 'left' ? '8px' : 'auto';
+      nav.style.right = side === 'right' ? '8px' : 'auto';
+      var h = nav.offsetHeight;
+      var y = Math.max(h / 2 + 12, Math.min(window.innerHeight - h / 2 - 12, dockRatio * window.innerHeight));
+      nav.style.top = y + 'px';
+      lsSet(KEY, side + ':' + dockRatio.toFixed(3));
+    }
+
+    var saved = (lsGet(KEY) || '').split(':');
+    if (saved[0] === 'left' || saved[0] === 'right') dock(saved[0], parseFloat(saved[1]) || 0.5);
+
+    window.addEventListener('resize', function () {
+      if (dockSide) dock(dockSide, dockRatio);
+    });
+
+    nav.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      var r = nav.getBoundingClientRect();
+      st = { x: e.clientX, y: e.clientY, left: r.left, top: r.top, id: e.pointerId };
+    });
+
+    document.addEventListener('pointermove', function (e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!dragging) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        dragging = true;
+        nav.classList.add('dragging');
+        nav.classList.remove('dock-side', 'dock-left', 'dock-right');
+        nav.style.transform = 'none';
+        nav.style.right = 'auto';
+        nav.style.bottom = 'auto';
+        nav.style.left = st.left + 'px';
+        nav.style.top = st.top + 'px';
+      }
+      var w = nav.offsetWidth, h = nav.offsetHeight;
+      nav.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, st.left + dx)) + 'px';
+      nav.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, st.top + dy)) + 'px';
+    });
+
+    function endDrag(e) {
+      if (!st || (e && e.pointerId !== st.id)) return;
+      if (dragging) {
+        var r = nav.getBoundingClientRect();
+        var side = (r.left + r.width / 2) < window.innerWidth / 2 ? 'left' : 'right';
+        var ratio = (r.top + r.height / 2) / window.innerHeight;
+        nav.classList.remove('dragging');
+        nav.style.left = '';
+        nav.style.right = '';
+        nav.style.top = '';
+        dock(side, ratio);
+        mute = true;
+        setTimeout(function () { mute = false; }, 400);
+      }
+      st = null;
+      dragging = false;
+    }
+
+    document.addEventListener('pointerup', endDrag);
+    document.addEventListener('pointercancel', endDrag);
+
+    nav.addEventListener('click', function (e) {
+      if (mute) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+
   // ----------------------------------------------------------- bind ------
   function bind() {
     document.body.addEventListener('click', function (e) {
@@ -1328,6 +1410,7 @@
       if (isMobileNav()) return;
       showNav();
     });
+    bindFlowDrag();
   }
 
   // ----------------------------------------------------------- boot ------
