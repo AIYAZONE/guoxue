@@ -1158,30 +1158,31 @@
     if (!nav) return;
     var KEY = 'guoxue_flowdock';
     var st = null, dragging = false, mute = false;
-    var dockSide = null, dockRatio = 0.5;
 
-    function dock(side, ratio) {
-      dockSide = side;
-      dockRatio = Math.max(0.08, Math.min(0.92, ratio));
+    function dock(side) {
       nav.classList.add('dock-side');
       nav.classList.toggle('dock-left', side === 'left');
       nav.classList.toggle('dock-right', side === 'right');
       nav.style.transform = '';
+      nav.style.top = '50%';
       nav.style.bottom = 'auto';
       nav.style.left = side === 'left' ? '8px' : 'auto';
       nav.style.right = side === 'right' ? '8px' : 'auto';
-      var h = nav.offsetHeight;
-      var y = Math.max(h / 2 + 12, Math.min(window.innerHeight - h / 2 - 12, dockRatio * window.innerHeight));
-      nav.style.top = y + 'px';
-      lsSet(KEY, side + ':' + dockRatio.toFixed(3));
+      lsSet(KEY, side);
     }
 
-    var saved = (lsGet(KEY) || '').split(':');
-    if (saved[0] === 'left' || saved[0] === 'right') dock(saved[0], parseFloat(saved[1]) || 0.5);
+    function undock() {
+      nav.classList.remove('dock-side', 'dock-left', 'dock-right', 'dragging');
+      nav.style.transform = '';
+      nav.style.top = '';
+      nav.style.bottom = '';
+      nav.style.left = '';
+      nav.style.right = '';
+      lsSet(KEY, '');
+    }
 
-    window.addEventListener('resize', function () {
-      if (dockSide) dock(dockSide, dockRatio);
-    });
+    var saved = (lsGet(KEY) || '').split(':')[0];
+    if (saved === 'left' || saved === 'right') dock(saved);
 
     nav.addEventListener('pointerdown', function (e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -1212,13 +1213,17 @@
       if (!st || (e && e.pointerId !== st.id)) return;
       if (dragging) {
         var r = nav.getBoundingClientRect();
-        var side = (r.left + r.width / 2) < window.innerWidth / 2 ? 'left' : 'right';
-        var ratio = (r.top + r.height / 2) / window.innerHeight;
+        var cx = r.left + r.width / 2;
         nav.classList.remove('dragging');
         nav.style.left = '';
         nav.style.right = '';
         nav.style.top = '';
-        dock(side, ratio);
+        // 拖回中间区域：恢复底部水平居中；靠边则停靠并垂直居中
+        if (Math.abs(cx - window.innerWidth / 2) < window.innerWidth * 0.18) {
+          undock();
+        } else {
+          dock(cx < window.innerWidth / 2 ? 'left' : 'right');
+        }
         mute = true;
         setTimeout(function () { mute = false; }, 400);
       }
