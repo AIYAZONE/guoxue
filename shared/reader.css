@@ -536,14 +536,89 @@ body.paged.view-chapter .pager{display:flex}
   .ssidxlist{columns:1}
   .topicgrid{grid-template-columns:1fr}
   .mxgrid{grid-template-columns:1fr}
-  /* 义理脊柱卡片：移动端纵向堆叠 + 名称/范围同行 */
-  .spnode{flex-direction:column;gap:8px;padding:12px 14px}
-  .spname{align-self:flex-start;margin:0}
-  .sprange{align-self:flex-start;margin-left:0}
-  .spdesc{border-top:1px dashed var(--line);padding-top:8px}
+  /* 义理脊柱卡片：名称/范围同行，描述另起整行；标题与其内容之间不加分隔线 */
+  .spnode{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:12px 14px}
+  .spname{margin:0}
+  .sprange{margin-left:0}
+  .spdesc{flex-basis:100%;margin-top:2px}
   /* 呼应表：让表格在小屏下可横向滚动而非直接转卡片（保留表格可读性） */
   .ech{font-size:13px}
   .ech th,.ech td{padding:7px 8px}
+}
+/* 研读页移动端：恢复白色版心（单层边框）+ 内层扁平化 + 放大字号 */
+@media (max-width:640px){
+  /* 白色版心卡：与章节白卡同款（唯一一层边框），须置于基础 .study 规则之后 */
+  .study{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 14px;margin:14px 0}
+
+  /* 内层区块去框、去底色、去内边距：白卡内靠间距与细虚线分区 */
+  .sbody,.concept,.fig,.sscard,.spnode,.ssidx,.citebox,.mxcard,.topic,.bib li,.ssrefs li,.tlist li{
+    background:transparent;border:0;border-radius:0;padding:0;
+  }
+  /* 同组条目之间加一条细虚线作分隔（分隔线置于「上一项内容 / 下一项标题」之间，而非标题与内容之间） */
+  .smap .snode+.snode,
+  .spine .spnode+.spnode,
+  .cgrid>*+*,.figrid>*+*,.topicgrid>*+*,.mxgrid>*+*,.ssgrid>*+*,
+  .bib li+li,.tlist li+li,.ssrefs li+li{
+    border-top:1px dashed var(--line);padding-top:14px;
+  }
+  .spine{gap:14px}
+  .cgrid,.figrid,.topicgrid,.mxgrid,.ssgrid{gap:14px}
+
+  /* 标题区 */
+  .study-head{margin-bottom:24px}
+  .study-head h2{font-size:26px;letter-spacing:8px;text-indent:8px}
+  .study-sub{font-size:14px;line-height:1.9;letter-spacing:.5px}
+  .study-block{margin-top:26px}
+  .blk-title{font-size:18px;margin-bottom:14px}
+
+  /* 结构脉络 */
+  .sname{font-size:17px}
+  .sdesc{font-size:16px;line-height:2}
+  .skey{font-size:14.5px}
+  .srange{font-size:12.5px}
+
+  /* 概念词典 */
+  .cterm{font-size:17px}
+  .cdef{font-size:15.5px;line-height:1.95}
+  .cchap{font-size:13px}
+  .occlist .osent{font-size:14.5px}
+
+  /* 名句摘录 */
+  .qlist li{font-size:16.5px;line-height:2}
+  .qctx{font-size:14px}
+
+  /* 参考书目 */
+  .bib li p{font-size:15.5px;line-height:1.85}
+
+  /* 人物小传 */
+  .fig .fname{font-size:17px}
+  .fig p{font-size:15px;line-height:1.9}
+
+  /* 义理脊柱 */
+  .spname{font-size:16px}
+  .spdesc{font-size:15.5px;line-height:1.95}
+
+  /* 四书互参 */
+  .spass{font-size:16px}
+  .snote{font-size:14.5px;line-height:1.85}
+  .ssidxlist li{font-size:15px}
+
+  /* 以经解经专题 */
+  .tdesc{font-size:15px;line-height:1.9}
+  .tsent{font-size:15.5px}
+  .tnote{font-size:14px}
+
+  /* 现代处境 */
+  .mxstress{font-size:15px}
+  .mxremedy{font-size:15.5px}
+  .mxquote{font-size:16px}
+
+  /* 引用说明 */
+  .citebox p{font-size:15.5px}
+  .citebox li{font-size:15px}
+
+  /* 呼应表（≤640 已转卡片布局） */
+  .ech{font-size:13.5px}
 }
 /* 解读面板：窄屏收紧间距（标签行与正文同为通栏，仅调字号与留白） */
 @media (max-width:640px){
@@ -664,6 +739,11 @@ body[data-theme="dark"] .jzchain{background:var(--accent-bg)}
 body[data-theme="dark"] .mxquote{border-color:var(--line);color:var(--soft)}
 body[data-theme="dark"] .concept{background:color-mix(in srgb,var(--card) 90%,var(--ink));border-color:var(--line)}
 body[data-theme="dark"] .search-results li:hover,body[data-theme="dark"] .search-results li.active{background:var(--accent-bg)}
+/* 移动端深色：上面两行用暗色选择器重新加回了底色，须在扁平化时一并压掉（位置须在暗色块之后） */
+@media (max-width:640px){
+  body[data-theme="dark"] .concept,
+  body[data-theme="dark"] .ssrefs li{background:transparent;border-color:transparent}
+}
 
 /* ================================================================
    2026-11 视觉统一版：与总站首页同一套色板 / 侧栏品牌区 / 顶栏面包屑
