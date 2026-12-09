@@ -545,19 +545,27 @@ body.companion-open .companion-panel{display:flex}
   border:1px solid var(--line);
   border-radius:12px;
   overflow:hidden;
+  min-width:0;
 }
 body.compare-open .compare-pane{display:flex;flex-direction:column}
 .cmp-bar{
+  flex:none;
   display:flex;
-  align-items:center;
-  gap:8px;
+  flex-direction:column;
+  gap:7px;
   padding:10px 14px;
   background:var(--paper);
   border-bottom:1px solid var(--line);
-  flex-wrap:wrap;
+}
+.cmp-bar-top{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  min-width:0;
 }
 .cmp-head-meta{
-  flex:1 1 180px;
+  flex:1 1 auto;
   min-width:0;
 }
 .cmp-head-title{
@@ -578,17 +586,32 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
   text-overflow:ellipsis;
   line-height:1.4;
 }
-.cmp-head-acts{
+.cmp-head-win{
   display:flex;
   align-items:center;
   gap:5px;
   flex:none;
 }
+.cmp-head-acts{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  flex-wrap:wrap;
+  min-width:0;
+}
+.cmp-tool-btns{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  flex-wrap:wrap;
+  margin-left:auto;
+}
 .cmp-match-nav{
   display:inline-flex;
   align-items:center;
   gap:3px;
-  margin-right:2px;
+  flex:none;
 }
 .cmp-match-cnt{
   font-size:11.5px;
@@ -600,8 +623,11 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
 .cmp-body{
   padding:18px 20px;
   overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
   overscroll-behavior:contain;
   flex:1 1 auto;
+  min-height:0;
+  overflow-wrap:anywhere;
 }
 .cmp-ch-title{
   font-family:"STKaiti","KaiTi",serif;
@@ -620,6 +646,7 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
 .cmp-tr{margin-top:4px;font-size:13.5px;line-height:1.8;color:var(--soft)}
 
 @media (min-width:1024px){
+  .cmp-collapse-btn{display:none}
   body.compare-open .layout{max-width:1440px}
   body.compare-open .topbar-inner{max-width:1360px}
   body.compare-open .wrap{max-width:1360px}
@@ -641,20 +668,50 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
     top:68px;
     max-height:calc(100vh - 86px);
   }
-  body.compare-open.sb-collapsed .cmp-bar{flex-wrap:nowrap}
 }
 @media (max-width:1023px){
+  body.compare-open .compare-workspace{
+    display:flex;
+    flex-direction:column-reverse;
+    gap:10px;
+    flex:1 1 auto;
+    min-width:0;
+  }
+  body.compare-open .compare-main{
+    flex:1 1 auto;
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+  }
+  body.compare-open .compare-main .chapter:first-child,
+  body.compare-open.paged .compare-main .chapter.active-view,
+  body.compare-open .compare-main .cover,
+  body.compare-open .compare-main .study{
+    margin-top:0;
+  }
+  body.compare-open.paged.view-chapter .compare-main .pager{
+    margin-top:auto;
+  }
   body.compare-open .compare-pane{
     position:sticky;
-    top:0;
+    top:calc(6px + env(safe-area-inset-top,0px));
     z-index:75;
-    margin:8px 0 12px;
-    max-height:42dvh;
-    box-shadow:0 6px 22px rgba(0,0,0,.12);
+    margin:8px 0 0;
+    width:100%;
+    max-height:40dvh;
+    box-shadow:0 8px 24px rgba(0,0,0,.14);
     border-color:var(--line-strong);
   }
   body.compare-open .compare-pane.is-collapsed{max-height:none}
+  body.compare-open .compare-pane.is-collapsed .cmp-head-acts,
   body.compare-open .compare-pane.is-collapsed .cmp-body{display:none}
+  body.compare-open .cmp-bar{padding:9px 11px;gap:6px}
+  body.compare-open .cmp-head-title{font-size:14.5px}
+  body.compare-open .cmp-head-sub{font-size:11px}
+  body.compare-open .cmp-bar .cp-icon-btn{padding:4px 8px;font-size:11.5px;line-height:1.35}
+  body.compare-open .cmp-body{padding:12px 13px 14px}
+  body.compare-open .cmp-ch-title{font-size:17px;margin-bottom:10px;padding-bottom:8px}
+  body.compare-open .cmp-para{font-size:15.5px;line-height:1.85;margin-bottom:10px}
 }
 
 /* —— 全站模态框（我的笔记 & 主题索引） —— */

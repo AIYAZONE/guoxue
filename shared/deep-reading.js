@@ -883,9 +883,15 @@
 
     pane.classList.toggle('is-collapsed', !!t.collapsed);
     pane.innerHTML = '<div class="cmp-bar">'
-      + '<div class="cmp-head-meta">'
-      + '  <div class="cmp-head-title" id="cmpHeadTitle">对照：《' + esc(bName) + '》' + esc(chTitleTxt) + '</div>'
-      + '  <div class="cmp-head-sub" id="cmpHeadSub">' + esc(t.reason || '相关原文互参') + '</div>'
+      + '<div class="cmp-bar-top">'
+      + '  <div class="cmp-head-meta">'
+      + '    <div class="cmp-head-title" id="cmpHeadTitle">对照：《' + esc(bName) + '》' + esc(chTitleTxt) + '</div>'
+      + '    <div class="cmp-head-sub" id="cmpHeadSub">' + esc(t.reason || '相关原文互参') + '</div>'
+      + '  </div>'
+      + '  <div class="cmp-head-win">'
+      + '    <button type="button" class="cp-icon-btn cmp-collapse-btn" id="cmpCollapseBtn">' + (t.collapsed ? '展开' : '收起') + '</button>'
+      + '    <button type="button" class="cp-icon-btn" id="cmpCloseBtn">退出</button>'
+      + '  </div>'
       + '</div>'
       + '<div class="cmp-head-acts">'
       + (totalMatches > 1
@@ -895,11 +901,11 @@
             + '<button type="button" class="cp-icon-btn" id="cmpNextMatch" title="下一条关联原文" aria-label="下一条关联原文">›</button>'
             + '</div>'
           : '')
-      + (isMobile() ? '<button type="button" class="cp-icon-btn" id="cmpCollapseBtn">' + (t.collapsed ? '展开' : '收起') + '</button>' : '')
-      + '<button type="button" class="cp-icon-btn" id="cmpSwapBtn" title="将对照章节切为主读，原主读移入对照">互换主读</button>'
-      + '<button type="button" class="cp-icon-btn" id="cmpTrBtn">' + (t.showTr ? '藏译' : '显译') + '</button>'
-      + '<button type="button" class="cp-icon-btn" id="cmpSavePairBtn">存为笔记</button>'
-      + '<button type="button" class="cp-icon-btn" id="cmpCloseBtn">退出</button>'
+      + '  <div class="cmp-tool-btns">'
+      + '    <button type="button" class="cp-icon-btn" id="cmpSwapBtn" title="将对照章节切为主读，原主读移入对照">互换主读</button>'
+      + '    <button type="button" class="cp-icon-btn" id="cmpTrBtn">' + (t.showTr ? '藏译' : '显译') + '</button>'
+      + '    <button type="button" class="cp-icon-btn" id="cmpSavePairBtn">存为笔记</button>'
+      + '  </div>'
       + '</div>'
       + '</div>'
       + '<div class="cmp-body" id="cmpBody"><p class="cp-prose">正在载入…</p></div>';
