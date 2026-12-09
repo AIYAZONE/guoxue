@@ -59,7 +59,22 @@ cp .env.example .env
 npm run dev
 ```
 
-配置生效后，在任意书的阅读器中轻点段落，打开「思考与笔记」面板，切到「AI 伴读」tab 即可使用。`.env` 已加入 `.gitignore`，请勿提交真实密钥。
+当前默认按智谱 Flash 免费模型配置（零费率、免绑卡、国内直连）：
+
+```bash
+AI_ENABLED=true
+AI_BASE_URL=https://open.bigmodel.cn/api/paas/v4
+AI_MODEL=glm-4.7-flash           # 或 glm-4-flash-250414（延迟更低）
+AI_PROVIDER_NAME=智谱清言
+AI_THINKING=                    # 智谱 Flash 非思考模型，留空即可
+AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号注册即可
+```
+
+智谱免费清单以官方定价页为准，`glm-4.5-flash` 已下线，旧写法 `glm-4-flash` 未必路由到免费档，建议用带日期后缀的完整模型 ID。免费档有并发限制，晚高峰可能返回 429，错峰重试即可。
+
+`AI_THINKING` 留空时不发送 `thinking` 参数（兼容其他服务商）；若用 DeepSeek 等默认开启思考的服务商，设为 `false` 可关闭思考模式、让 `temperature` 生效。切换服务商时同步修改 `AI_BASE_URL`、`AI_MODEL`、`AI_PROVIDER_NAME` 与 `AI_API_KEY`。
+
+配置生效后，在任意书的阅读器中轻点段落，打开「思考与笔记」面板，切到「AI 伴读」tab 即可使用。`.env` 已加入 `.gitignore`，请勿提交真实密钥。Vercel 部署时需在 Project Settings → Environment Variables 同步这些变量。
 
 ## 修改内容的正确姿势
 
