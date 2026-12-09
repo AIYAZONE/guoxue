@@ -11,6 +11,11 @@
   var LS_REFLECT = 'guoxue_reflect_v1';
   var LS_JUMP = 'guoxue_jump_target_v1';
   var LS_COMPARE_SWAP = 'guoxue_compare_swap_v1';
+  var LS_CP_W = 'guoxue_companion_w_v1';
+
+  // 桌面伴读面板宽度边界（px）
+  var CP_W_MIN = 300;
+  var CP_W_MAX = 760;
 
   var AI_MODE_PROMPTS = {
     probe: '请就这一段对我做一次启发式追问。',
@@ -33,6 +38,7 @@
     aiAbort: null,
     companionOpen: false,
     sheetFull: false,
+    cpWidth: null, // 桌面伴读面板宽度（px），null 表示沿用默认宽度
     compareTarget: null, // { bookKey, chapterN, paraIndex, collapsed, showTr }
     panelPrevSidebarCollapsed: null,
     sidebarTouchedInAutoPanel: false,
@@ -498,6 +504,7 @@
     panel.id = 'companionPanel';
     panel.setAttribute('aria-label', '思考与笔记');
     panel.innerHTML = ''
+      + '<div class="cp-resize" id="cpResize" role="separator" aria-orientation="vertical" aria-label="拖动调整面板宽度" title="拖动调整宽度，双击复位"></div>'
       + '<div class="cp-grab" id="cpGrab" title="切换高度"><span></span></div>'
       + '<div class="cp-head">'
       + '  <div class="cp-title-wrap">'
@@ -651,6 +658,87 @@
     if (p) p.classList.toggle('is-full', state.sheetFull);
     var sb = $('cpSnapBtn');
     if (sb) sb.textContent = state.sheetFull ? '半屏' : '全屏';
+  }
+
+  // 宽度夹取：受左右边界约束，同时不超过视口 55%，保证正文列仍有可读空间
+  function clampCpWidth(w) {
+    var max = Math.min(CP_W_MAX, Math.round(window.innerWidth * 0.55));
+    if (max < CP_W_MIN) max = CP_W_MIN;
+    return Math.round(Math.min(Math.max(w, CP_W_MIN), max));
+  }
+
+  // 仅做视觉应用：夹取后写入 CSS 变量，不动偏好值（w=null 回退默认宽度）
+  function paintCpWidth(w) {
+    var p = $('companionPanel');
+    if (!p) return;
+    if (w == null || !isFinite(w)) p.style.removeProperty('--cp-w');
+    else p.style.setProperty('--cp-w', clampCpWidth(w) + 'px');
+  }
+
+  // 仅记录偏好宽度并落盘：视口缩小只影响视觉，不覆盖用户的选择
+  function storeCpWidth(w, persist) {
+    state.cpWidth = (w == null || !isFinite(w)) ? null : clampCpWidth(w);
+    if (persist) lsSetJson(LS_CP_W, state.cpWidth);
+  }
+
+  // 左侧拖拽把手：桌面端横向拖拽调整面板宽度（向左=变宽）
+  function bindCpResize() {
+    var handle = $('cpResize');
+    if (!handle) return;
+
+    var saved = lsGetJson(LS_CP_W, null);
+    if (typeof saved === 'number' && saved > 0) {
+      paintCpWidth(saved);
+      storeCpWidth(saved, false);
+    }
+
+    var dragging = false;
+    var startX = 0;
+    var startW = 0;
+
+    function onMove(e) {
+      if (!dragging) return;
+      var w = clampCpWidth(startW + (startX - e.clientX));
+      paintCpWidth(w);
+      storeCpWidth(w, false);
+      e.preventDefault();
+    }
+    function onUp() {
+      if (!dragging) return;
+      dragging = false;
+      handle.classList.remove('is-active');
+      document.body.classList.remove('cp-resizing');
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      storeCpWidth(state.cpWidth, true);
+    }
+
+    handle.addEventListener('pointerdown', function (e) {
+      if (isMobile() || e.button !== 0) return;
+      var p = $('companionPanel');
+      if (!p) return;
+      dragging = true;
+      startX = e.clientX;
+      startW = p.getBoundingClientRect().width;
+      handle.classList.add('is-active');
+      document.body.classList.add('cp-resizing');
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+      e.preventDefault();
+    });
+
+    handle.addEventListener('dblclick', function () {
+      paintCpWidth(null);
+      storeCpWidth(null, true);
+      toast('已恢复默认宽度');
+    });
+
+    // 视口变化时重新夹取，避免面板挤掉正文可读宽度
+    window.addEventListener('resize', function () {
+      if (state.cpWidth != null) paintCpWidth(state.cpWidth);
+    });
   }
 
   function getFocusedContext() {
@@ -1608,6 +1696,7 @@
     if ($('cpCloseBtn')) $('cpCloseBtn').addEventListener('click', function () { setCompanionOpen(false); });
     if ($('cpSnapBtn')) $('cpSnapBtn').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
     if ($('cpGrab')) $('cpGrab').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
+    bindCpResize();
 
     var cpPanel = $('companionPanel');
     if (cpPanel) {

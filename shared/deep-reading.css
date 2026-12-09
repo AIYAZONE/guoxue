@@ -276,6 +276,8 @@ body.companion-open .companion-panel{display:flex}
   cursor:pointer;
 }
 .cp-grab span{width:38px;height:4px;border-radius:3px;background:var(--line-strong)}
+/* 宽屏左缘拖拽把手：移动端由 .cp-grab 承担高度切换，此处仅桌面可用 */
+.cp-resize{display:none}
 .cp-head{
   flex:none;
   display:flex;
@@ -559,19 +561,45 @@ body.companion-open .companion-panel{display:flex}
 @media (min-width:1024px){
   body.companion-open .layout{max-width:1540px}
   body.companion-open .companion-panel{
-    flex:0 0 370px;
-    width:370px;
+    flex:0 0 var(--cp-w,370px);
+    width:var(--cp-w,370px);
     position:sticky;
     top:0;
     height:100vh;
     border-left:1px solid var(--line);
     z-index:40;
   }
+  /* 拖拽把手：贴合面板左缘，可抓取区略宽于视觉指示条 */
+  body.companion-open .cp-resize{
+    display:block;
+    position:absolute;
+    left:0;top:0;bottom:0;
+    width:10px;
+    z-index:6;
+    cursor:col-resize;
+    touch-action:none;
+    background:transparent;
+  }
+  body.companion-open .cp-resize::after{
+    content:'';
+    position:absolute;
+    left:1px;top:50%;
+    transform:translateY(-50%);
+    width:3px;height:46px;
+    border-radius:3px;
+    background:var(--line-strong);
+    opacity:0;
+    transition:opacity .15s,background .15s;
+  }
+  body.companion-open .cp-resize:hover::after,
+  body.companion-open .cp-resize.is-active::after{opacity:1}
+  body.companion-open .cp-resize.is-active::after{background:var(--accent)}
+  body.cp-resizing{user-select:none;-webkit-user-select:none;cursor:col-resize}
   body.companion-open.immersive .companion-panel{display:none}
 }
 @media (min-width:1024px) and (max-width:1360px){
   body.companion-open:not(.sb-collapsed) .sidebar{flex:0 0 240px;width:240px}
-  body.companion-open .companion-panel{flex:0 0 330px;width:330px}
+  body.companion-open .companion-panel{flex:0 0 var(--cp-w,330px);width:var(--cp-w,330px)}
   body.companion-open:not(.sb-collapsed) .topbar-inner{padding:0 12px;gap:8px}
   body.companion-open:not(.sb-collapsed) .crumbs .home-name{display:none}
   body.companion-open:not(.sb-collapsed) .top-actions{gap:4px}
