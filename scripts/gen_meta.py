@@ -42,7 +42,7 @@ SHELL = '''<!DOCTYPE html>
 <link rel="stylesheet" href="/shared/palette.css?v=6">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=6">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=7">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>

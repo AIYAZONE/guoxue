@@ -232,7 +232,9 @@ body.no-py ruby rt{display:none}
   body.nav-hidden .content{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
   /* 章节页底部对齐：短章也把翻页条收在把手之上，避免大片空白 */
   body.paged.view-chapter .content{min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
-  body.paged.view-chapter .wrap{flex:1 1 auto;display:flex;flex-direction:column}
+  /* 章节是纵向 flex 子项：去掉自动外边距并允许收缩，否则章首横向结构条会把版心撑到 780px */
+  body.paged.view-chapter .wrap{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;margin-left:0;margin-right:0}
+  body.paged.view-chapter .wrap>.chapter{min-width:0;max-width:100%}
   body.paged.view-chapter .pager{margin-top:auto}
   /* 翻页条与底栏共用一套沉浸交互：轻点正文一起收起，再点一起展开 */
   .pager{transition:opacity .2s ease,transform .2s ease,visibility 0s}

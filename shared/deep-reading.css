@@ -62,7 +62,7 @@ body.companion-open #toast{z-index:400}
 .tp-deep-grid .btn{padding:8px 6px;font-size:12.5px;min-height:40px;white-space:nowrap}
 
 /* —— 章首轻量导读（默认折叠，不抢正文视线） —— */
-.ch-map-slot{margin:0 0 16px}
+.ch-map-slot{margin:0 0 16px;min-width:0}
 .ch-map{
   border-top:1px dashed var(--line);
   border-bottom:1px dashed var(--line);
