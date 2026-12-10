@@ -426,10 +426,13 @@ body.paged.view-chapter .pager{display:flex}
 .zz-ref{color:var(--accent-deep);font-family:"STKaiti","KaiTi",serif}
 
 /* ========== 概念词典：经典互见 ========== */
-.occ{margin-top:8px;border-top:1px dashed var(--line);padding-top:8px}
-.occ-head{font-size:12px;font-weight:600;color:var(--accent-deep);letter-spacing:1px;margin-bottom:5px}
+/* 同一词条内的附属块，用轻底色归组，不用分割线切断 */
+.occ{margin-top:10px;padding:8px 10px;border-radius:8px;background:var(--accent-bg)}
+.occ-head{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--accent-deep);letter-spacing:1px;margin-bottom:5px}
+.occ-head::before{content:"";flex:none;width:4px;height:4px;border-radius:1px;background:var(--accent);opacity:.85;transform:rotate(45deg)}
 .occlist{margin:0;padding:0;list-style:none}
 .occlist li{margin:0 0 6px;line-height:1.6}
+.occlist li:last-child{margin-bottom:0}
 .osent{display:block;font-size:13px;color:#4a4438;text-align:justify;font-family:"STKaiti","KaiTi",serif;margin-top:1px}
 
 /* ========== 名句：语境还原 ========== */
