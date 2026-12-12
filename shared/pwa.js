@@ -6,6 +6,7 @@
   var installed = false;
   var guide = null;
   var guideBody = null;
+  var LAST_PAGE_KEY = 'guoxue_pwa_last_v1';
 
   function isStandalone() {
     return installed || window.navigator.standalone === true
@@ -16,6 +17,29 @@
     var ua = navigator.userAgent;
     return /iPad|iPhone|iPod/.test(ua)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function rememberPage() {
+    if (!isStandalone()) return;
+    try {
+      localStorage.setItem(LAST_PAGE_KEY, location.pathname + location.search + location.hash);
+    } catch (e) {}
+  }
+
+  function restorePage() {
+    if (!isStandalone() || location.pathname !== '/' || location.search || location.hash) return false;
+    try {
+      // 站内主动返回首页时不恢复，避免立即跳回上一页。
+      if (document.referrer && new URL(document.referrer).origin === location.origin) return false;
+      var last = localStorage.getItem(LAST_PAGE_KEY);
+      if (!last) return false;
+      var target = new URL(last, location.origin);
+      if (target.origin !== location.origin || target.pathname === '/') return false;
+      location.replace(last);
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   function updateButtons() {
@@ -101,6 +125,13 @@
 
   function init() {
     updateButtons();
+    if (restorePage()) return;
+    rememberPage();
+    window.addEventListener('hashchange', rememberPage);
+    window.addEventListener('pagehide', rememberPage);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) rememberPage();
+    });
     // 阅读器目录在数据加载后生成，首次出现时同步安装状态。
     if (document.querySelector('[data-pwa-install]') || !window.MutationObserver) return;
     var app = document.getElementById('app');
