@@ -595,7 +595,7 @@ body.companion-open .companion-panel{display:flex}
   body.companion-open .cp-resize.is-active::after{opacity:1}
   body.companion-open .cp-resize.is-active::after{background:var(--accent)}
   body.cp-resizing{user-select:none;-webkit-user-select:none;cursor:col-resize}
-  body.companion-open.immersive .companion-panel{display:none}
+  /* 沉浸态：展开伴读面板时仍作为正文右侧的一列（非浮层），正文随之左移让位，互不遮挡 */
 }
 @media (min-width:1024px) and (max-width:1360px){
   body.companion-open:not(.sb-collapsed) .sidebar{flex:0 0 240px;width:240px}
