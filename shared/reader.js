@@ -160,7 +160,14 @@
       + '      <button class="btn ghost nav-btn" id="homeBtn" title="回到本书封面">封面</button>'
       + '      <button class="btn ghost nav-btn" id="studyBtn" title="研读专区">研读</button>'
       + '      <button class="btn nav-btn" id="todayBtn" title="跳到今日共读">今日</button>'
-      + '      <button class="btn ghost" id="toolsBtn" title="工具箱（笔记·夜览·设置）">工具箱</button>'
+      + '      <span class="top-sep" aria-hidden="true"></span>'
+      + '      <button class="btn ghost" id="focusBtn" type="button" title="沉浸阅读（Esc 退出）" aria-pressed="false">沉浸</button>'
+      + '      <details class="pal-pick" id="palPickTop">'
+      + '        <summary class="btn ghost" id="palBtnTop" title="主题配色"><span class="pal-dot" aria-hidden="true"></span>配色</summary>'
+      + '        <div class="pal-menu" id="palMenuTop" role="menu"></div>'
+      + '      </details>'
+      + '      <button class="btn ghost" id="themeBtn" type="button" title="夜览开关" aria-pressed="false">夜览</button>'
+      + '      <button class="btn ghost" id="toolsBtn" title="工具箱（笔记·设置）">工具箱</button>'
       + '    </div>'
       + '  </div></header>'
       + '  <div class="readbar" id="readbar"></div>'
@@ -173,12 +180,11 @@
       + '    <button class="bn-item" id="bnTools">工具</button>'
       + '  </nav>'
       + '  <button class="nav-handle" id="navHandle" type="button" aria-label="显示底部导航" aria-controls="bottomNav"><span></span></button>'
-      + '  <button class="focus-exit" id="focusExit" type="button" title="退出沉浸阅读（Esc）">退出沉浸</button>'
       + '  <nav class="flow-nav" id="flowNav" aria-label="沉浸阅读顺序导航" title="拖动可停靠到左侧或右侧">'
       + '    <a class="flow-link" id="flowPrev" href="#cover">← 封面</a>'
       + '    <span class="flow-info" id="flowInfo">封面</span>'
       + '    <a class="flow-link" id="flowNext" href="#study">研读 →</a>'
-      + '    <button class="flow-exit" id="flowExit" type="button" title="退出沉浸阅读">退出</button>'
+      + '    <button class="flow-exit" id="flowExit" type="button" title="退出沉浸阅读（Esc）">退出</button>'
       + '  </nav>'
       + '  <div class="wrap">'
       + coverHtml()
@@ -211,12 +217,12 @@
       + '  <div class="tp-sec"><div class="tp-sec-t">阅读设置</div>'
       + '    <div class="tp-row"><span class="tp-label">疑难字注音<small>开：显示拼音 · 关：隐藏</small></span>'
       + '      <button class="tp-switch" id="pyBtn" type="button" role="switch" aria-checked="true" aria-label="疑难字注音"><span class="tp-switch-txt">开</span><i></i></button></div>'
-      + '    <div class="tp-row"><span class="tp-label">夜间模式<small>开：夜览 · 关：日间</small></span>'
+      + '    <div class="tp-row desk-hide"><span class="tp-label">夜间模式<small>开：夜览 · 关：日间</small></span>'
       + '      <button class="tp-switch" id="themeBtn2" type="button" role="switch" aria-checked="false" aria-label="夜间模式"><span class="tp-switch-txt">日间</span><i></i></button></div>'
-      + '    <div class="tp-row tp-col"><span>主题配色</span><div class="pal-swatches" id="palSwatches"></div></div>'
+      + '    <div class="tp-row tp-col desk-hide"><span>主题配色</span><div class="pal-swatches" id="palSwatches"></div></div>'
       + '    <div class="tp-row"><span class="tp-label">分页阅读<small>开：分页 · 关：连续</small></span>'
       + '      <button class="tp-switch" id="modeBtn" type="button" role="switch" aria-checked="true" aria-label="分页阅读"><span class="tp-switch-txt">分页</span><i></i></button></div>'
-      + '    <div class="tp-row"><span class="tp-label">沉浸阅读<small>开：只留正文 · 关：显示完整</small></span>'
+      + '    <div class="tp-row desk-hide"><span class="tp-label">沉浸阅读<small>开：只留正文 · 关：显示完整</small></span>'
       + '      <button class="tp-switch" id="focusBtn2" type="button" role="switch" aria-checked="false" aria-label="沉浸阅读"><span class="tp-switch-txt">关闭</span><i></i></button></div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">共读设置</div>'
       + '    <div class="tp-row"><span>开始日期</span><input type="date" id="startDate" class="tp-date"></div>'
@@ -976,16 +982,28 @@
     }
     if (window.GuoxueAppearance) window.GuoxueAppearance.sync();
     var tb = $('themeBtn');
-    if (tb) tb.textContent = t === 'dark' ? '日间' : '夜览';
+    if (tb) {
+      var dark = t === 'dark';
+      tb.classList.toggle('active', dark);
+      tb.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    }
     syncSwitch('themeBtn2', t === 'dark', '夜览', '日间');
 
-    var host = $('palSwatches');
-    if (host) {
-      host.innerHTML = PALS.map(function (p) {
-        return '<button type="button" class="pal-swatch' + (p.id === pal ? ' on' : '') + '" data-pal-id="' + p.id + '" title="' + p.name + '">'
+    function palHtml(compact) {
+      return PALS.map(function (p) {
+        var on = p.id === pal;
+        if (compact) {
+          return '<button type="button" class="' + (on ? 'on' : '') + '" data-pal-id="' + p.id + '" role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '">'
+            + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
+        }
+        return '<button type="button" class="pal-swatch' + (on ? ' on' : '') + '" data-pal-id="' + p.id + '" title="' + p.name + '" aria-label="配色 ' + p.name + '">'
           + '<span style="background:' + p.c + '"></span>' + p.name + '</button>';
       }).join('');
     }
+    var host = $('palSwatches');
+    if (host) host.innerHTML = palHtml(false);
+    var menu = $('palMenuTop');
+    if (menu) menu.innerHTML = palHtml(true);
   }
   function toggleTheme() {
     lsSet(LS_THEME, (lsGet(LS_THEME) || 'light') === 'dark' ? 'light' : 'dark');
@@ -994,6 +1012,14 @@
   function setPalFromClick(e) {
     var b = e.target.closest ? e.target.closest('.pal-swatch') : null;
     if (b) { lsSet(LS_PAL, b.getAttribute('data-pal-id')); applyLook(); }
+  }
+  function setPalFromMenu(e) {
+    var b = e.target.closest ? e.target.closest('.pal-menu button[data-pal-id]') : null;
+    if (!b) return;
+    lsSet(LS_PAL, b.getAttribute('data-pal-id'));
+    applyLook();
+    var pick = $('palPickTop');
+    if (pick) pick.removeAttribute('open');
   }
 
   function syncSwitch(id, on, onText, offText) {
@@ -1243,6 +1269,9 @@
   function bind() {
     document.body.addEventListener('click', function (e) {
       var t = e.target;
+      // 顶栏配色下拉：点击面板外部时收起
+      var pick = $('palPickTop');
+      if (pick && pick.open && !pick.contains(t)) pick.removeAttribute('open');
       var toggle = t.closest ? t.closest('.reading-toggle') : null;
       if (toggle) {
         var art = toggle.closest('.chapter');
@@ -1319,7 +1348,6 @@
       themeBtn2: toggleTheme,
       focusBtn: function () { toggleFocus({ requestFullscreen: true }); },
       focusBtn2: function () { toggleFocus({ requestFullscreen: true }); },
-      focusExit: toggleFocus,
       flowExit: function () {
         if (bodyClass('immersive')) {
           toggleFocus();
@@ -1329,6 +1357,7 @@
         }
       },
       palSwatches: setPalFromClick,
+      palMenuTop: setPalFromMenu,
       resumeBtn: function () { showChapter(parseInt(lsGet(LS_LAST) || '1', 10) || 1); location.hash = '#ch-' + (parseInt(lsGet(LS_LAST) || '1', 10) || 1); },
       jumpBtn: function () { showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
       anshenShare: function () {

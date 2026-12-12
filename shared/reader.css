@@ -653,9 +653,9 @@ body.paged.view-chapter .pager{display:flex}
   /* seg 徽章在卡片中保持深底白字 */
   .ech .seg{display:inline-block;font-size:11px;font-weight:600;color:var(--on-accent)!important;background:var(--accent-deep);border-radius:5px;padding:1px 7px;margin-right:6px;vertical-align:middle}
 }
-/* PC（≥1024px）左侧常驻目录栏，顶栏不再显示「目录」按钮（移动端保留，用于开抽屉） */
+/* PC（≥1024px）：顶栏已承载常用入口，此处隐去移动端专属项 */
 @media (min-width:1024px){
-  .topbar .desk-hide{display:none}
+  .desk-hide{display:none}
 }
 
 /* ========== 暗色模式 ========== */
@@ -795,6 +795,18 @@ body{
 .top-actions .btn:hover{background:var(--card);color:var(--accent);border-color:var(--accent)}
 .top-actions .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .top-actions .btn.active:hover{background:var(--accent-deep);color:var(--on-accent)}
+/* 顶栏常用外观控制：分段线 + 配色下拉 */
+.top-sep{flex:none;width:1px;height:18px;background:var(--line);margin:0 3px}
+.pal-pick{position:relative}
+.pal-pick>summary{list-style:none;cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:5px}
+.pal-pick>summary::-webkit-details-marker{display:none}
+.pal-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);transform:translateY(1px)}
+.pal-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:132px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 6px 20px rgba(43,36,24,.14);display:flex;flex-direction:column;gap:2px;z-index:60}
+.pal-menu button{display:flex;align-items:center;gap:8px;width:100%;font-family:inherit;font-size:13px;letter-spacing:1px;padding:6px 10px;background:none;border:0;border-radius:8px;color:var(--soft);cursor:pointer;text-align:left;transition:.15s}
+.pal-menu button:hover{background:var(--accent-bg);color:var(--accent-deep)}
+.pal-menu button.on{color:var(--accent-deep);font-weight:600}
+.pal-menu button.on:after{content:"✓";margin-left:auto;font-size:11px;opacity:.85}
+.pal-menu .dot{width:13px;height:13px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transform:translateY(1px)}
 
 /* —— 阅读进度条 —— */
 .readbar{position:fixed;top:0;left:0;height:2px;width:0;background:linear-gradient(90deg,var(--accent-deep),var(--accent));z-index:130;transition:width .08s linear;pointer-events:none}
@@ -915,7 +927,6 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
    PC 沉浸阅读（宽屏）：只留当前正文，隐去侧栏与顶栏
    —— 移动端的沉浸交互已由「轻点正文收展底栏」承担，此处专供 ≥1024px
    ================================================================ */
-.focus-exit{display:none}
 
 /* 沉浸底部顺序链接：平时不占位，只在沉浸态浮现 */
 .flow-nav{display:none;position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:121;align-items:center;gap:10px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--soft);font-family:inherit;font-size:12px;letter-spacing:.4px;box-shadow:0 6px 20px rgba(0,0,0,.08);opacity:.72;transition:opacity .18s,border-color .18s,color .18s}
@@ -950,16 +961,8 @@ body[data-theme="dark"] ::-webkit-scrollbar-thumb{border-color:var(--paper)}
   body.immersive.paged .chapter.active-view{max-width:1040px}
   /* 正文去卡片化：直接落在纸面上，弱化容器感 */
   body.immersive .chapter{background:transparent;border-color:transparent;box-shadow:none;border-radius:0}
-  /* 浮动退出入口：平时淡出，悬停显形，不干扰阅读 */
-  body.immersive .focus-exit{
-    display:inline-flex;align-items:center;gap:6px;
-    position:fixed;top:16px;right:18px;z-index:120;
-    font-family:inherit;font-size:12px;letter-spacing:1px;
-    padding:6px 12px;border-radius:999px;cursor:pointer;
-    border:1px solid var(--line);background:var(--card);color:var(--soft);
-    opacity:.45;transition:opacity .18s,border-color .18s,color .18s;
-  }
-  body.immersive .focus-exit:hover{opacity:1;border-color:var(--accent);color:var(--accent-deep)}
+  /* 退出沉浸入口并入底部顺序菜单，与移动端一致 */
+  body.immersive .flow-exit{display:inline-flex}
   /* 沉浸态统一用底部顺序链接翻页，章末翻页条不再重复出现 */
   body.immersive .flow-nav{display:flex}
   body.immersive.paged.view-chapter .pager{display:none}
