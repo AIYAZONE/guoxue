@@ -76,6 +76,26 @@
     return s;
   }
 
+  // 笔记正文：还原换行与空行分段，并把「伴读 / 我」对话轮次分行排版，避免整段文字挤压成块
+  function renderNoteHtml(raw) {
+    var text = String(raw == null ? '' : raw).replace(/\r\n?/g, '\n').trim();
+    if (!text) return '';
+    var roleRe = /^(伴读|我)\s*[:：]\s*([\s\S]*)$/;
+    return text.split(/\n{2,}/).map(function (block) {
+      var lines = block.split('\n');
+      var head = lines[0].match(roleRe);
+      if (head) {
+        var kind = head[1] === '我' ? 'me' : 'ai';
+        var body = [head[2]].concat(lines.slice(1)).map(esc).join('<br>');
+        return '<div class="note-turn note-turn-' + kind + '">'
+          + '<span class="note-turn-role">' + esc(head[1]) + '</span>'
+          + '<div class="note-turn-text">' + body + '</div>'
+          + '</div>';
+      }
+      return '<p class="note-para">' + lines.map(esc).join('<br>') + '</p>';
+    }).join('');
+  }
+
   function lsGetJson(key, fallback) {
     try {
       var raw = window.localStorage.getItem(key);
@@ -1179,7 +1199,7 @@
         var tagsHtml = (c.tags && c.tags.length) ? c.tags.map(function (t) { return '#' + t; }).join(' ') : '';
         return '<div class="mini-card">'
           + '<div class="mini-card-quote">「' + esc(c.quote) + '」</div>'
-          + '<div class="mini-card-note">' + esc(c.note) + '</div>'
+          + '<div class="mini-card-note note-body">' + renderNoteHtml(c.note) + '</div>'
           + '<div class="mini-card-foot"><span>' + esc(tagsHtml ? tagsHtml + ' · ' : '') + esc((c.createdAt || '').slice(0, 10)) + '</span>'
           + '<button type="button" class="mini-card-del" data-del-card="' + esc(c.id) + '">删除</button></div>'
           + '</div>';
@@ -1406,7 +1426,7 @@
           + '  <a href="' + jumpHref + '" class="cb-card-loc" data-cb-jump="' + esc(c.bookKey) + ':' + c.chapterN + ':' + c.paraIndex + '">《' + esc(c.bookName) + '》· ' + esc(c.chapterLabel) + ' · 第' + (c.paraIndex + 1) + '段</a>'
           + '</div>'
           + '<div class="cb-card-quote">「' + esc(c.quote) + '」</div>'
-          + '<div class="cb-card-note">' + esc(c.note) + '</div>'
+          + '<div class="cb-card-note note-body">' + renderNoteHtml(c.note) + '</div>'
           + (c.tags && c.tags.length ? '<div class="cb-card-tags">' + esc(c.tags.map(function (t) { return '#' + t; }).join('  ')) + '</div>' : '')
           + compareHtml
           + '<div class="cb-card-foot">'

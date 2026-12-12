@@ -537,6 +537,35 @@ body.companion-open .companion-panel{display:flex}
   margin-bottom:4px;
 }
 .mini-card-note{font-size:13.5px;line-height:1.75;color:var(--ink)}
+
+/* —— 笔记正文排版：段落间距与「伴读 / 我」对话轮次 —— */
+.note-body .note-para{margin:0 0 8px}
+.note-body .note-para:last-child{margin-bottom:0}
+.note-turn{
+  display:flex;
+  gap:7px;
+  align-items:flex-start;
+  margin:0 0 9px;
+}
+.note-turn:last-child{margin-bottom:0}
+.note-turn-role{
+  flex:none;
+  margin-top:2px;
+  padding:1px 7px;
+  border-radius:5px;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.5;
+  white-space:nowrap;
+}
+.note-turn-ai .note-turn-role{background:var(--accent-bg);color:var(--accent-deep)}
+.note-turn-me .note-turn-role{background:rgba(90,120,96,.14);color:#4b6b52}
+.note-turn-text{
+  flex:1;
+  min-width:0;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
 .mini-card-foot{
   display:flex;
   align-items:center;
