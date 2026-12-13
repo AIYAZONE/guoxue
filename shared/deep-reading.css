@@ -597,70 +597,63 @@ body.companion-open .companion-panel{display:flex}
     height:100vh;
     border-left:1px solid var(--line);
     z-index:40;
+    /* 允许左缘拉手向外探出：拉手不占用面板内容宽度，正文不再被挤压 */
+    overflow:visible;
   }
-  /* 为左缘拉手留出净空，避免拉手压住正文首字 */
-  body.companion-open .cp-body{padding-left:26px}
-  /* 拖拽把手：贴合面板左缘，命中区与视觉拉手同宽，整块均可抓取 */
+  /* 组件令牌：左缘拖拽把手（几何尺寸集中维护） */
+  body.companion-open{
+    --cp-handle-w:18px;
+    --cp-handle-h:40px;
+    --cp-handle-radius:8px;
+  }
+  /* 拖拽热区：骑在正文与面板的分隔线上，命中区以分隔线为中心左右各半 */
   body.companion-open .cp-resize{
     display:block;
     position:absolute;
-    left:0;top:0;bottom:0;
-    width:20px;
+    left:-9px;
+    top:0;bottom:0;
+    width:var(--cp-handle-w);
     z-index:6;
     cursor:col-resize;
     touch-action:none;
     background:transparent;
   }
-  /* 悬停 / 拖拽时沿面板边缘浮出的强调细线 */
-  body.companion-open .cp-resize::after{
-    content:'';
-    position:absolute;
-    left:0;top:0;bottom:0;
-    width:2px;
-    background:var(--accent);
-    opacity:0;
-    transition:opacity .16s;
-    pointer-events:none;
-  }
-  body.companion-open .cp-resize:hover::after{opacity:.35}
-  body.companion-open .cp-resize.is-active::after{opacity:.85}
-  /* 常显「拉手」：暖色胶囊底 + 左右双向箭头，默认即清晰可见 */
+  /* 常显把手：极简描边，压在分隔线上；默认弱化，不与文案争焦点 */
   body.companion-open .cp-resize-grip{
     position:absolute;
-    left:0;top:50%;
-    transform:translateY(-50%);
+    left:50%;top:50%;
+    transform:translate(-50%,-50%);
     z-index:1;
     display:flex;
     align-items:center;
     justify-content:center;
-    width:20px;height:72px;
-    border:1px solid var(--accent);
-    border-left:0;
-    border-radius:0 10px 10px 0;
-    background:var(--accent-bg);
-    color:var(--accent);
-    box-shadow:0 1px 2px rgba(32,26,18,.06),0 4px 12px rgba(32,26,18,.08);
-    transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s;
+    width:var(--cp-handle-w);
+    height:var(--cp-handle-h);
+    border:1px solid var(--line-strong);
+    border-radius:var(--cp-handle-radius);
+    background:var(--card);
+    color:var(--muted);
+    opacity:.72;
+    box-shadow:none;
+    transition:opacity .16s,border-color .16s,color .16s,background .16s;
   }
-  body.companion-open .cp-resize-grip svg{display:block;width:16px;height:10px}
+  body.companion-open .cp-resize-grip svg{display:block;width:13px;height:9px}
   body.companion-open .cp-resize:hover .cp-resize-grip{
-    border-color:var(--accent-deep);
-    color:var(--accent-deep);
-    transform:translateY(-50%) scale(1.06);
-    box-shadow:0 2px 5px rgba(32,26,18,.12),0 8px 20px rgba(32,26,18,.16);
+    border-color:var(--accent);
+    color:var(--accent);
+    opacity:1;
   }
   body.companion-open .cp-resize.is-active .cp-resize-grip{
     background:var(--accent);
     border-color:var(--accent);
     color:var(--on-accent);
-    transform:translateY(-50%) scale(1.06);
-    box-shadow:0 2px 6px rgba(32,26,18,.18);
+    opacity:1;
   }
   /* hover 气泡提示（延迟出现，避免掠过误触） */
   body.companion-open .cp-resize::before{
     content:'拖动调整宽度 · 双击复位';
     position:absolute;
-    left:26px;top:50%;
+    left:calc(100% + 12px);top:50%;
     transform:translateY(-50%);
     white-space:nowrap;
     background:var(--ink);
