@@ -524,7 +524,7 @@
     panel.id = 'companionPanel';
     panel.setAttribute('aria-label', '思考与笔记');
     panel.innerHTML = ''
-      + '<div class="cp-resize" id="cpResize" role="separator" aria-orientation="vertical" aria-label="拖动调整面板宽度" title="拖动调整宽度，双击复位"></div>'
+      + '<div class="cp-resize" id="cpResize" role="separator" aria-orientation="vertical" aria-label="拖动调整面板宽度 · 双击复位默认宽度"><span class="cp-resize-grip" aria-hidden="true"><svg viewBox="0 0 20 12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.6 6h14.8"/><path d="M7.2 1.6 2.6 6l4.6 4.4"/><path d="M12.8 1.6 17.4 6l-4.6 4.4"/></svg></span></div>'
       + '<div class="cp-grab" id="cpGrab" title="切换高度"><span></span></div>'
       + '<div class="cp-head">'
       + '  <div class="cp-title-wrap">'
