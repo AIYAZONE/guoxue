@@ -1,0 +1,107 @@
+/* ================================================================
+   国学经典共读 · 书封「开卷」转场（仅首页书架引入 shared/book-open.js 时生效）
+   - 位置：书本从被点书封的矩形放大到屏幕居中，绕书脊翻开，摊开的右页上现出
+          转圈 +「开 卷 有 益」（与书籍页 #appLoading 同构），书体始终保留、不被涂层替换
+   - 约束：本文件必须自包含（首页不加载 reader.css）；颜色一律引用 shared/palette.css 令牌，
+          书封个性色 --bc-color 由克隆的书封 DOM 内联带入
+   - 降级：prefers-reduced-motion 下所有过渡关闭（JS 侧直接跳转）
+   ================================================================ */
+
+/* —— 覆盖层：整屏舞台，不吃指针事件（点击由 JS 的 busy 标记吞掉） —— */
+.bo-overlay{
+  position:fixed;inset:0;z-index:9400;
+  pointer-events:none;overflow:hidden;
+  perspective:1500px;
+  background:transparent;
+  transition:background .4s ease;
+}
+.bo-overlay.bo-run{background:color-mix(in srgb,var(--paper) 72%,transparent)}
+
+/* —— 舞台：首帧与真实书封完全重合，随后单条 transform 过渡到居中放大 ——
+   几何全部由 transform（translate + scale）驱动，避免 left/top 的 px↔% 插值被浏览器跳过 */
+.bo-stage{
+  position:absolute;left:0;top:0;width:360px;height:480px;
+  transform-origin:0 0;transform-style:preserve-3d;
+  transition:transform .52s cubic-bezier(.2,.7,.25,1);
+  will-change:transform;
+}
+
+/* —— 书体：静态内页底（以书脊为轴） —— */
+.bo-body{position:absolute;inset:0;transform-style:preserve-3d}
+/* 书脊 / 中缝：封面翻开后原书脊处（舞台左侧 9%，.bo-under 从 9% 起）会露出空档，
+   否则「书背」呈现透明。用一条静态书脊填上：左缘贴书脊轴、向左渐暗，形成装订处的立体凹槽 */
+.bo-body::before{
+  content:"";position:absolute;left:0;top:0;bottom:0;width:9%;
+  background:
+    linear-gradient(to right,rgba(0,0,0,.30),rgba(0,0,0,.07) 72%,rgba(0,0,0,0)),
+    repeating-linear-gradient(90deg,color-mix(in srgb,var(--paper) 88%,#b49d7a) 0 1px,var(--paper) 1px 4px),
+    linear-gradient(120deg,var(--card),var(--paper));
+}
+.bo-under{
+  position:absolute;left:9%;right:4.5%;top:0;bottom:0;border-radius:0 6px 6px 0;
+  background:linear-gradient(120deg,var(--card),var(--paper));
+  box-shadow:inset 0 0 0 1px var(--line),inset -8px 0 18px rgba(0,0,0,.1);
+}
+
+/* —— 封面书页：克隆的书封 DOM（本身带 .bc / .bc--large / --bc-color） ——
+   transform-origin 必须落在舞台左缘（书脊轴），否则封面会绕自身中心翻转、
+   落到屏幕中间露出镜像封面 */
+.bo-cover{
+  position:absolute;inset:0;z-index:5;
+  transform-origin:0 50%;
+  transform-style:preserve-3d;
+  transition:transform .5s cubic-bezier(.45,.05,.35,1);
+}
+.bo-overlay.bo-step-open .bo-cover{transform:rotateY(-178deg)}
+/* 封面翻过 90° 后不再渲染镜像封面，改由 ::after 呈现素纸背面。
+   书封内部是 preserve-3d 子树，backface-visibility 对子级面不生效，
+   故按翻开时长（.5s）在 50% 处把整棵封面 DOM 置为不可见 */
+.bo-overlay.bo-step-open .bo-cover>.bc-book{animation:boCoverHide .5s linear forwards}
+@keyframes boCoverHide{
+  0%,49.9%{visibility:visible}
+  50%,100%{visibility:hidden}
+}
+/* 封面内侧（环衬）：封面翻过后露出的一面。
+   不能给它加 rotateY(180deg) / backface-visibility —— 在 preserve-3d 父级下该伪元素会被整体剔除
+   而显得“透明”。内容对称，无需镜像，故用 visibility 在中点切换 + 书脊侧内阴影保留立体感。
+   注意局部坐标：transform-origin 在左缘（书脊），翻到左页后书脊落在世界坐标的右缘，
+   故阴影加在局部左缘（inset 阴影向右偏移） */
+.bo-cover::after{
+  content:"";position:absolute;inset:0;border-radius:5px 10px 10px 5px;
+  background:
+    linear-gradient(to right,rgba(0,0,0,.10),rgba(0,0,0,0) 16%),   /* 书脊侧内阴影 */
+    repeating-linear-gradient(90deg,color-mix(in srgb,var(--paper) 88%,#b49d7a) 0 1px,var(--paper) 1px 4px),
+    linear-gradient(120deg,var(--card),var(--paper));
+  box-shadow:inset 0 0 0 1px var(--line),
+             inset 14px 0 22px -14px rgba(0,0,0,.22);
+  visibility:hidden;
+}
+.bo-overlay.bo-step-open .bo-cover::after{animation:boBackShow .5s linear forwards}
+@keyframes boBackShow{
+  0%,49.9%{visibility:hidden}
+  50%,100%{visibility:visible}
+}
+
+/* —— 书页上的 loading：印在翻开后露出的右页（.bo-under）里 ——
+   尺寸与书籍页 #appLoading 保持一致（34px 转圈 / 13px + 4px 字距），
+   跳转后目标页的整屏 loading 在同样位置出现，衔接不跳变 —— */
+.bo-load{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  color:var(--soft);font-size:13px;letter-spacing:4px;
+  opacity:0;transition:opacity .3s ease;
+}
+.bo-overlay.bo-step-load .bo-load{opacity:1}
+.bo-spin{
+  width:34px;height:34px;border-radius:50%;flex:none;
+  border:2px solid var(--line);border-top-color:var(--accent);
+  animation:boSpin .9s linear infinite;
+}
+@keyframes boSpin{to{transform:rotate(360deg)}}
+
+body.bo-lock{overflow:hidden}
+
+@media (prefers-reduced-motion:reduce){
+  .bo-overlay,.bo-stage,.bo-cover,.bo-load{transition:none}
+  .bo-spin{animation:none;border-top-color:var(--accent)}
+}
