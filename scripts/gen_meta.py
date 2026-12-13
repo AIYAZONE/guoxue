@@ -50,7 +50,7 @@ SHELL = '''<!DOCTYPE html>
 <script src="/shared/deep-reading.js?v=8" defer></script>
 </head>
 <body data-book="{key}">
-<div id="appLoading">载 入 中 …</div>
+<div id="appLoading">开 卷 有 益</div>
 <div id="app"></div>
 <script>if('serviceWorker' in navigator){{addEventListener('load',function(){{navigator.serviceWorker.register('/sw.js').catch(function(){{}})}})}}</script>
 </body>
