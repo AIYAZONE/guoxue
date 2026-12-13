@@ -457,7 +457,9 @@ function renderBooks() {
 
   var html = filtered.map(function (b) {
     var n = lastRead(b.key);
-    var url = '/' + esc(b.key) + '/';
+    /* 有进度就带上章节锚点：点击书封或「继续第 N 章」直接回到上次阅读处；
+       无进度则进入书籍封面页。开卷转场的预取会自动忽略 # 片段 */
+    var url = '/' + esc(b.key) + '/' + (n > 0 ? '#ch-' + n : '');
     var name = esc(b.book);
     var cover = window.BookCover ? window.BookCover.html(b, { size: 'large' }) : '';
     var cta = n > 0 ? '继续第 ' + n + ' 章' : '开始共读';
