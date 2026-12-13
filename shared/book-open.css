@@ -81,6 +81,9 @@
   0%,49.9%{visibility:hidden}
   50%,100%{visibility:visible}
 }
+/* 窄屏：不做左右摊开，封面绕脊转出屏幕左缘后只留带 loading 的单页（右页），
+   故封面内侧（环衬）不再显示，避免屏幕左缘残留一条色带 */
+.bo-overlay.bo-narrow.bo-step-open .bo-cover::after{animation:none;visibility:hidden}
 
 /* —— 书页上的 loading：印在翻开后露出的右页（.bo-under）里 ——
    尺寸与书籍页 #appLoading 保持一致（34px 转圈 / 13px + 4px 字距），
