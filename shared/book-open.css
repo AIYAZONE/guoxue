@@ -13,9 +13,17 @@
   pointer-events:none;overflow:hidden;
   perspective:1500px;
   background:transparent;
-  transition:background .4s ease;
 }
-.bo-overlay.bo-run{background:color-mix(in srgb,var(--paper) 72%,transparent)}
+/* 整屏纸面幕布：盖住书架卡片，只留书体，避免放大/翻页时看到后面的内容。
+   与书籍页 #appLoading 同款纸色 + 点阵，跳转时无缝衔接 */
+.bo-overlay::before{
+  content:"";position:absolute;inset:0;
+  background:var(--paper);
+  background-image:radial-gradient(var(--dot) 1px,transparent 1px);
+  background-size:22px 22px;
+  opacity:0;transition:opacity .24s ease;
+}
+.bo-overlay.bo-run::before{opacity:1}
 
 /* —— 舞台：首帧与真实书封完全重合，随后单条 transform 过渡到居中放大 ——
    几何全部由 transform（translate + scale）驱动，避免 left/top 的 px↔% 插值被浏览器跳过 */
@@ -81,9 +89,15 @@
   0%,49.9%{visibility:hidden}
   50%,100%{visibility:visible}
 }
-/* 窄屏：不做左右摊开，封面绕脊转出屏幕左缘后只留带 loading 的单页（右页），
-   故封面内侧（环衬）不再显示，避免屏幕左缘残留一条色带 */
+/* 窄屏：不做左右摊开，封面绕脊转出屏幕左缘后只留一整面页（整本书完整可见、不被裁切）。
+   故封面内侧（环衬）不再显示，且去掉书脊条；单页补齐四边圆角与投影，
+   使其在纸面幕布上仍读得出「一册书」，不因与幕布同色而糊成一片 */
 .bo-overlay.bo-narrow.bo-step-open .bo-cover::after{animation:none;visibility:hidden}
+.bo-overlay.bo-narrow .bo-body::before{display:none}
+.bo-overlay.bo-narrow .bo-under{
+  left:0;right:0;border-radius:6px;
+  box-shadow:inset 0 0 0 1px var(--line),0 14px 34px -16px rgba(40,28,18,.45);
+}
 
 /* —— 书页上的 loading：印在翻开后露出的右页（.bo-under）里 ——
    尺寸与书籍页 #appLoading 保持一致（34px 转圈 / 13px + 4px 字距），
@@ -93,6 +107,9 @@
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
   color:var(--soft);font-size:13px;letter-spacing:4px;
   opacity:0;transition:opacity .3s ease;
+  /* 反向缩放：舞台被放大 s 倍，这里缩回 1/s，使 loading 始终按屏幕原始尺寸呈现，
+     与书籍页 #appLoading 尺寸一致，跳转时不跳变 */
+  transform:scale(var(--bo-inv,1));
 }
 .bo-overlay.bo-step-load .bo-load{opacity:1}
 .bo-spin{
@@ -105,6 +122,6 @@
 body.bo-lock{overflow:hidden}
 
 @media (prefers-reduced-motion:reduce){
-  .bo-overlay,.bo-stage,.bo-cover,.bo-load{transition:none}
+  .bo-overlay::before,.bo-overlay,.bo-stage,.bo-cover,.bo-load{transition:none}
   .bo-spin{animation:none;border-top-color:var(--accent)}
 }

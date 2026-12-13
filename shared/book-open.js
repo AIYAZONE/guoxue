@@ -16,8 +16,8 @@
   /* 舞台几何：翻开后封面绕书脊左转，整本书摊开成左右两页，总宽 ≈ SPREAD × 单页宽。
      单页宽由「摊开不超出视口宽」与「书高尽量占满视口高」两者取小 */
   var SPREAD = 1.955;    // 摊开后总宽 / 单页宽
-  var GAP_W = 32;        // 摊开左右留白合计
-  var GAP_H = 80;        // 上下留白合计（留得少 → 书高接近整屏）
+  var GAP_W = 24;        // 摊开左右留白合计（留白小 → 书体接近满屏）
+  var GAP_H = 24;        // 上下留白合计（留得少 → 书高接近整屏）
   var NARROW = 640;      // 窄屏断点（px）：以下只展示单页，不做左右摊开
 
   /* 时间轴（ms）：与 shared/book-open.css 中各过渡时长对齐 */
@@ -86,14 +86,18 @@
        故摊开总宽 ≈ SPREAD × 单页宽 —— 单页宽须同时满足横向不溢出、纵向尽量占满 */
     var vw = window.innerWidth || document.documentElement.clientWidth;
     var vh = window.innerHeight || document.documentElement.clientHeight;
-    /* 窄屏只展示单页（翻开后露出的右页），不摊开成左右两页 */
+    /* 窄屏只展示单页（翻开后露出的右页），不摊开成左右两页。
+       单页宽取「横向不溢出」与「竖向不溢出」两者之小 —— 无论宽窄屏都让整本书
+       完整可见、不被裁切：宽屏摊开成两页（总宽 ≈ SPREAD × 单页宽），故横向上限
+       要除以 SPREAD；窄屏只有单页，横向上限即视口宽本身 */
     var narrow = vw < NARROW;
-    var pageW = narrow
-      ? Math.min(vw - GAP_W, (vh - GAP_H) * rect.width / rect.height)
-      : Math.min((vw - GAP_W) / SPREAD, (vh - GAP_H) * rect.width / rect.height);
+    var pageW = Math.min(
+      narrow ? (vw - GAP_W) : (vw - GAP_W) / SPREAD,
+      (vh - GAP_H) * rect.width / rect.height
+    );
     var s = pageW / rect.width;
-    /* 合上时单页居中起手；宽屏翻开时舞台左缘右移，使摊开的两页整体仍居中；
-       窄屏无右页可摊开，位置不动，翻开后即是一页居中 */
+    /* 合上时居中起手；宽屏翻开时舞台左缘右移，使摊开的两页整体仍居中；
+       窄屏只有单页，位置不动（居中即可） */
     var closedX = (vw - pageW) / 2;
     var openX = narrow ? closedX : (vw - pageW * SPREAD) / 2 + pageW;
     var y = (vh - rect.height * s) / 2;
@@ -101,6 +105,8 @@
     overlay = document.createElement('div');
     overlay.className = 'bo-overlay' + (narrow ? ' bo-narrow' : '');
     overlay.setAttribute('aria-hidden', 'true');
+    /* 舞台会放大 s 倍；把倒数值交给 CSS，让书页上的 loading 按屏幕原始尺寸呈现 */
+    overlay.style.setProperty('--bo-inv', String(1 / s));
 
     var stage = document.createElement('div');
     stage.className = 'bo-stage';
