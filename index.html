@@ -16,21 +16,19 @@
 <meta name="description" content="国学经典共读：注音 · 逐句译文 · 多视角解读——让古籍不再难读">
 <title>国学经典共读</title>
 <link rel="stylesheet" href="/shared/palette.css?v=6">
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=15">
-<link rel="stylesheet" href="/shared/account.css?v=4">
+<link rel="stylesheet" href="/shared/account.css?v=5">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
 <script src="/shared/deep-reading.js?v=11" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
-<script src="/shared/account.js?v=7" defer></script>
+<script src="/shared/account.js?v=8" defer></script>
 <style>
-:root{
-  --shadow:0 1px 3px rgba(43,36,24,.05), 0 10px 30px -18px rgba(43,36,24,.18);
-}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 /* 全面屏：内容避开刘海、状态条与底部手势区 */
@@ -161,9 +159,6 @@ a{color:inherit}
 .footer p+p{margin-top:6px}
 
 /* ── 暗色 ── */
-html[data-theme="dark"]{
-  --shadow:0 1px 3px rgba(0,0,0,.3), 0 12px 30px -20px rgba(0,0,0,.6);
-}
 html[data-theme="dark"] body{background-image:radial-gradient(var(--dot) 1px,transparent 1px)}
 html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,transparent)}
 
