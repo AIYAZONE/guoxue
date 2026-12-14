@@ -178,17 +178,32 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
 .pal-menu button.on{color:var(--accent-deep);font-weight:600}
 .pal-menu button.on:after{content:"✓";margin-left:auto;font-size:11px;opacity:.85}
 .pal-menu .dot{width:13px;height:13px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transform:translateY(1px)}
+/* 「更多」收纳菜单：桌面端不出现，窄屏启用（见下方媒体查询） */
+.nav-more{display:none}
+.nav-more-label{display:none}
 
 @media (max-width:560px){
   .hero{padding:40px 14px 24px}
   .hero h1{font-size:clamp(28px,9vw,36px);letter-spacing:.14em;text-indent:.14em}
   .hero .sub{font-size:13.5px;letter-spacing:.06em}
   .hero .stats{gap:6px}
+  /* 顶栏元素过多：窄屏只留「我的笔记 / 登录 / 更多」，其余收进「更多」菜单（单行不溢出） */
   .nav-inner{height:54px;padding:0 12px;gap:10px}
   .nav-brand{font-size:19px;letter-spacing:2.5px}
   .brand-txt small{display:none}
   .nav-right{gap:6px}
   .icon-btn{font-size:12.5px;padding:5px 10px;letter-spacing:.3px}
+  .nav-more{display:block}
+  .nav-more-menu{min-width:208px;padding:8px}
+  .nav-more-menu .nav-more-label{display:block;font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 10px 6px}
+  /* 菜单行：把顶栏胶囊按钮改写成整行条目 */
+  .nav-more-menu > .icon-btn{display:flex;width:100%;justify-content:flex-start;gap:9px;padding:9px 10px;border:0;border-radius:8px;font-size:13.5px;letter-spacing:1px;text-align:left}
+  .nav-more-menu > .icon-btn:hover{background:var(--accent-bg);color:var(--accent-deep)}
+  /* 配色：收起胶囊、把色板摊平成列表 */
+  .nav-more-menu #palPick{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+  .nav-more-menu #palPick > summary{display:none}
+  .nav-more-menu #palMenu{position:static;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+  .nav-more-menu #themeBtn{margin-top:6px;padding-top:11px;border-top:1px solid var(--line);border-radius:0}
   .resume,.filter-bar,.container,.benefits,.coming,.footer{padding-left:12px;padding-right:12px}
   .resume{margin-bottom:4px}
   .filter-bar{padding:20px 12px 24px}
@@ -210,6 +225,13 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .benefits h2:before,.benefits h2:after{width:24px}
   .coming{margin:32px auto 48px}
 }
+/* 小屏（≤360px）：进一步收紧，长昵称也不会把顶栏挤出去 */
+@media (max-width:360px){
+  .nav-inner{padding:0 10px;gap:8px}
+  .nav-right{gap:5px}
+  .icon-btn{font-size:12px;padding:4px 8px;letter-spacing:0}
+  #acctNavBtn{max-width:72px}
+}
 </style>
 </head>
 <body>
@@ -221,9 +243,14 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
       <button class="icon-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
       <details class="pal-pick" id="palPick">
         <summary class="icon-btn" id="palBtn" title="主题配色"><span class="pal-dot"></span>配色</summary>
+        <div class="nav-more-label" id="palMoreLabel">配色</div>
         <div class="pal-menu" id="palMenu"></div>
       </details>
       <button class="icon-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
+      <details class="pal-pick nav-more" id="navMore">
+        <summary class="icon-btn" id="navMoreBtn" title="更多设置">更多</summary>
+        <div class="pal-menu nav-more-menu" id="navMoreMenu"></div>
+      </details>
     </div>
   </div>
 </header>
@@ -342,7 +369,44 @@ document.getElementById('themeBtn').addEventListener('click', function () {
   try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
   if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
   applyTheme(cur);
+  closeIfNested(this);
 });
+
+/* 窄屏「更多」收纳：把 安装 / 配色 / 夜览 移进菜单，宽屏移回顶栏（只移动节点，事件与逻辑不变） */
+var NAV_MORE_MQ = window.matchMedia ? matchMedia('(max-width:560px)') : null;
+function inMoreMenu(el) {
+  return !!(el && el.parentNode && el.parentNode.id === 'navMoreMenu');
+}
+function closeIfNested(el) {
+  if (!inMoreMenu(el)) return;
+  var more = document.getElementById('navMore');
+  if (more) more.removeAttribute('open');
+}
+function syncMoreLayout() {
+  var more = document.getElementById('navMoreMenu');
+  var right = document.querySelector('.nav .nav-right');
+  if (!more || !right) return;
+  var narrow = !!(NAV_MORE_MQ && NAV_MORE_MQ.matches);
+  var nodes = [
+    document.querySelector('.nav [data-pwa-install]'),
+    document.getElementById('palPick'),
+    document.getElementById('themeBtn')
+  ];
+  for (var i = 0; i < nodes.length; i++) {
+    if (!nodes[i]) continue;
+    if (narrow) more.appendChild(nodes[i]); else right.appendChild(nodes[i]);
+  }
+  // 菜单里的配色要常显：<details> 折叠态不会渲染内容，用 open 撑开
+  var pick = document.getElementById('palPick');
+  if (pick) { if (narrow) pick.setAttribute('open', ''); else pick.removeAttribute('open'); }
+  var bar = document.getElementById('navMore');
+  if (bar && !narrow) bar.removeAttribute('open');
+}
+if (NAV_MORE_MQ) {
+  var onMoreMq = function () { syncMoreLayout(); };
+  if (NAV_MORE_MQ.addEventListener) NAV_MORE_MQ.addEventListener('change', onMoreMq);
+  else if (NAV_MORE_MQ.addListener) NAV_MORE_MQ.addListener(onMoreMq);
+}
 
 function renderPalMenu() {
   var menu = document.getElementById('palMenu');
@@ -364,15 +428,20 @@ document.getElementById('palMenu').addEventListener('click', function (e) {
   try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
   if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_pal');
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
-  document.getElementById('palPick').removeAttribute('open');
+  var pick = document.getElementById('palPick');
+  if (inMoreMenu(pick)) closeIfNested(pick);      // 菜单内：选完收起「更多」
+  else if (pick) pick.removeAttribute('open');    // 顶栏：选完收起色板
 });
 document.addEventListener('click', function (e) {
   var d = document.getElementById('palPick');
-  if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
+  if (d && d.open && !inMoreMenu(d) && !d.contains(e.target)) d.removeAttribute('open');
+  var m = document.getElementById('navMore');
+  if (m && m.open && !m.contains(e.target)) m.removeAttribute('open');
 });
 
 /* 首屏应用外观（并渲染配色菜单） */
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+syncMoreLayout();
 
 /* 本地进度：阅读器写入 `<key>_last_v1` */
 function lastRead(key) {
