@@ -71,6 +71,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/account/delete/",
+      "destination": "/api/account-delete"
+    },
+    {
+      "source": "/api/account/delete",
+      "destination": "/api/account-delete"
+    },
+    {
       "source": "/api/sb/:path*/",
       "destination": "/api/sb"
     },

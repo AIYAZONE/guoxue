@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   assertAiRequestAllowed,
+  deleteSupabaseAccount,
   getAiConfig,
   getCrossIndex,
   getSupabaseConfig,
@@ -206,6 +207,18 @@ app.post('/api/socratic', async (req, res) => {
 app.get('/api/supabase-config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   res.json(getSupabaseConfig());
+});
+
+// 注销账号：需要服务端权限（service_role），先校验调用者的 access token
+app.post('/api/account/delete', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  try {
+    const result = await deleteSupabaseAccount({ accessToken: token });
+    res.status(result.status).json(result.json);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '云端服务请求失败' });
+  }
 });
 
 app.all('/api/sb/*', async (req, res) => {

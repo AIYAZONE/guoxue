@@ -105,9 +105,20 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 ```bash
 SUPABASE_ORIGIN=https://<project>.supabase.co   # 真实 Supabase 地址，仅服务端使用
 SUPABASE_ANON_KEY=<anon key>                    # 可公开；切勿填 service_role
+SUPABASE_SERVICE_ROLE_KEY=<service_role key>    # 仅服务端；仅「注销账号」使用，切勿下发或提交
 ```
 
 `/api/supabase-config` 只把 `url: '/api/sb'` 与 `anonKey` 下发给前端。**未配置时**前端状态为 `unconfigured`，提示「云端同步暂不可用，笔记仍保存在本机」，不加载 vendor、不发任何外部请求，本地功能零回归。
+
+`SUPABASE_SERVICE_ROLE_KEY` 只在服务端读取，用于用户中心「危险操作 → 注销账号」时删除 `auth.users`（`sync_records` 随外键级联删除）。服务端会先用调用者的 access token 校验身份，再以 service_role 删除该用户；**未配置时该接口返回 503**，「注销账号」按钮会提示暂不可用，其余功能不受影响。
+
+### 忘记密码 / 重置密码邮件
+
+登录弹窗的「忘记密码？」会调用 `resetPasswordForEmail`，回跳地址为 `${站点}/account`。这依赖 Supabase 控制台的配置：
+
+- **Authentication → URL Configuration → Redirect URLs** 需已包含站点地址（第 3 步已含 `https://guoxue.aiyazone.com/**` 与 `http://localhost:3000/**`）。
+- **Authentication → Emails → Reset password 模板**需可编辑（同样要求先接自定义 SMTP，见第 4 步）。未配置模板时邮件可能不发出或被限流，前端会提示「操作过于频繁，请稍后再试」。
+- 用户点击邮件链接回到 `/account` 后会自动登录并触发 `PASSWORD_RECOVERY`，页面提示「请在下方设置新密码」，在「账号安全」中填写新密码即可。
 
 ### 数据库与鉴权（照抄版清单）
 

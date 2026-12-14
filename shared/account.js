@@ -43,6 +43,7 @@
   var remoteDeletedKeys = {};
   var authModalRefs = null;
   var authPending = null; // 待邮箱确认：{ email, msg, resendAt }
+  var authReset = null;   // 重置密码面板：{ email, sent }
 
   // ------------------------------------------------------------ storage ---
   function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -593,7 +594,7 @@
     var body = $('acctBody');
     if (!body) return;
     var titleEl = $('acctTitle');
-    if (titleEl) titleEl.textContent = isSignedIn() ? '账号' : '登录 / 注册';
+    if (titleEl) titleEl.textContent = isSignedIn() ? '账号' : (authReset ? '重置密码' : '登录 / 注册');
 
     if (state.status === 'unconfigured') {
       body.innerHTML = '<p class="acct-note">云端同步暂不可用，笔记仍保存在本机。'
@@ -616,6 +617,7 @@
       return;
     }
 
+    if (authReset) { renderResetPanel(body); return; }
     if (authPending) { renderConfirmPanel(body); return; }
 
     body.innerHTML = '<label class="acct-field">邮箱<input type="email" class="acct-input" id="acctEmail" autocomplete="email" placeholder="you@example.com"></label>'
@@ -626,6 +628,7 @@
       + '<button type="button" class="acct-btn" id="acctLoginBtn">登录</button>'
       + '<button type="button" class="acct-btn ghost" id="acctRegBtn">注册</button>'
       + '</div>'
+      + '<button type="button" class="acct-link" id="acctForgotBtn">忘记密码？</button>'
       + '<p class="acct-note sm">注册后需到邮箱完成验证（点击确认链接，或输入邮件里的验证码）。未登录也可正常阅读与记录，笔记只保存在本机。</p>';
 
     var emailEl = $('acctEmail'), pwEl = $('acctPw'), msgEl = $('acctMsg');
@@ -647,7 +650,57 @@
     }
     $('acctLoginBtn').addEventListener('click', function () { submit('in'); });
     $('acctRegBtn').addEventListener('click', function () { submit('up'); });
+    $('acctForgotBtn').addEventListener('click', function () {
+      authReset = { email: (emailEl.value || '').trim(), sent: false };
+      renderAuthBody();
+    });
     pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit('in'); });
+  }
+
+  function doResetPassword(email) {
+    if (!client) return Promise.resolve({ error: { message: '云端同步未配置' } });
+    var redirectTo = location.origin + '/account';
+    return Promise.resolve(client.auth.resetPasswordForEmail(email, { redirectTo: redirectTo }))
+      .then(function (res) { if (res && res.error) throw res.error; return { ok: true }; })
+      .catch(function (err) { return { error: normalizeAuthError(err) }; });
+  }
+
+  // 重置密码面板：输入邮箱 → 发送重置邮件（回跳 /account 设置新密码）
+  function renderResetPanel(body) {
+    if (authReset.sent) {
+      body.innerHTML = '<p class="acct-note">若 <b>' + esc(authReset.email || '') + '</b> 已注册，重置密码邮件已发送，请查收（含垃圾邮件）。<br>'
+        + '点击邮件里的链接即可回到本站设置新密码。</p>'
+        + '<div class="acct-actions">'
+        + '<button type="button" class="acct-btn ghost" id="acctResetBackBtn">返回登录</button>'
+        + '</div>';
+      $('acctResetBackBtn').addEventListener('click', function () { authReset = null; renderAuthBody(); });
+      return;
+    }
+
+    body.innerHTML = '<p class="acct-note">输入注册邮箱，我们会发送一封重置密码邮件。</p>'
+      + '<label class="acct-field">邮箱<input type="email" class="acct-input" id="acctResetEmail" autocomplete="email" placeholder="you@example.com" value="' + esc(authReset.email || '') + '"></label>'
+      + '<p class="acct-msg" id="acctMsg" hidden></p>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn" id="acctResetSendBtn">发送重置邮件</button>'
+      + '<button type="button" class="acct-btn ghost" id="acctResetBackBtn">返回登录</button>'
+      + '</div>'
+      + '<p class="acct-note sm">为防骚扰，发送过于频繁会被云端限流，请稍后再试。</p>';
+
+    var emailEl = $('acctResetEmail'), msgEl = $('acctMsg');
+    function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
+    $('acctResetBackBtn').addEventListener('click', function () { authReset = null; renderAuthBody(); });
+    $('acctResetSendBtn').addEventListener('click', function () {
+      var email = (emailEl.value || '').trim();
+      if (!email || email.indexOf('@') < 0) { showMsg('请填写有效邮箱', true); return; }
+      var btn = $('acctResetSendBtn');
+      btn.disabled = true;
+      doResetPassword(email).then(function (res) {
+        if (res && res.error) { btn.disabled = false; showMsg(res.error.message, true); return; }
+        authReset = { email: email, sent: true };
+        renderAuthBody();
+      });
+    });
+    if (emailEl) emailEl.focus();
   }
 
   // 待邮箱确认面板：确认链接（自动登录）+ 邮件验证码（手动确认，位数由项目配置决定，6–10 位）
@@ -793,6 +846,46 @@
     });
   }
 
+  // 注销账号：服务端用 service_role 删除 auth.users（sync_records 级联删除）。
+  // 本机已保存的数据不主动清除，避免误删用户本地笔记。
+  function deleteAccount(confirmEmail) {
+    if (!client || !state.user) return Promise.resolve({ error: { message: '请先登录' } });
+    var want = String(state.user.email || '').trim().toLowerCase();
+    if (String(confirmEmail || '').trim().toLowerCase() !== want) {
+      return Promise.resolve({ error: { message: '请输入当前邮箱以确认' } });
+    }
+    return Promise.resolve(client.auth.getSession())
+      .then(function (res) {
+        var session = res && res.data ? res.data.session : null;
+        var token = session && session.access_token ? session.access_token : '';
+        if (!token) throw new Error('登录状态已失效，请重新登录');
+        return fetch('/api/account/delete', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+      })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || '注销失败，请稍后重试');
+          return true;
+        });
+      })
+      .then(function () {
+        remoteDeletedKeys = {};
+        return Promise.resolve(client.auth.signOut()).catch(function () {});
+      })
+      .then(function () {
+        handleAuth(null);
+        toast('账号已注销，本机笔记仍保留');
+        setTimeout(function () { location.href = '/'; }, 1200);
+        return { ok: true };
+      })
+      .catch(function (err) {
+        return { error: { message: (err && err.message) || '注销失败，请稍后重试' } };
+      });
+  }
+
   // ------------------------------------------------------ 用户中心页面 ---
   function localDataHtml() {
     var st = collectLocalStats();
@@ -869,6 +962,13 @@
       + '<button type="button" class="acct-btn ghost" id="acctPageSignOutBtn">退出登录</button>'
       + '</div>'
       + '<p class="acct-note sm">「退出所有设备」会让其他设备上的登录同时失效；退出后本机笔记仍会保留。</p>'
+      + '</section>'
+      + '<section class="acct-sec"><div class="acct-sec-t">危险操作</div>'
+      + '<p class="acct-note">注销账号会永久删除账号及其云端同步数据（笔记、省察、阅读进度），不可恢复。'
+      + '本机已保存的数据仍会保留，可在上方「本机数据」中单独清除。</p>'
+      + '<label class="acct-field">输入当前邮箱以确认<input type="email" class="acct-input" id="acctDelEmail" autocomplete="off" placeholder="' + esc(state.user.email || '') + '"></label>'
+      + '<p class="acct-msg" id="acctDelMsg" hidden></p>'
+      + '<div class="acct-actions"><button type="button" class="acct-btn danger" id="acctDeleteBtn" disabled>注销账号</button></div>'
       + '</section>';
 
     var bar = $('acctPageSyncBar');
@@ -899,6 +999,35 @@
     });
     $('acctSignOutAllBtn').addEventListener('click', function () { signOutAll(); });
     $('acctPageSignOutBtn').addEventListener('click', function () { doSignOut(); });
+
+    // 危险操作：输入当前邮箱后才允许注销
+    var delEmail = $('acctDelEmail'), delBtn = $('acctDeleteBtn'), delMsg = $('acctDelMsg');
+    function showDelMsg(m, isErr) {
+      if (!delMsg) return;
+      delMsg.hidden = false;
+      delMsg.textContent = m;
+      delMsg.className = 'acct-msg' + (isErr ? ' err' : '');
+    }
+    if (delEmail && delBtn) {
+      delEmail.addEventListener('input', function () {
+        var typed = String(delEmail.value || '').trim().toLowerCase();
+        var own = String((state.user && state.user.email) || '').trim().toLowerCase();
+        delBtn.disabled = !own || typed !== own;
+      });
+      delBtn.addEventListener('click', function () {
+        delBtn.disabled = true;
+        delBtn.textContent = '正在注销…';
+        deleteAccount(delEmail.value).then(function (res) {
+          if (res && res.error) {
+            delBtn.textContent = '注销账号';
+            showDelMsg(res.error.message || '注销失败，请稍后重试', true);
+            var typed = String(delEmail.value || '').trim().toLowerCase();
+            var own = String((state.user && state.user.email) || '').trim().toLowerCase();
+            delBtn.disabled = !own || typed !== own;
+          }
+        });
+      });
+    }
   }
 
   function mountAccountPage() {
@@ -957,6 +1086,10 @@
 
       client.auth.onAuthStateChange(function (event, session) {
         handleAuth(session);
+        if (event === 'PASSWORD_RECOVERY') {
+          toast('已通过邮件链接登录，请在下方设置新密码');
+          return;
+        }
         if (event === 'SIGNED_IN' && session && session.user) {
           if (authPending) { authPending = null; closeAuth(); toast('邮箱已确认，已登录'); }
           else if ($('acctMask') && $('acctMask').classList.contains('open')) closeAuth();
@@ -1008,6 +1141,7 @@
     clearLocalData: clearLocalData,
     changePassword: changePassword,
     signOutAll: signOutAll,
+    deleteAccount: deleteAccount,
   };
 
   window.GuoxueAccount = api;
