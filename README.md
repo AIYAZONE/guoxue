@@ -93,8 +93,9 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 站点**不登录也能完整使用**：阅读、写笔记、省察、阅读进度全部本地优先、零阻断；只有账号入口（顶栏账号按钮 / 阅读器工具箱「云端同步」/「我的笔记」弹窗状态条）在未登录时提示登录。登录后，笔记 / 省察 / 阅读进度 / 主题配色会在多端之间同步；`注音`、`分页`、`沉浸`、`伴读面板宽度` 等**设备相关偏好不同步**，以免多端互相打架。
 
 - 账号后端使用 **Supabase（Postgres + Auth）**，免费版即可。
-- 浏览器**只与本站同源通信**：前端请求 `/api/sb/*`，由 Vercel Serverless（根级函数 `api/sb.js` + `vercel.json` rewrite `"/api/sb/:path*" → "/api/sb"`）或本地 `server.js` 反代到 Supabase，规避 `supabase.co` 在大陆被阻断；反代只放行 `/auth/v1/` 与 `/rest/v1/` 两个前缀，不会成为开放代理。
-  - 说明：无框架项目里 Vercel 只把**根目录 `api/`** 下的文件注册为函数，子目录 catch-all（如 `api/sb/[...path].js`）不会生成路由、线上会 404，故采用「根级函数 + rewrite」。（2026-12-14 修复线上登录 404）
+- 浏览器**只与本站同源通信**：前端请求 `/api/sb/*`，由 Vercel Serverless（根级函数 `api/sb.js` + `vercel.json` rewrite `"/api/sb/:path*/" → "/api/sb"`）或本地 `server.js` 反代到 Supabase，规避 `supabase.co` 在大陆被阻断；反代只放行 `/auth/v1/` 与 `/rest/v1/` 两个前缀，不会成为开放代理。
+  - 说明：无框架项目里 Vercel 只把**根目录 `api/`** 下的文件注册为函数，子目录 catch-all（如 `api/sb/[...path].js`）不会生成路由、线上会 404，故采用「根级函数 + rewrite」。
+  - 注意：站点开启了 `trailingSlash`，catch-all 的 rewrite `source` **必须带尾斜杠**（`/api/sb/:path*/`），否则请求被归一成 `/api/sb/xxx/` 后永远匹配不上，线上会直接返回 Vercel 平台的 404。（2026-12-14 修复线上登录 404）
 - 前端 `supabase-js` 为**本地 vendor**（`shared/vendor/supabase-js@2.js`，UMD），无打包器直接 `<script src>`，不依赖 CDN。
 
 ### 环境变量
