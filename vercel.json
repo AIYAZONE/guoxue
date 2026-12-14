@@ -69,6 +69,12 @@
       "permanent": true
     }
   ],
+  "rewrites": [
+    {
+      "source": "/api/sb/:path*",
+      "destination": "/api/sb"
+    }
+  ],
   "headers": [
     {
       "source": "/sw.js",
