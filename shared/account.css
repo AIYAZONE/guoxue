@@ -1,0 +1,126 @@
+/* ================================================================
+   账号与多端同步 · 样式
+   - 只引用 palette.css 令牌变量，不写死色值
+   - 覆盖：顶栏账号按钮 / 账号弹窗（.acct-*）/ 同步状态条（.dm-sync*）
+   - 未登录零阻断：本文件只做视觉，不影响阅读与本地功能
+   ================================================================ */
+
+/* ── 顶栏账号按钮（复用 index.html 的 .icon-btn 视觉，仅约束宽度） ── */
+#acctNavBtn{max-width:140px;overflow:hidden;text-overflow:ellipsis}
+
+/* ── 账号 / 注册弹窗 ── */
+.acct-mask{
+  position:fixed;inset:0;z-index:500;
+  display:none;align-items:center;justify-content:center;
+  padding:18px;background:rgba(20,16,10,.42);
+}
+.acct-mask.open{display:flex}
+.acct-modal{
+  width:100%;max-width:400px;max-height:86dvh;
+  display:flex;flex-direction:column;overflow:hidden;
+  background:var(--card);color:var(--ink);
+  border:1px solid var(--line-strong);border-radius:14px;
+  box-shadow:var(--shadow,0 20px 50px -12px rgba(0,0,0,.35));
+}
+.acct-mask.open .acct-modal{animation:acctPop .18s ease-out}
+@keyframes acctPop{
+  from{transform:translateY(8px) scale(.98);opacity:.6}
+  to{transform:none;opacity:1}
+}
+.acct-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 18px;border-bottom:1px solid var(--line);background:var(--paper);
+}
+.acct-title{font-family:"STKaiti","KaiTi",serif;font-size:19px;letter-spacing:2px;color:var(--ink)}
+.acct-close{
+  font-family:inherit;font-size:20px;line-height:1;flex:none;
+  width:30px;height:30px;border:1px solid transparent;border-radius:50%;
+  background:transparent;color:var(--muted);cursor:pointer;transition:.15s;
+}
+.acct-close:hover{border-color:var(--line);color:var(--accent)}
+.acct-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.acct-body{display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px;overflow-y:auto}
+
+.acct-field{display:flex;flex-direction:column;gap:6px;font-size:12.5px;color:var(--soft);letter-spacing:.3px}
+.acct-input{
+  width:100%;font-family:inherit;font-size:14px;min-height:40px;
+  padding:9px 12px;border:1px solid var(--line);border-radius:8px;
+  background:var(--paper);color:var(--ink);
+}
+.acct-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-bg)}
+/* 邮箱确认验证码输入 */
+.acct-code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:17px;letter-spacing:.35em;text-align:center;text-indent:.35em;
+}
+.acct-link{
+  align-self:flex-start;font-family:inherit;font-size:12.5px;
+  padding:0;border:none;background:none;color:var(--accent);cursor:pointer;
+  text-decoration:underline;text-underline-offset:3px;
+}
+.acct-link:hover{color:var(--accent-deep)}
+
+.acct-msg{font-size:12.5px;line-height:1.6;color:var(--soft);margin:0}
+.acct-msg.err{color:var(--accent-deep)}
+
+.acct-sync-line{display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:1.6;color:var(--soft);margin:0}
+
+.acct-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.acct-btn{
+  flex:1 1 auto;font-family:inherit;font-size:14px;padding:9px 16px;
+  border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);
+  border-radius:8px;cursor:pointer;transition:.15s;
+}
+.acct-btn:hover:not(:disabled){background:var(--accent-deep);border-color:var(--accent-deep)}
+.acct-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.acct-btn.ghost{background:transparent;color:var(--soft);border-color:var(--line)}
+.acct-btn.ghost:hover:not(:disabled){background:transparent;border-color:var(--accent);color:var(--accent)}
+.acct-btn:disabled{opacity:.5;cursor:not-allowed}
+
+.acct-note{font-size:12.5px;line-height:1.65;color:var(--soft);margin:0}
+.acct-note.sm{font-size:11.5px;color:var(--muted)}
+.acct-note code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;
+  padding:1px 5px;border-radius:4px;background:var(--accent-bg);color:var(--accent-deep);
+}
+
+/* 无 GuoxueReader 时的兜底提示条（首页外场景） */
+.acct-toast{
+  position:fixed;left:50%;bottom:80px;transform:translateX(-50%);z-index:700;
+  background:var(--ink);color:var(--paper);font-size:13px;padding:8px 18px;
+  border-radius:999px;opacity:0;pointer-events:none;transition:.25s;
+}
+.acct-toast.show{opacity:1}
+
+/* ── 同步状态条（「我的笔记」弹窗顶栏内） ── */
+.dm-head{flex-wrap:wrap}
+.dm-sync{
+  order:9;flex:1 1 100%;
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding-top:2px;font-size:12.5px;color:var(--soft);
+}
+.dm-sync-dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--line-strong)}
+.dm-sync-dot.ok{background:var(--accent)}
+.dm-sync-dot.busy{background:var(--accent);animation:acctPulse 1s ease-in-out infinite}
+.dm-sync-dot.warn{background:var(--accent-deep)}
+.dm-sync-dot.off{background:var(--muted)}
+@keyframes acctPulse{0%,100%{opacity:1}50%{opacity:.35}}
+.dm-sync-text{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dm-sync-btn{
+  flex:none;white-space:nowrap;font-family:inherit;font-size:12.5px;
+  padding:4px 12px;border:1px solid var(--accent);border-radius:999px;
+  background:transparent;color:var(--accent);cursor:pointer;transition:.15s;
+}
+.dm-sync-btn:hover:not(:disabled){background:var(--accent);color:var(--on-accent)}
+.dm-sync-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dm-sync-btn:disabled{opacity:.5;cursor:not-allowed;border-color:var(--line);color:var(--muted)}
+
+/* ── 窄屏适配 ── */
+@media (max-width:560px){
+  .acct-modal{max-width:none}
+  .acct-head{padding:12px 14px}
+  .acct-body{padding:14px}
+  #acctNavBtn{max-width:96px}
+  .dm-sync-text{white-space:normal}
+}

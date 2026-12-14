@@ -20,10 +20,13 @@
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=15">
+<link rel="stylesheet" href="/shared/account.css?v=2">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
 <script src="/shared/deep-reading.js?v=11" defer></script>
+<script src="/shared/vendor/supabase-js@2.js" defer></script>
+<script src="/shared/account.js?v=5" defer></script>
 <style>
 :root{
   --shadow:0 1px 3px rgba(43,36,24,.05), 0 10px 30px -18px rgba(43,36,24,.18);
@@ -53,7 +56,6 @@ a{color:inherit}
 .brand-txt{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
 .nav-brand small{font-family:inherit;font-size:10.5px;letter-spacing:2px;color:var(--muted)}
 .nav-right{display:flex;align-items:center;gap:8px}
-.nav-meta{font-size:12px;color:var(--muted);letter-spacing:1.5px}
 .icon-btn{font-family:inherit;font-size:13px;white-space:nowrap;padding:5px 13px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:999px;cursor:pointer;transition:.18s;letter-spacing:.5px}
 .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
 .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -115,7 +117,6 @@ a{color:inherit}
 .sk-go{width:68px;height:13px}
 .sk-pill{width:62px;height:31px;border-radius:999px}
 .sk-stat{width:104px;height:14px;margin:4px 0;border-radius:999px}
-.sk-meta{display:inline-block;width:124px;height:10px;border-radius:999px;vertical-align:middle}
 @media (prefers-reduced-motion:reduce){.sk::after{animation:none}}
 
 /* ── 书目载入失败 ── */
@@ -184,7 +185,6 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .hero .sub{font-size:13.5px;letter-spacing:.06em}
   .hero .stats{gap:6px}
   .nav-inner{height:54px;padding:0 12px;gap:10px}
-  .nav-meta{display:none}
   .nav-brand{font-size:19px;letter-spacing:2.5px}
   .brand-txt small{display:none}
   .nav-right{gap:6px}
@@ -218,7 +218,6 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   <div class="nav-inner">
     <a class="nav-brand" href="/"><span class="brand-txt">国学共读<small>GUOXUE</small></span></a>
     <div class="nav-right">
-      <span class="nav-meta" id="navMeta"><span class="sk sk-meta" aria-hidden="true"></span></span>
       <button class="icon-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
       <details class="pal-pick" id="palPick">
         <summary class="icon-btn" id="palBtn" title="主题配色"><span class="pal-dot"></span>配色</summary>
@@ -236,7 +235,7 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   <div class="stats">
     <span class="stat" id="bookCount" aria-live="polite"><span class="sk sk-stat"></span></span>
     <span class="stat"><b>一天一章</b> · 碎片时间读完整本</span>
-    <span class="stat"><b>数据本地</b> · 笔记不上传云端</span>
+    <span class="stat"><b>本地优先</b> · 登录后多端同步</span>
   </div>
 </section>
 
@@ -341,6 +340,7 @@ function applyTheme(t) {
 document.getElementById('themeBtn').addEventListener('click', function () {
   var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
   try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
+  if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
   applyTheme(cur);
 });
 
@@ -362,6 +362,7 @@ document.getElementById('palMenu').addEventListener('click', function (e) {
   var b = e.target.closest ? e.target.closest('button[data-pal-id]') : null;
   if (!b) return;
   try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
+  if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_pal');
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
   document.getElementById('palPick').removeAttribute('open');
 });
@@ -383,9 +384,6 @@ fetch('/books.json').then(function (r) {
   return r.json();
 }).then(function (bs) {
   BOOKS = bs || [];
-  var sum = BOOKS.reduce(function (a, b) { return a + (b.total || 0); }, 0);
-  var meta = document.getElementById('navMeta');
-  meta.textContent = BOOKS.length + ' 部经典 · 共 ' + sum + ' 章 · 一日一章';
   buildFilter();
   renderBooks();
   renderResume();
@@ -403,8 +401,6 @@ function showLoadError() {
     + '<p class="state-sub">可能是网络或缓存出了点小问题，重试一次就好。</p>'
     + '<button type="button" id="retryBtn">重新载入</button></div>';
   document.getElementById('bookCount').textContent = '书目载入失败';
-  var meta = document.getElementById('navMeta');
-  meta.textContent = '国学共读 · 一日一章';
   var bar = document.getElementById('filterBar');
   bar.hidden = true;
   bar.removeAttribute('aria-busy');
@@ -482,6 +478,11 @@ document.getElementById('filterBar').addEventListener('click', function (e) {
   e.target.classList.add('active');
   currentCat = e.target.dataset.cat;
   renderBooks();
+});
+
+// 云端同步应用后：重算「继续共读」与书架进度
+document.addEventListener('guoxue:sync-applied', function () {
+  try { renderResume(); renderBooks(); } catch (e) {}
 });
 </script>
 

@@ -1,11 +1,15 @@
 import express from 'express';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   assertAiRequestAllowed,
   getAiConfig,
   getCrossIndex,
+  getSupabaseConfig,
   handleSocraticRequest,
+  proxySupabaseRequest,
+  resolveSupabaseSubpath,
 } from './lib/api-handlers.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -16,6 +20,37 @@ function log(level, message) {
   console[LOG_METHODS[level] || 'log'](
     `[${new Date().toISOString()}] [${level}] ${message}`
   );
+}
+
+function lanAddresses() {
+  const found = [];
+  const ifaces = os.networkInterfaces();
+  Object.keys(ifaces).forEach((name) => {
+    (ifaces[name] || []).forEach((info) => {
+      if (!info || info.internal) return;
+      if (info.family !== 'IPv4' && info.family !== 4) return;
+      if (found.indexOf(info.address) === -1) found.push(info.address);
+    });
+  });
+  return found;
+}
+
+function printBanner(port) {
+  const elapsed = Math.round(process.uptime() * 1000);
+  const lines = ['', `  国学经典共读  ready in ${elapsed} ms`, ''];
+  lines.push(`  ➜  Local:   http://localhost:${port}/`);
+  if (!LOCAL_ONLY) {
+    const addrs = lanAddresses();
+    if (addrs.length) {
+      addrs.forEach((ip) => lines.push(`  ➜  Network: http://${ip}:${port}/`));
+    } else {
+      lines.push('  ➜  Network: 未检测到局域网地址');
+    }
+  }
+  lines.push('');
+  lines.push('  ➜  按 Ctrl+C 停止');
+  lines.push('');
+  console.log(lines.join('\n'));
 }
 
 try {
@@ -43,10 +78,15 @@ try {
 }
 
 const app = express();
-const HOST = String(process.env.HOST || '127.0.0.1').trim();
-const EXPOSED_HOST = !['127.0.0.1', 'localhost', '::1'].includes(HOST);
+// 默认监听所有网卡（与 Vite 的 host: '0.0.0.0' 行为一致），启动横幅会打印局域网地址；
+// 需要仅本机访问时设 HOST=127.0.0.1。
+const HOST = String(process.env.HOST || '0.0.0.0').trim();
+const LOCAL_ONLY = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
 const MAX_PORT_ATTEMPTS = 21;
 
+// Supabase 反代需保留原始请求体；先于 json() 注册，body-parser 会置 req._body，
+// 后续 json() 自动跳过，避免请求流被消费两次。
+app.use('/api/sb', express.raw({ type: '*/*', limit: '2mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 const BLOCKED_PATHS = new Set([
@@ -163,6 +203,36 @@ app.post('/api/socratic', async (req, res) => {
   }
 });
 
+app.get('/api/supabase-config', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(getSupabaseConfig());
+});
+
+app.all('/api/sb/*', async (req, res) => {
+  // Express 的 req.params[0] 只含路径，查询串需从 originalUrl 补回（如 /token?grant_type=password）
+  const qIndex = String(req.originalUrl || '').indexOf('?');
+  const query = qIndex === -1 ? '' : String(req.originalUrl).slice(qIndex);
+  const subpath = (req.params[0] || '') + query;
+  if (!resolveSupabaseSubpath(subpath)) {
+    res.status(404).json({ error: 'Not Found' });
+    return;
+  }
+  try {
+    const body =
+      req.body && Buffer.isBuffer(req.body) && req.body.length ? req.body : undefined;
+    const result = await proxySupabaseRequest({
+      method: req.method,
+      subpath,
+      headers: req.headers,
+      body,
+    });
+    Object.keys(result.headers || {}).forEach((k) => res.setHeader(k, result.headers[k]));
+    res.status(result.status).send(result.body);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '云端服务请求失败' });
+  }
+});
+
 app.get('/sw.js', (req, res, next) => {
   res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
   res.setHeader('Service-Worker-Allowed', '/');
@@ -238,10 +308,7 @@ async function startServer() {
       if (attempt > 0) {
         log('WARN', `端口 ${START_PORT} 被占用，已切换到 ${port}`);
       }
-      log('INFO', `服务已启动：http://localhost:${port}`);
-      if (EXPOSED_HOST) {
-        log('WARN', `HOST=${HOST} 会监听所有网卡，局域网设备可访问`);
-      }
+      printBanner(port);
       registerShutdown(server);
       return server;
     } catch (error) {

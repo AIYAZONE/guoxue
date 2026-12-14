@@ -41,7 +41,9 @@
     try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; }
   }
   function lsSet(k, v) {
-    try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; }
+    try { window.localStorage.setItem(k, v); } catch (e) { return false; }
+    if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty(k);
+    return true;
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function dateStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -211,8 +213,10 @@
       + '      <button class="btn ghost" id="tpConceptBtn" type="button">主题索引</button>'
       + '      <button class="btn ghost" id="tpCardBoxBtn" type="button">我的笔记</button>'
       + '    </div>'
+      + '    <div class="tp-row"><span class="tp-label">云端同步<small id="acctCloudHint">登录后可多端同步</small></span>'
+      + '      <button class="btn ghost" id="acctCloudBtn" type="button">登录</button></div>'
       + '    <button class="btn block" id="exportSheng" type="button">导出我的' + esc(cnNum(TOTAL)) + '天自省</button>'
-      + '    <div class="tp-note">笔记与省察仅保存在当前浏览器，不会上传云端，建议定期导出备份。</div>'
+      + '    <div class="tp-note">本地优先保存；登录后可多端同步，未登录数据只留在本机。</div>'
       + '    <div class="tp-note" id="exportTip"></div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">阅读设置</div>'
       + '    <div class="tp-row"><span class="tp-label">疑难字注音<small>开：显示拼音 · 关：隐藏</small></span>'
@@ -582,6 +586,17 @@
     var ta = $('shengNote-' + n);
     if (el && ta) el.textContent = ta.value.trim() ? '· 已记' : '';
     if ($('readingSave-' + n) && ta) $('readingSave-' + n).textContent = ta.value.trim() ? '已保存' : '输入后自动保存';
+  }
+  // 云端同步应用后：把已渲染的省察输入框刷新为最新本地值（不打断正在输入的框）
+  function refreshShengInputs() {
+    var store = shengStore();
+    var areas = document.querySelectorAll('textarea[id^="shengNote-"]');
+    for (var i = 0; i < areas.length; i++) {
+      if (document.activeElement === areas[i]) continue;
+      var n = areas[i].id.slice('shengNote-'.length);
+      areas[i].value = store[n] || '';
+      updateShengCount(n);
+    }
   }
 
   // ----------------------------------------------------------- views -----
@@ -1473,6 +1488,11 @@
         bind();
         refreshCover();   // 工具箱里的安心签/封面信息随时可用
         applyLook();
+        // 云端同步应用后：刷新封面进度与已渲染章节的省察输入区
+        document.addEventListener('guoxue:sync-applied', function () {
+          refreshCover();
+          refreshShengInputs();
+        });
         window.GuoxueReader = {
           getBookKey: function () { return BOOK; },
           getData: function () { return data; },

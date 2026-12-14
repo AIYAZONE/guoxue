@@ -38,16 +38,19 @@ SHELL = '''<!DOCTYPE html>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<link rel="stylesheet" href="/shared/reader.css?v=31">
+<link rel="stylesheet" href="/shared/reader.css?v=44">
 <link rel="stylesheet" href="/shared/palette.css?v=6">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=7">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=15">
+<link rel="stylesheet" href="/shared/account.css?v=2">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/reader.js?v=31" defer></script>
-<script src="/shared/deep-reading.js?v=8" defer></script>
+<script src="/shared/reader.js?v=34" defer></script>
+<script src="/shared/deep-reading.js?v=11" defer></script>
+<script src="/shared/vendor/supabase-js@2.js" defer></script>
+<script src="/shared/account.js?v=5" defer></script>
 </head>
 <body data-book="{key}">
 <div id="appLoading">开 卷 有 益</div>

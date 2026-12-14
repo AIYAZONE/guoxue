@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<meta name="x-apple-disable-message-reformatting">
+<title>确认你的邮箱</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f2ec;-webkit-text-size-adjust:100%;mso-line-height-rule:exactly;">
+<!-- 摘要行：部分客户端在列表页展示这段文字，不显示在正文中 -->
+<div style="display:none;font-size:1px;color:#f5f2ec;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">验证码 {{ .Token }}，24 小时内完成邮箱确认即可开启多端同步。</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f5f2ec;">
+<tr>
+<td align="center" style="padding:36px 16px;">
+
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background-color:#ffffff;border:1px solid #e6ded2;border-radius:12px;">
+
+    <!-- 品牌区 -->
+    <tr>
+      <td style="padding:26px 32px 20px 32px;border-bottom:1px solid #e6ded2;">
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:17px;font-weight:700;letter-spacing:.06em;color:#262019;">国学经典共读</div>
+        <div style="margin-top:5px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12px;letter-spacing:.08em;color:#786e5f;">注音 · 逐句译文 · 多视角解读</div>
+      </td>
+    </tr>
+
+    <!-- 正文 -->
+    <tr>
+      <td style="padding:30px 32px 0 32px;">
+        <h1 style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:20px;line-height:1.5;font-weight:700;color:#262019;">确认你的邮箱</h1>
+        <p style="margin:12px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:14px;line-height:1.8;color:#5f5449;">你正在注册「国学经典共读」账号。完成邮箱确认后，笔记、省察与阅读进度即可在多个设备间同步。</p>
+      </td>
+    </tr>
+
+    <!-- 验证码 -->
+    <tr>
+      <td style="padding:24px 32px 0 32px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f6ebe5;border:1px dashed #d6c9b8;border-radius:10px;">
+          <tr>
+            <td align="center" style="padding:18px 16px;">
+              <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:11px;letter-spacing:.22em;color:#786e5f;">验 证 码</div>
+              <div style="margin-top:10px;font-family:Menlo,Consolas,'Courier New',monospace;font-size:30px;line-height:1.1;font-weight:700;letter-spacing:.28em;text-indent:.28em;color:#733a28;">{{ .Token }}</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- 分隔说明 -->
+    <tr>
+      <td align="center" style="padding:22px 32px 0 32px;">
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12px;letter-spacing:.06em;color:#786e5f;">或点击下方按钮完成确认</div>
+      </td>
+    </tr>
+
+    <!-- 主按钮 -->
+    <tr>
+      <td align="center" style="padding:14px 32px 0 32px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td align="center" bgcolor="#8d4a34" style="border-radius:8px;">
+              <a href="{{ .ConfirmationURL }}" target="_blank" style="display:inline-block;padding:14px 34px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:15px;font-weight:600;letter-spacing:.08em;color:#ffffff;text-decoration:none;border-radius:8px;">确认邮箱</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- 链接打不开的兜底提示 -->
+    <tr>
+      <td style="padding:16px 32px 0 32px;">
+        <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12.5px;line-height:1.8;color:#786e5f;">若按钮打不开或链接无法访问，请直接回到注册页面输入上方验证码，同样可以完成确认。</p>
+      </td>
+    </tr>
+
+    <!-- 备用链接 -->
+    <tr>
+      <td style="padding:20px 32px 0 32px;">
+        <div style="border-top:1px solid #e6ded2;padding-top:18px;">
+          <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12px;color:#786e5f;">也可以复制以下链接，在浏览器中打开：</div>
+          <div style="margin-top:8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12px;line-height:1.7;word-break:break-all;">
+            <a href="{{ .ConfirmationURL }}" target="_blank" style="color:#8d4a34;text-decoration:underline;">{{ .ConfirmationURL }}</a>
+          </div>
+        </div>
+      </td>
+    </tr>
+
+    <!-- 有效期与安全提示 -->
+    <tr>
+      <td style="padding:22px 32px 28px 32px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#faf7f2;border:1px solid #e6ded2;border-radius:10px;">
+          <tr>
+            <td style="padding:14px 16px;">
+              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12.5px;line-height:1.9;color:#5f5449;">
+                验证码 24 小时内有效，请勿转发给他人。<br>
+                如果这不是你本人的操作，忽略并删除本邮件即可，你的邮箱不会被注册。
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+
+    <!-- 页脚 -->
+    <tr>
+      <td style="padding:20px 32px 26px 32px;border-top:1px solid #e6ded2;background-color:#faf7f2;border-radius:0 0 12px 12px;">
+        <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:12px;line-height:1.8;color:#786e5f;">
+          国学经典共读 · <a href="https://guoxue.aiyazone.com" target="_blank" style="color:#8d4a34;text-decoration:none;">guoxue.aiyazone.com</a><br>
+          此邮件由系统自动发送，请勿直接回复。
+        </p>
+      </td>
+    </tr>
+
+  </table>
+
+</td>
+</tr>
+</table>
+
+</body>
+</html>

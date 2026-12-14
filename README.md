@@ -1,8 +1,8 @@
 # 国学经典共读（Monorepo）
 
-> guoxue.aiyazone.com — 六部经典共读站的统一站点：书架首页 + 各书阅读器，单仓部署。
+> guoxue.aiyazone.com — 国学经典共读的统一站点：书架首页 + 各书阅读器，单仓部署。
 
-《大学》《中庸》《止学》《素书》《长短经》《冰鉴》的共读阅读器全部收录在本仓库中，
+各经典的共读阅读器全部收录在本仓库中，
 由**同一套阅读器模板**渲染各自的 `data.json` 数据。新增一本书 = 新增一个目录 + 两个数据文件，首页书架自动收录。
 
 ---
@@ -40,11 +40,23 @@ npm run dev
 # 打开 http://localhost:3000/daxue/    大学阅读器
 ```
 
-`npm run dev` 会启动本地服务端（含 `/api/*`）。若 `3000` 已被占用，会自动顺延到 `3001`、`3002`……**以控制台打印的地址为准**。也可用环境变量指定起始端口与监听地址：
+`npm run dev` 会启动本地服务端（含 `/api/*`），并在终端打印 Vite 风格的横幅：**Local**（本机地址）与 **Network**（局域网地址，手机连同一 WiFi 可直接打开调试）。若 `3000` 已被占用，会自动顺延到 `3001`、`3002`……**以控制台打印的地址为准**：
+
+```text
+
+  国学经典共读  ready in 42 ms
+
+  ➜  Local:   http://localhost:3000/
+  ➜  Network: http://10.1.94.231:3000/
+
+  ➜  按 Ctrl+C 停止
+```
+
+默认监听所有网卡（与 Vite 的 `host: '0.0.0.0'` 一致），可用环境变量覆盖：
 
 ```bash
-PORT=3100 npm run dev
-HOST=0.0.0.0 npm run dev   # 仅在需要局域网访问时使用
+PORT=3100 npm run dev          # 换起始端口
+HOST=127.0.0.1 npm run dev     # 仅本机访问，不暴露局域网
 ```
 
 纯静态预览仍可用 `python3 -m http.server 8080`，但 `/api/*` 不可用，跨书主题索引与 AI 伴读无法工作。
@@ -76,11 +88,137 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 
 配置生效后，在任意书的阅读器中轻点段落，打开「思考与笔记」面板，切到「AI 伴读」tab 即可使用。`.env` 已加入 `.gitignore`，请勿提交真实密钥。Vercel 部署时需在 Project Settings → Environment Variables 同步这些变量。
 
+## 账号与多端同步（可选）
+
+站点**不登录也能完整使用**：阅读、写笔记、省察、阅读进度全部本地优先、零阻断；只有账号入口（顶栏账号按钮 / 阅读器工具箱「云端同步」/「我的笔记」弹窗状态条）在未登录时提示登录。登录后，笔记 / 省察 / 阅读进度 / 主题配色会在多端之间同步；`注音`、`分页`、`沉浸`、`伴读面板宽度` 等**设备相关偏好不同步**，以免多端互相打架。
+
+- 账号后端使用 **Supabase（Postgres + Auth）**，免费版即可。
+- 浏览器**只与本站同源通信**：前端请求 `/api/sb/*`，由 Vercel Serverless（`api/sb/[...path].js`）或本地 `server.js` 反代到 Supabase，规避 `supabase.co` 在大陆被阻断；反代只放行 `/auth/v1/` 与 `/rest/v1/` 两个前缀，不会成为开放代理。
+- 前端 `supabase-js` 为**本地 vendor**（`shared/vendor/supabase-js@2.js`，UMD），无打包器直接 `<script src>`，不依赖 CDN。
+
+### 环境变量
+
+在 `.env`（本地）与 Vercel → Project Settings → Environment Variables（线上）配置：
+
+```bash
+SUPABASE_ORIGIN=https://<project>.supabase.co   # 真实 Supabase 地址，仅服务端使用
+SUPABASE_ANON_KEY=<anon key>                    # 可公开；切勿填 service_role
+```
+
+`/api/supabase-config` 只把 `url: '/api/sb'` 与 `anonKey` 下发给前端。**未配置时**前端状态为 `unconfigured`，提示「云端同步暂不可用，笔记仍保存在本机」，不加载 vendor、不发任何外部请求，本地功能零回归。
+
+### 数据库与鉴权（照抄版清单）
+
+代码已全部就绪，下面 5 步只在 **Supabase 控制台**点完即可，不需要改任何代码。
+
+| 项 | 值 |
+|---|---|
+| 项目 ref | `giwcgafwpapmykkehpvf` |
+| 线上站点 | `https://guoxue.aiyazone.com` |
+| 本地站点 | `http://localhost:3000` |
+| 用到的表 | `sync_records`（RLS：仅本人可读写自己的行） |
+| 前端调用入口 | 同源 `/api/sb/*`，由服务端反代（前端不出现 `supabase.co`） |
+
+**第 1 步 · 建表**
+Dashboard → **SQL Editor** → New query，粘贴执行 [`supabase/migrations/0001_sync_records.sql`](./supabase/migrations/0001_sync_records.sql)。
+验证：**Table Editor** 里能看到 `sync_records`，且表名旁有盾牌图标（RLS 已开启）。
+
+**第 2 步 · 开启邮箱登录**
+Dashboard → **Authentication → Sign In / Providers → Email**：
+- Enable Email provider：**开**
+- Confirm email：**保持开启**（前端已支持邮箱确认，见第 5 步）
+- Secure email change：开（可选）
+
+**第 3 步 · 填站点地址**
+Dashboard → **Authentication → URL Configuration**：
+- **Site URL**：`https://guoxue.aiyazone.com`
+- **Redirect URLs** 逐条添加：
+  - `https://guoxue.aiyazone.com/**`
+  - `http://localhost:3000/**`
+  - `http://localhost:30*/**`（本地端口顺延到 3001/3002 时也能回跳）
+
+**第 4 步 · 接自定义 SMTP（关键，否则真实用户收不到信；也决定第 5 步能否编辑）**
+Supabase 自带邮件**只发给项目成员**且限流极严（实测返回 `over_email_send_rate_limit`），必须接自己的 SMTP。
+Dashboard → **Authentication → Emails → SMTP Settings** → Enable custom SMTP：
+
+| 字段 | 填什么（复用本站已在用的 Resend） |
+|---|---|
+| Host | `smtp.resend.com` |
+| Port | `465` |
+| Username | `resend` |
+| Password | Resend 的 API Key（`re_` 开头，与 jiangzhi 项目同一个即可） |
+| Sender email | `contact@aiyazone.com`（`aiyazone.com` 已在 Resend 验证过） |
+| Sender name | `国学经典共读` |
+
+填完 **Save**，用页面上的 Send test email 试发一封。
+
+> **顺序很重要：先配 SMTP，再改模板。** Supabase 官方政策（2026-06-03 起）：**新建的 free 套餐项目若仍用默认邮件服务，auth 邮件模板编辑器会被锁定**（Dashboard 变灰，Management API 返回 `entitlement_required`），配好自定义 SMTP 后才解锁。2026-06-03 之前创建的项目、以及付费项目不受影响。
+> 若打开第 5 步时模板编辑器是灰的/锁住的，就是这条政策生效了——回到本步把 SMTP 配好即可解锁。
+
+**第 5 步 · 换上确认邮件模板**
+Dashboard → **Authentication → Emails → Templates → Confirm signup**：
+
+- **Subject**：`【国学经典共读】请确认你的邮箱`（替换掉 Supabase 默认的英文 `Confirm Your Signup`）
+- **Message body**：整体替换为 [`supabase/email-templates/confirm-signup.html`](./supabase/email-templates/confirm-signup.html) 的全部内容
+
+模板已按站点配色（赭红 / 纸墨）做好，表格化布局 + 全部内联样式，兼容 QQ 邮箱、163、Gmail、Outlook；正文包含：
+
+| 区块 | 作用 |
+|---|---|
+| 验证码 | 大陆网络下的**主路径**（`{{ .Token }}`） |
+| 「确认邮箱」按钮 | 走 `{{ .ConfirmationURL }}` |
+| 手动兜底提示 | 「按钮打不开就回来输验证码」 |
+| 纯文本备用链接 + 有效期 + 非本人说明 | 专业度与安全性 |
+
+> 变量核对（均已对照官方文档）：`{{ .Token }}` = 邮件验证码、`{{ .ConfirmationURL }}` = 确认链接，二者在 Confirm signup 模板中均有效。模板引擎为 Go `text/template`，**变量名写错不会报错**，会静默渲染成 `<no value>` 或空白——收到邮件若出现该字样即变量有误。
+> 两处要核对：模板里必须有 `{{ .Token }}`（不加用户就收不到验证码）；文案写的「24 小时内有效」需与 **Authentication → 常规设置** 里的 OTP 有效期一致（默认 86400 秒）。
+> **验证码位数由项目配置决定**（Authentication → Providers → Email → Email OTP Length，可设 6–10 位，默认 6）。前端不写死位数，输入框可填 6–10 位；给用户看的说明里只写「邮件中的验证码」，不写具体几位。
+> 同一份模板可直接复用到 **Reset password / Magic Link / Change Email**：只把标题与按钮文案换掉，变量保持不变。
+
+**兜底：暂时不想接邮件服务**
+Dashboard → Authentication → Sign In / Providers → Email → 关闭 **Confirm email**，注册即登录（零邮件成本，但无邮箱验证）。**前端两种模式都支持，不需要改代码。**
+
+**为什么验证码是大陆用户的主路径**
+确认链接指向 `<项目ref>.supabase.co`，该域名在大陆网络可能打不开。同源反代只覆盖本站自己发出的请求，管不到邮件正文里的外链。而 **邮件验证码**走的是 `POST /api/sb/auth/v1/verify`（同一套反代），不受该阻断影响。
+
+### 同步模型
+
+记录级同步，云端一条记录 = `(user_id, kind, item_key)`：
+
+| kind | item_key | 来源 |
+|---|---|---|
+| `note` | 笔记 `id` | `guoxue_cards_v1` |
+| `reflect` | `book:chapterN:paraIndex` | `guoxue_reflect_v1` |
+| `sheng` | `book:chapterN` | `<book>_sheng_v1` |
+| `progress` | `book:last` / `book:start` / `book:read:<n>` | `<book>_last_v1` / `_start_v1` / `_read_v1` |
+| `setting` | `theme` / `pal` | `guoxue_theme` / `guoxue_pal` |
+
+- 合并规则：**记录级 LWW**（按 `updated_at`，新者胜）；新增直接并集。
+- 删除：用**墓碑**（`deleted:true`）由本地快照差分自动识别，可多端传播。
+- 无 `updatedAt` 的键（省察 / 进度 / 设置）用边车时间戳 `guoxue_sync_ts_v1` 记录改动时刻。
+- 触发时机：登录后、写入后 2s 防抖、`visibilitychange` / `focus`、每 5 分钟。失败静默降级 `offline`，恢复后自动补传，**绝不阻断本地写入**（`notifyDirty` 内部全 try/catch）。
+
+### vendor 脚本
+
+`shared/vendor/supabase-js@2.js` 已入库以保证离线可复现；需要更新时：
+
+```bash
+npm run vendor        # 默认从 unpkg 拉取 @supabase/supabase-js@2 的 UMD 产物
+```
+
+境内网络若拉取失败，改用 npmmirror 镜像（脚本失败时会打印同样命令）：
+
+```bash
+curl -L https://registry.npmmirror.com/@supabase/supabase-js/-/supabase-js-2.39.7.tgz -o /tmp/sb.tgz
+tar -xzf /tmp/sb.tgz -C /tmp package/dist/umd/supabase.js
+cp /tmp/package/dist/umd/supabase.js shared/vendor/supabase-js@2.js
+```
+
 ## 修改内容的正确姿势
 
 1. 编辑 `<book>/data.json`（或 `<book>/study.html`）；
 2. `python3 scripts/validate.py` 校验；
-3. `python3 scripts/gen_meta.py` 重新生成 `books.json` 与六本书入口壳（章数变化时必须；会覆盖各书 `index.html`，手工改动请先写回 `SHELL`）；
+3. `python3 scripts/gen_meta.py` 重新生成 `books.json` 与各书入口壳（书籍增删、章数变化时必须；会覆盖各书 `index.html`，手工改动请先写回 `SHELL`）；
 4. 提交推送，Vercel 自动部署。
 
 **新增一本书**：建 `<book>/data.json`（结构照抄现有书目）+ `<book>/study.html` + `<book>/favicon.svg`，
@@ -107,7 +245,7 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 
 ## 视觉与交互规范
 
-全站令牌集中在 **`shared/palette.css`**（首页与六本书共用），其余样式只准引用变量、不准写死色值。
+全站令牌集中在 **`shared/palette.css`**（首页与各书共用），其余样式只准引用变量、不准写死色值。
 
 ### 五套可切换配色
 
@@ -191,7 +329,7 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 
 \* 长短经原站仅 16 篇核心章有逐句译文，余者只有原文与串讲。
 
-伴读（`reading`）覆盖说明：六本书均已按中庸式伴读结构接入——大学（11 章全量）、
+伴读（`reading`）覆盖说明：各书均已按中庸式伴读结构接入——大学（11 章全量）、
 中庸（33 章全量）、止学（10 章全量）、素书（6 章全量）、冰鉴（7 章全量）；
 长短经已接入 64 章（全量）：第一批核心 16 章（1-6、9、10、12-15、17-19、41）、第二批权术短章 12 章（24、25、26、28、30、31、34-39）、第三批政论三章（7 论士、8 政体、11 德表）、第四批兵略十三章（44 道德、46 教战、52 料敌、53 势略、54 攻心、55 伐交、56 格形、57 蛇势、59 围师、60 变通、62 奇兵、63 掩发、64 还师）、第五批八章（43 结营、45 禁令、47 天时、49 水火、50 五间、51 将体、58 先胜、61 利害）、第六批五章（22 钓情、23 诡信、27 诡顺、32 昏智、33 卑政）与第七批三章（21 时宜、40 定名、42 练士）、第八批一章（29 运命）、第九批一章（16 正论）、第十批一章（20 惧戒，168 段全量）、第十一批一章（48 地形）——长短经 64 章伴读全量接入。
 各书保留原生视角标签：中庸/大学用「程朱理学·陆王心学·现代视界」，止学用

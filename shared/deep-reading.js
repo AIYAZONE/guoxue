@@ -48,6 +48,7 @@
     lastEchoItems: [],
     lastThemeItems: [],
     _echoTm: null,
+    refreshNotesList: null, // 「我的笔记」弹窗打开时由 renderList 挂载，供同步应用后重渲染
   };
 
   function $(id) { return document.getElementById(id); }
@@ -107,10 +108,11 @@
   function lsSetJson(key, val) {
     try {
       window.localStorage.setItem(key, JSON.stringify(val));
-      return true;
     } catch (e) {
       return false;
     }
+    if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty(key);
+    return true;
   }
 
   function toast(msg) {
@@ -1348,6 +1350,7 @@
     mask.innerHTML = '<div class="deep-modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">'
       + '<div class="dm-head">'
       + '  <div class="dm-title" id="dmTitle">我的笔记</div>'
+      + '  <div class="dm-sync" id="dmSyncBar"></div>'
       + '  <div class="dm-actions" id="dmHeadActions"></div>'
       + '</div>'
       + '<div class="dm-toolbar" id="dmToolbar"></div>'
@@ -1370,6 +1373,7 @@
     var mask = $('deepModalMask');
     mask.classList.add('open');
     $('dmTitle').textContent = '我的笔记';
+    if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
 
     $('dmHeadActions').innerHTML = ''
       + '<button type="button" class="btn ghost" id="cbSwitchThemeBtn">主题索引</button>'
@@ -1438,6 +1442,7 @@
     }
 
     renderList();
+    state.refreshNotesList = renderList;
 
     $('dmCloseBtn').onclick = closeGlobalModal;
     $('cbSwitchThemeBtn').onclick = openThemeIndex;
@@ -2306,6 +2311,15 @@
   }
 
   // ----------------------------------------- 初始化生命周期 -------------
+  // 云端同步应用后：刷新段落工具条状态、笔记计数；弹窗打开时重渲染列表
+  document.addEventListener('guoxue:sync-applied', function () {
+    updateNoteCountBadges();
+    refreshVisibleParagraphs();
+    if (state.refreshNotesList && $('deepModalMask') && $('deepModalMask').classList.contains('open')) {
+      try { state.refreshNotesList(); } catch (e) {}
+    }
+  });
+
   document.addEventListener('guoxue:readerready', function () {
     ensureReaderShell();
     updateNoteCountBadges();

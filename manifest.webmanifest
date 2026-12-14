@@ -1,7 +1,7 @@
 {
   "name": "国学经典共读",
   "short_name": "国学共读",
-  "description": "六部经典，一天一章：大学、中庸、止学、素书、长短经、冰鉴。",
+  "description": "一天一章读经典：注音、逐句译文与多视角解读。",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

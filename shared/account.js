@@ -1,0 +1,777 @@
+/* 国学经典共读 · 账号与多端同步
+ * ------------------------------------------------------------------
+ * 设计原则（本地优先）：
+ *   - 站点不登录也能完整使用：阅读 / 写笔记 / 省察 / 阅读进度一律本地可用、零阻断；
+ *     只有账号相关入口（登录按钮 / 云端同步 / 同步状态条）在未登录时提示登录。
+ *   - 未配置或不可达 → 状态降级为 unconfigured / offline，仅提示，不影响任何功能。
+ *   - 浏览器只与本站同源通信：/api/sb/* 由服务端反代到 Supabase，规避域名阻断。
+ *   - 同步 = 记录级 LWW（按 updated_at，新者胜）+ 墓碑删除；设备相关偏好不同步。
+ *
+ * 对外 API（window.GuoxueAccount）：
+ *   ready / state / isSignedIn() / getUser() / onChange(fn) / onStatus(fn)
+ *   openAuth() / signUp(email,pw) / signIn(email,pw) / signOut()
+ *   notifyDirty(lsKey) / syncNow() / mountSyncBar(el)
+ */
+(function () {
+  'use strict';
+
+  var CONFIG_URL = '/api/supabase-config';
+  var HEALTH_URL = '/api/sb/auth/v1/health';
+
+  var LS_CARDS = 'guoxue_cards_v1';
+  var LS_REFLECT = 'guoxue_reflect_v1';
+  var LS_TS = 'guoxue_sync_ts_v1';     // 时间戳边车（无 updatedAt 的键）
+  var LS_TOMB = 'guoxue_sync_tomb_v1'; // 待上传墓碑
+  var LS_SNAP = 'guoxue_sync_snap_v1'; // 上次上行键快照（用于识别删除）
+
+  var STATIC_KEYS = { guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_theme: 1, guoxue_pal: 1 };
+  var BOOK_SUFFIX = ['_sheng_v1', '_last_v1', '_start_v1', '_read_v1'];
+
+  var state = {
+    status: 'anonymous', // anonymous | signed-in | offline | unconfigured
+    user: null,
+    lastSyncAt: 0,
+    syncing: false,
+  };
+
+  var client = null;
+  var books = [];
+  var syncTimer = null;
+  var intervalTimer = null;
+  var listeners = { change: [], status: [] };
+  var syncBars = [];
+  var remoteDeletedKeys = {};
+  var authModalRefs = null;
+  var authPending = null; // 待邮箱确认：{ email, msg, resendAt }
+
+  // ------------------------------------------------------------ storage ---
+  function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSetRaw(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function lsGetJson(k, fb) {
+    try { var raw = window.localStorage.getItem(k); return raw ? JSON.parse(raw) : fb; } catch (e) { return fb; }
+  }
+  function lsSetJson(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+  // --------------------------------------------------------------- time ---
+  function normTs(v) {
+    if (!v) return '';
+    var t = Date.parse(v);
+    return isNaN(t) ? '' : new Date(t).toISOString();
+  }
+  function nowIso() { return new Date().toISOString(); }
+  function relTime(ts) {
+    if (!ts) return '';
+    var d = Date.now() - ts; if (d < 0) d = 0;
+    var s = Math.floor(d / 1000);
+    if (s < 45) return '刚刚';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' 分钟前';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    return Math.floor(h / 24) + ' 天前';
+  }
+
+  function rkey(kind, itemKey) { return kind + '::' + itemKey; }
+  function rkeyOf(r) { return rkey(r.kind, r.item_key); }
+
+  // -------------------------------------------------- 时间戳边车 / 墓碑 ---
+  function tsMap() { var m = lsGetJson(LS_TS, {}); return m && typeof m === 'object' ? m : {}; }
+  function tsSet(key, iso) { var m = tsMap(); m[key] = iso; lsSetJson(LS_TS, m); }
+  function tsGet(key) { return tsMap()[key] || ''; }
+
+  // 判断某个 localStorage 键是否在同步白名单（其余如 _py/_paged/_focus 等设备偏好不入云）
+  function isSyncableKey(k) {
+    if (!k) return false;
+    if (STATIC_KEYS[k]) return true;
+    for (var i = 0; i < BOOK_SUFFIX.length; i++) {
+      if (k.length > BOOK_SUFFIX[i].length && k.slice(-BOOK_SUFFIX[i].length) === BOOK_SUFFIX[i]) return true;
+    }
+    return false;
+  }
+
+  // 写入后打时间戳：无 updatedAt 的结构（省察/进度/设置）用边车记录改动时刻
+  function stampDirty(key, iso) {
+    var i, book;
+    if (key === 'guoxue_theme') { tsSet(rkey('setting', 'theme'), iso); return; }
+    if (key === 'guoxue_pal') { tsSet(rkey('setting', 'pal'), iso); return; }
+    if (key.slice(-9) === '_sheng_v1') {
+      book = key.slice(0, -9);
+      var sh = lsGetJson(key, {});
+      for (i in sh) { if (Object.prototype.hasOwnProperty.call(sh, i)) tsSet(rkey('sheng', book + ':' + i), iso); }
+      return;
+    }
+    if (key.slice(-8) === '_last_v1') { tsSet(rkey('progress', key.slice(0, -8) + ':last'), iso); return; }
+    if (key.slice(-9) === '_start_v1') { tsSet(rkey('progress', key.slice(0, -9) + ':start'), iso); return; }
+    if (key.slice(-8) === '_read_v1') {
+      book = key.slice(0, -8);
+      var rd = lsGetJson(key, {});
+      for (i in rd) { if (Object.prototype.hasOwnProperty.call(rd, i) && rd[i]) tsSet(rkey('progress', book + ':read:' + i), iso); }
+    }
+  }
+
+  // ------------------------------------------------------------- books ---
+  function loadBooks() {
+    if (books.length) { emit(); return Promise.resolve(books); }
+    var known = (window.GuoxueReader && window.GuoxueReader.getBooks && window.GuoxueReader.getBooks()) || window.BOOKS || [];
+    if (known && known.length) { books = known; emit(); }
+    return fetch('/books.json', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : []; })
+      .then(function (list) { if (Array.isArray(list) && list.length) { books = list; emit(); } return books; })
+      .catch(function () { return books; });
+  }
+
+  // ----------------------------------------------------------- records ---
+  // 从 localStorage 汇总全部可同步记录
+  function collectRecords() {
+    var out = [];
+    var notes = lsGetJson(LS_CARDS, []);
+    (Array.isArray(notes) ? notes : []).forEach(function (n) {
+      if (n && n.id) out.push({ kind: 'note', item_key: String(n.id), payload: n, updated_at: normTs(n.updatedAt) });
+    });
+    var refl = lsGetJson(LS_REFLECT, {});
+    for (var k in (refl || {})) {
+      if (!Object.prototype.hasOwnProperty.call(refl, k)) continue;
+      var v = refl[k];
+      if (v == null) continue;
+      out.push({ kind: 'reflect', item_key: k, payload: v, updated_at: normTs(v && v.updatedAt) });
+    }
+    var theme = lsGet('guoxue_theme');
+    if (theme) out.push({ kind: 'setting', item_key: 'theme', payload: { v: theme }, updated_at: normTs(tsGet(rkey('setting', 'theme'))) });
+    var pal = lsGet('guoxue_pal');
+    if (pal) out.push({ kind: 'setting', item_key: 'pal', payload: { v: pal }, updated_at: normTs(tsGet(rkey('setting', 'pal'))) });
+
+    books.forEach(function (b) {
+      var key = b && b.key; if (!key) return;
+      var sh = lsGetJson(key + '_sheng_v1', {});
+      for (var ch in (sh || {})) {
+        if (!Object.prototype.hasOwnProperty.call(sh, ch)) continue;
+        var t = sh[ch];
+        if (t == null || t === '') continue;
+        out.push({ kind: 'sheng', item_key: key + ':' + ch, payload: { text: t }, updated_at: normTs(tsGet(rkey('sheng', key + ':' + ch))) });
+      }
+      var last = lsGet(key + '_last_v1');
+      if (last) out.push({ kind: 'progress', item_key: key + ':last', payload: { n: parseInt(last, 10) || 0 }, updated_at: normTs(tsGet(rkey('progress', key + ':last'))) });
+      var start = lsGet(key + '_start_v1');
+      if (start) out.push({ kind: 'progress', item_key: key + ':start', payload: { date: start }, updated_at: normTs(tsGet(rkey('progress', key + ':start'))) });
+      var rd = lsGetJson(key + '_read_v1', {});
+      for (var n in (rd || {})) {
+        if (!Object.prototype.hasOwnProperty.call(rd, n) || !rd[n]) continue;
+        out.push({ kind: 'progress', item_key: key + ':read:' + n, payload: { done: true }, updated_at: normTs(tsGet(rkey('progress', key + ':read:' + n))) });
+      }
+    });
+    return out;
+  }
+
+  // --------------------------------------------------- 下行合并（LWW） ---
+  function applyProgress(book, rest, payload) {
+    if (rest === 'last') { if (payload && payload.n != null) lsSetRaw(book + '_last_v1', String(payload.n)); return; }
+    if (rest === 'start') { if (payload && payload.date) lsSetRaw(book + '_start_v1', String(payload.date)); return; }
+    if (rest.indexOf('read:') === 0) {
+      var ch = rest.slice(5);
+      var store = lsGetJson(book + '_read_v1', {}) || {};
+      store[ch] = 1;
+      lsSetJson(book + '_read_v1', store);
+    }
+  }
+  function removeProgress(book, rest) {
+    if (rest === 'last') { try { localStorage.removeItem(book + '_last_v1'); } catch (e) {} return; }
+    if (rest === 'start') { try { localStorage.removeItem(book + '_start_v1'); } catch (e) {} return; }
+    if (rest.indexOf('read:') === 0) {
+      var ch = rest.slice(5);
+      var store = lsGetJson(book + '_read_v1', {}) || {};
+      delete store[ch];
+      lsSetJson(book + '_read_v1', store);
+    }
+  }
+
+  function applyRemote(rows) {
+    var localMap = {};
+    collectRecords().forEach(function (r) { localMap[rkeyOf(r)] = r; });
+
+    var notes = lsGetJson(LS_CARDS, []); if (!Array.isArray(notes)) notes = [];
+    var noteIdx = {}; notes.forEach(function (n, i) { if (n && n.id) noteIdx[n.id] = i; });
+    var refl = lsGetJson(LS_REFLECT, {}); if (!refl || typeof refl !== 'object') refl = {};
+    var shengBooks = {};
+    var kinds = {};
+    var applied = false;
+    remoteDeletedKeys = {};
+
+    rows.forEach(function (row) {
+      var rk = rkey(row.kind, row.item_key);
+      var local = localMap[rk];
+      var remoteTs = normTs(row.updated_at);
+      var localTs = local ? normTs(local.updated_at) : '';
+      var remoteWins = !local || remoteTs > localTs;
+
+      if (row.kind === 'note') {
+        var idx = noteIdx[row.item_key];
+        if (row.deleted) {
+          if (idx != null && remoteWins) { notes.splice(idx, 1); noteIdx = {}; notes.forEach(function (n, i) { if (n && n.id) noteIdx[n.id] = i; }); kinds.note = 1; applied = true; remoteDeletedKeys[rk] = 1; }
+          return;
+        }
+        if (!remoteWins || !row.payload) return;
+        if (idx == null) { notes.unshift(row.payload); noteIdx[row.payload.id] = 0; }
+        else notes[idx] = row.payload;
+        kinds.note = 1; applied = true; tsSet(rk, remoteTs || nowIso());
+        return;
+      }
+      if (row.kind === 'reflect') {
+        if (row.deleted) { if (remoteWins && refl[row.item_key] != null) { delete refl[row.item_key]; kinds.reflect = 1; applied = true; remoteDeletedKeys[rk] = 1; } return; }
+        if (!remoteWins) return;
+        refl[row.item_key] = row.payload; kinds.reflect = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
+      }
+      if (row.kind === 'sheng') {
+        var parts = String(row.item_key).split(':');
+        var bkey = parts[0], chn = parts[1];
+        if (!shengBooks[bkey]) shengBooks[bkey] = { store: lsGetJson(bkey + '_sheng_v1', {}) || {}, changed: false };
+        var st = shengBooks[bkey];
+        if (row.deleted) { if (remoteWins && st.store[chn] != null) { delete st.store[chn]; st.changed = true; kinds.sheng = 1; applied = true; remoteDeletedKeys[rk] = 1; } return; }
+        if (!remoteWins) return;
+        st.store[chn] = (row.payload && row.payload.text != null) ? row.payload.text : '';
+        st.changed = true; kinds.sheng = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
+      }
+      if (row.kind === 'progress') {
+        var pk = String(row.item_key), ci = pk.indexOf(':');
+        var pb = pk.slice(0, ci), pr = pk.slice(ci + 1);
+        if (row.deleted) { if (remoteWins) { removeProgress(pb, pr); kinds.progress = 1; applied = true; remoteDeletedKeys[rk] = 1; } return; }
+        if (!remoteWins) return;
+        applyProgress(pb, pr, row.payload); kinds.progress = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
+      }
+      if (row.kind === 'setting') {
+        if (row.deleted) return;
+        if (!remoteWins) return;
+        var v = row.payload && row.payload.v;
+        if (v != null) lsSetRaw('guoxue_' + row.item_key, v);
+        kinds.setting = 1; applied = true; tsSet(rk, remoteTs || nowIso());
+      }
+    });
+
+    if (kinds.note) lsSetJson(LS_CARDS, notes);
+    if (kinds.reflect) lsSetJson(LS_REFLECT, refl);
+    for (var bk in shengBooks) {
+      if (shengBooks[bk].changed) lsSetJson(bk + '_sheng_v1', shengBooks[bk].store);
+    }
+
+    if (applied) {
+      document.dispatchEvent(new CustomEvent('guoxue:sync-applied', { detail: { kinds: Object.keys(kinds) } }));
+    }
+  }
+
+  // ------------------------------------------------------------- 上行 ---
+  function upsertRows(rows) {
+    return Promise.resolve(client.from('sync_records').upsert(rows, { onConflict: 'user_id,kind,item_key' }))
+      .then(function (res) { if (res && res.error) throw res.error; });
+  }
+
+  function pushLocal() {
+    var cur = collectRecords();
+    var byKey = {};
+    cur.forEach(function (r) { byKey[rkeyOf(r)] = r; });
+
+    var snap = lsGetJson(LS_SNAP, null);
+    var tomb = lsGetJson(LS_TOMB, {}) || {};
+    var iso = nowIso();
+
+    if (snap && snap.length) {
+      snap.forEach(function (k) {
+        if (!byKey[k] && !remoteDeletedKeys[k] && !tomb[k]) tomb[k] = iso;
+      });
+    }
+    lsSetJson(LS_TOMB, tomb);
+
+    var userId = state.user.id;
+    var rows = cur.map(function (r) {
+      return { user_id: userId, kind: r.kind, item_key: r.item_key, payload: r.payload, updated_at: normTs(r.updated_at) || iso, deleted: false };
+    });
+    for (var k in tomb) {
+      if (!Object.prototype.hasOwnProperty.call(tomb, k)) continue;
+      var sp = k.split('::');
+      rows.push({ user_id: userId, kind: sp[0], item_key: k.slice(k.indexOf('::') + 2), payload: {}, updated_at: normTs(tomb[k]) || iso, deleted: true });
+    }
+
+    var chunks = [];
+    for (var i = 0; i < rows.length; i += 400) chunks.push(rows.slice(i, i + 400));
+
+    return (chunks.length ? chunks : []).reduce(function (p, c) {
+      return p.then(function () { return upsertRows(c); });
+    }, Promise.resolve()).then(function () {
+      lsSetJson(LS_SNAP, Object.keys(byKey));
+      lsSetJson(LS_TOMB, {});
+    });
+  }
+
+  function pullRemote() {
+    return Promise.resolve(client.from('sync_records').select('*'))
+      .then(function (res) { if (res && res.error) throw res.error; return (res && res.data) || []; });
+  }
+
+  function syncNow() {
+    if (!client || !state.user || state.syncing) return Promise.resolve();
+    state.syncing = true;
+    renderStatus();
+    return pullRemote()
+      .then(function (rows) { applyRemote(rows); })
+      .then(function () { return pushLocal(); })
+      .then(function () {
+        state.syncing = false;
+        state.lastSyncAt = Date.now();
+        if (state.status === 'offline') setStatus('signed-in'); else renderStatus();
+        emit();
+      })
+      .catch(function () {
+        state.syncing = false;
+        if (state.status !== 'unconfigured') setStatus('offline');
+      });
+  }
+
+  function scheduleSync(ms) {
+    if (!client || !state.user) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(function () { syncNow(); }, ms);
+  }
+
+  function startSchedulers() {
+    if (intervalTimer) return;
+    intervalTimer = setInterval(function () { syncNow(); }, 5 * 60 * 1000);
+  }
+  function stopSchedulers() {
+    if (intervalTimer) { clearInterval(intervalTimer); intervalTimer = null; }
+    clearTimeout(syncTimer);
+  }
+
+  // 写入钩子：reader.js / deep-reading.js / index.html 在写 localStorage 后调用
+  function notifyDirty(lsKey) {
+    try {
+      if (!isSyncableKey(lsKey)) return;
+      var iso = nowIso();
+      stampDirty(lsKey, iso);
+      if (client && state.user) scheduleSync(2000);
+    } catch (e) { /* 同步失败绝不阻断本地写入 */ }
+  }
+
+  // ------------------------------------------------------------ status ---
+  function setStatus(s) {
+    if (state.status === s) { renderStatus(); return; }
+    state.status = s;
+    listeners.status.forEach(function (fn) { try { fn(s, state); } catch (e) {} });
+    renderStatus();
+    emit();
+  }
+  function emit() {
+    listeners.change.forEach(function (fn) { try { fn(state); } catch (e) {} });
+  }
+  function onChange(fn) { if (typeof fn === 'function') { listeners.change.push(fn); fn(state); } }
+  function onStatus(fn) { if (typeof fn === 'function') { listeners.status.push(fn); fn(state.status, state); } }
+
+  function isSignedIn() { return !!(client && state.user); }
+  function getUser() { return state.user; }
+
+  // --------------------------------------------------------------- auth ---
+  function handleAuth(session) {
+    state.user = (session && session.user) ? session.user : null;
+    if (state.user) {
+      setStatus('signed-in');
+      startSchedulers();
+      loadBooks().then(function () { syncNow(); });
+    } else {
+      stopSchedulers();
+      if (state.status !== 'unconfigured' && state.status !== 'offline') setStatus('anonymous');
+      else renderStatus();
+    }
+    renderStatus();
+  }
+
+  function doSignUp(email, pw) {
+    if (!client) return Promise.resolve({ error: { message: '云端同步未配置' } });
+    return Promise.resolve(client.auth.signUp({ email: email, password: pw })).then(function (res) {
+      if (res.error) throw res.error;
+      if (res.data && res.data.session) { authPending = null; closeAuth(); toast('注册成功，已登录'); return; }
+      // 开启了邮箱确认：不会立刻返回会话，转入「待确认」面板
+      authPending = { email: email, resendAt: Date.now() + 60000 };
+      renderAuthBody();
+      toast('确认邮件已发送，请查收邮箱');
+    }).catch(function (err) { throw normalizeAuthError(err); });
+  }
+
+  function doSignIn(email, pw) {
+    if (!client) return Promise.resolve({ error: { message: '云端同步未配置' } });
+    return Promise.resolve(client.auth.signInWithPassword({ email: email, password: pw })).then(function (res) {
+      if (res.error) throw res.error;
+      authPending = null;
+      closeAuth();
+      toast('已登录');
+    }).catch(function (err) {
+      var e = normalizeAuthError(err);
+      if (e.code === 'not-confirmed') {
+        authPending = { email: email, msg: e.message, resendAt: Date.now() + 60000 };
+        renderAuthBody();
+      }
+      throw e;
+    });
+  }
+
+  function doSignOut() {
+    if (!client) return Promise.resolve();
+    return Promise.resolve(client.auth.signOut()).catch(function () {}).then(function () {
+      setStatus('anonymous');
+      closeAuth();
+      toast('已退出登录，笔记仍保存在本机');
+    });
+  }
+
+  function normalizeAuthError(err) {
+    var m = (err && (err.message || err.error_description || err.msg)) || '操作失败，请重试';
+    var low = String([m, (err && err.code) || '', (err && err.error_code) || '']).toLowerCase();
+    if (low.indexOf('not confirmed') >= 0 || low.indexOf('email_not_confirmed') >= 0) {
+      return { message: '该邮箱尚未完成验证，请查收确认邮件', code: 'not-confirmed' };
+    }
+    if (low.indexOf('expired') >= 0) return { message: '验证码不正确或已失效，请核对后重新发送', code: 'expired' };
+    if (low.indexOf('token') >= 0 || low.indexOf('otp') >= 0) return { message: '验证码不正确，请核对后重试', code: 'bad-token' };
+    if (low.indexOf('invalid login') >= 0) m = '邮箱或密码不正确';
+    else if (low.indexOf('already registered') >= 0 || low.indexOf('already been registered') >= 0) m = '该邮箱已注册，请直接登录';
+    else if (low.indexOf('password') >= 0 && low.indexOf('least') >= 0) m = '密码太短，请至少 6 位';
+    else if (low.indexOf('email') >= 0 && low.indexOf('valid') >= 0) m = '邮箱格式不正确';
+    else if (low.indexOf('security purposes') >= 0 || low.indexOf('rate') >= 0 || low.indexOf('too many') >= 0) m = '操作过于频繁，请稍后再试';
+    return { message: m };
+  }
+
+  // 确认链接失败时 Supabase 会用 URL hash 回传错误（如已过期、重复点击）
+  function hashAuthError() {
+    var h = String(location.hash || '');
+    if (h.indexOf('error') < 0) return '';
+    var code = (/[#&]error_code=([^&]+)/.exec(h) || [])[1] || '';
+    var desc = (/[#&]error_description=([^&]+)/.exec(h) || [])[1] || '';
+    if (!code && !desc) return '';
+    code = decodeURIComponent(code);
+    desc = decodeURIComponent(desc.replace(/\+/g, ' '));
+    try { window.history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    if (code === 'otp_expired' || /expired/i.test(desc)) return '确认链接已失效，请重新获取确认邮件';
+    return desc || '邮箱确认失败，请重试';
+  }
+
+  // ----------------------------------------------------------------- ui ---
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function toast(msg) {
+    if (window.GuoxueReader && window.GuoxueReader.toast) { window.GuoxueReader.toast(msg); return; }
+    var t = $('acctToast');
+    if (!t) {
+      t = document.createElement('div');
+      t.id = 'acctToast';
+      t.className = 'acct-toast';
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._tm);
+    t._tm = setTimeout(function () { t.classList.remove('show'); }, 2200);
+  }
+
+  function statusView() {
+    var s = state.status;
+    if (s === 'signed-in') {
+      if (state.syncing) return { hint: '同步中…', btn: '同步中', action: 'none', tone: 'busy' };
+      return { hint: state.lastSyncAt ? ('已同步 · ' + relTime(state.lastSyncAt)) : '已登录', btn: '同步', action: 'sync', tone: 'ok' };
+    }
+    if (s === 'offline') return { hint: '离线 · 将自动重试', btn: '重试', action: 'sync', tone: 'warn' };
+    if (s === 'unconfigured') return { hint: '云端同步暂不可用', hintLong: '云端同步暂不可用，笔记仍保存在本机。', btn: '了解', action: 'info', tone: 'off' };
+    return { hint: '登录后可多端同步', btn: '登录', action: 'auth', tone: 'off' };
+  }
+
+  function renderStatus() {
+    var v = statusView();
+
+    // 首页顶栏账号按钮
+    var navBtn = $('acctNavBtn');
+    if (navBtn) {
+      navBtn.textContent = isSignedIn() ? (state.user.email ? state.user.email.split('@')[0] : '已登录') : '登录';
+      navBtn.title = isSignedIn() ? (state.user.email || '已登录') + ' · 云端同步' : '登录后可多端同步笔记';
+    }
+
+    // 阅读器工具箱「云端同步」行
+    var hint = $('acctCloudHint'), btn = $('acctCloudBtn');
+    if (hint) hint.textContent = v.hint;
+    if (btn) { btn.textContent = v.btn; btn.disabled = v.action === 'none'; }
+
+    // 已注册的同步状态条（我的笔记弹窗等）
+    syncBars.forEach(function (el) {
+      if (!el || !el.isConnected) return;
+      el.innerHTML = '<span class="dm-sync-dot ' + v.tone + '" aria-hidden="true"></span>'
+        + '<span class="dm-sync-text">' + esc(v.hintLong || v.hint) + '</span>'
+        + '<button type="button" class="dm-sync-btn" data-acct-action="' + v.action + '"' + (v.action === 'none' ? ' disabled' : '') + '>' + esc(v.btn) + '</button>';
+    });
+    syncBars = syncBars.filter(function (el) { return el && el.isConnected; });
+  }
+
+  function mountSyncBar(el) {
+    if (!el || syncBars.indexOf(el) >= 0) { renderStatus(); return; }
+    syncBars.push(el);
+    renderStatus();
+  }
+
+  function runAction(action) {
+    if (action === 'sync') { syncNow(); return; }
+    if (action === 'auth' || action === 'info') { openAuth(); return; }
+  }
+
+  function insertNavButton() {
+    if (document.body.getAttribute('data-book')) return; // 阅读器页不挂顶栏按钮
+    var navRight = document.querySelector('.nav .nav-right');
+    if (!navRight || $('acctNavBtn')) return;
+    var btn = document.createElement('button');
+    btn.className = 'icon-btn';
+    btn.id = 'acctNavBtn';
+    btn.type = 'button';
+    var anchor = $('homeCardBoxBtn') || navRight.firstChild;
+    navRight.insertBefore(btn, anchor);
+    btn.addEventListener('click', function () { runAction(statusView().action); });
+    renderStatus();
+  }
+
+  function findSurfaces() {
+    // 阅读器工具箱行（reader.js 提供的静态标记）
+    var btn = $('acctCloudBtn');
+    if (btn && !btn._acctBound) {
+      btn._acctBound = true;
+      btn.addEventListener('click', function () { runAction(statusView().action); });
+    }
+    renderStatus();
+  }
+
+  function ensureAuthModal() {
+    if ($('acctMask')) { authModalRefs = { mask: $('acctMask') }; return; }
+    var mask = document.createElement('div');
+    mask.className = 'acct-mask';
+    mask.id = 'acctMask';
+    mask.innerHTML = '<div class="acct-modal" role="dialog" aria-modal="true" aria-labelledby="acctTitle">'
+      + '<div class="acct-head"><span class="acct-title" id="acctTitle">登录 / 注册</span>'
+      + '<button type="button" class="acct-close" id="acctCloseBtn" aria-label="关闭">×</button></div>'
+      + '<div class="acct-body" id="acctBody"></div>'
+      + '</div>';
+    document.body.appendChild(mask);
+    mask.addEventListener('click', function (e) { if (e.target === mask) closeAuth(); });
+    $('acctCloseBtn').addEventListener('click', closeAuth);
+    authModalRefs = { mask: mask };
+  }
+
+  function openAuth() { ensureAuthModal(); renderAuthBody(); authModalRefs.mask.classList.add('open'); }
+  function closeAuth() { if (authModalRefs && authModalRefs.mask) authModalRefs.mask.classList.remove('open'); }
+
+  function renderAuthBody() {
+    var body = $('acctBody');
+    if (!body) return;
+
+    if (state.status === 'unconfigured') {
+      body.innerHTML = '<p class="acct-note">云端同步暂不可用，笔记仍保存在本机。'
+        + '配置好服务端环境变量（<code>SUPABASE_ORIGIN</code> / <code>SUPABASE_ANON_KEY</code>）后即可启用。</p>';
+      return;
+    }
+
+    if (isSignedIn()) {
+      var v = statusView();
+      body.innerHTML = '<p class="acct-note">已登录：<b>' + esc(state.user.email || '') + '</b></p>'
+        + '<p class="acct-sync-line"><span class="dm-sync-dot ' + v.tone + '"></span>' + esc(v.hintLong || v.hint) + '</p>'
+        + '<div class="acct-actions">'
+        + '<button type="button" class="acct-btn" id="acctSyncBtn">立即同步</button>'
+        + '<button type="button" class="acct-btn ghost" id="acctSignOutBtn">退出登录</button>'
+        + '</div>'
+        + '<p class="acct-note sm">笔记、省察、阅读进度会同步到你的账号；注音、分页等设备偏好仍只保留在本机。</p>';
+      $('acctSyncBtn').addEventListener('click', function () { syncNow(); });
+      $('acctSignOutBtn').addEventListener('click', function () { doSignOut(); });
+      return;
+    }
+
+    if (authPending) { renderConfirmPanel(body); return; }
+
+    body.innerHTML = '<label class="acct-field">邮箱<input type="email" class="acct-input" id="acctEmail" autocomplete="email" placeholder="you@example.com"></label>'
+      + '<label class="acct-field">密码<input type="password" class="acct-input" id="acctPw" autocomplete="current-password" placeholder="至少 6 位"></label>'
+      + (state.status === 'offline' ? '<p class="acct-msg err">当前无法连接云端，仍可继续本地阅读与记录。</p>' : '')
+      + '<p class="acct-msg" id="acctMsg" hidden></p>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn" id="acctLoginBtn">登录</button>'
+      + '<button type="button" class="acct-btn ghost" id="acctRegBtn">注册</button>'
+      + '</div>'
+      + '<p class="acct-note sm">注册后需到邮箱完成验证（点击确认链接，或输入邮件里的验证码）。未登录也可正常阅读与记录，笔记只保存在本机。</p>';
+
+    var emailEl = $('acctEmail'), pwEl = $('acctPw'), msgEl = $('acctMsg');
+    function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
+    function busy(b) { $('acctLoginBtn').disabled = b; $('acctRegBtn').disabled = b; }
+    function submit(kind) {
+      var email = (emailEl.value || '').trim();
+      var pw = pwEl.value || '';
+      if (!email || email.indexOf('@') < 0) { showMsg('请填写有效邮箱', true); return; }
+      if (pw.length < 6) { showMsg('密码至少 6 位', true); return; }
+      busy(true);
+      var p = kind === 'up' ? doSignUp(email, pw) : doSignIn(email, pw);
+      p.then(function () { busy(false); }).catch(function (err) {
+        busy(false);
+        // 已切到「待确认」面板时，提示落到新面板的 acctMsg 上
+        var m2 = $('acctMsg');
+        if (m2) { m2.hidden = false; m2.textContent = (err && err.message) || '操作失败，请重试'; m2.className = 'acct-msg err'; }
+      });
+    }
+    $('acctLoginBtn').addEventListener('click', function () { submit('in'); });
+    $('acctRegBtn').addEventListener('click', function () { submit('up'); });
+    pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit('in'); });
+  }
+
+  // 待邮箱确认面板：确认链接（自动登录）+ 邮件验证码（手动确认，位数由项目配置决定，6–10 位）
+  function renderConfirmPanel(body) {
+    body.innerHTML = '<p class="acct-note">确认邮件已发送至 <b>' + esc(authPending.email || '') + '</b>。<br>'
+      + '请点击邮件中的确认链接，或输入邮件里的 <b>验证码</b>完成验证。</p>'
+      + '<label class="acct-field">验证码<input type="text" class="acct-input acct-code" id="acctCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="邮件中的验证码"></label>'
+      + '<p class="acct-msg' + (authPending.msg ? ' err' : '') + '" id="acctMsg"' + (authPending.msg ? '' : ' hidden') + '>' + esc(authPending.msg || '') + '</p>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn" id="acctVerifyBtn">完成确认</button>'
+      + '<button type="button" class="acct-btn ghost" id="acctResendBtn">重新发送</button>'
+      + '</div>'
+      + '<button type="button" class="acct-link" id="acctBackBtn">返回登录 / 注册</button>'
+      + '<p class="acct-note sm">没收到？请检查垃圾邮件。验证码有时效，过期或已用过可点「重新发送」。</p>';
+
+    var codeEl = $('acctCode'), msgEl = $('acctMsg');
+    function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
+
+    function tickResend() {
+      var btn = $('acctResendBtn');
+      if (!btn) return;
+      var left = Math.ceil(((authPending.resendAt || 0) - Date.now()) / 1000);
+      if (left > 0) { btn.disabled = true; btn.textContent = left + ' 秒后可重发'; setTimeout(tickResend, 1000); }
+      else { btn.disabled = false; btn.textContent = '重新发送'; }
+    }
+
+    function verify() {
+      var token = (codeEl.value || '').replace(/\D/g, '');
+      if (token.length < 6) { showMsg('请输入邮件中的验证码', true); return; }
+      $('acctVerifyBtn').disabled = true;
+      Promise.resolve(client.auth.verifyOtp({ email: authPending.email, token: token, type: 'signup' }))
+        .then(function (res) {
+          if (res && res.error) throw res.error;
+          authPending = null;
+          closeAuth();
+          toast('邮箱已确认，已登录');
+        })
+        .catch(function (err) {
+          $('acctVerifyBtn').disabled = false;
+          showMsg(normalizeAuthError(err).message, true);
+        });
+    }
+
+    $('acctVerifyBtn').addEventListener('click', verify);
+    codeEl.addEventListener('input', function () { codeEl.value = codeEl.value.replace(/\D/g, '').slice(0, 10); });
+    codeEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') verify(); });
+    $('acctBackBtn').addEventListener('click', function () { authPending = null; renderAuthBody(); });
+    $('acctResendBtn').addEventListener('click', function () {
+      var left = Math.ceil(((authPending.resendAt || 0) - Date.now()) / 1000);
+      if (left > 0) { showMsg('请 ' + left + ' 秒后再试', true); return; }
+      $('acctResendBtn').disabled = true;
+      Promise.resolve(client.auth.resend({ type: 'signup', email: authPending.email }))
+        .then(function (res) { if (res && res.error) throw res.error; })
+        .then(function () {
+          authPending.resendAt = Date.now() + 60000;
+          tickResend();
+          showMsg('确认邮件已重新发送，请查收。', false);
+        })
+        .catch(function (err) { $('acctResendBtn').disabled = false; showMsg(normalizeAuthError(err).message, true); });
+    });
+
+    tickResend();
+    codeEl.focus();
+  }
+
+  // --------------------------------------------------------------- boot ---
+  function fetchJson(url, ms, headers) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = window.AbortController ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); reject(new Error('timeout')); }, ms);
+      fetch(url, { cache: 'no-store', headers: headers || undefined, signal: ctrl ? ctrl.signal : undefined })
+        .then(function (r) { clearTimeout(timer); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(function (v) { resolve(v); }, function (e) { clearTimeout(timer); reject(e); });
+    });
+  }
+
+  var readyResolve;
+  var ready = new Promise(function (res) { readyResolve = res; });
+
+  function boot() {
+    insertNavButton();
+    findSurfaces();
+    document.addEventListener('guoxue:readerready', function () { findSurfaces(); renderStatus(); });
+    var dmBar = $('dmSyncBar'); if (dmBar) mountSyncBar(dmBar);
+
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) syncNow(); });
+    window.addEventListener('focus', function () { syncNow(); });
+
+    // 点击委托：同步状态条内按钮
+    document.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-acct-action]') : null;
+      if (!t) return;
+      runAction(t.getAttribute('data-acct-action'));
+    });
+
+    fetchJson(CONFIG_URL, 3000).then(function (cfg) {
+      var anonKey = cfg && cfg.anonKey ? String(cfg.anonKey).trim() : '';
+      if (!anonKey || !window.supabase || !window.supabase.createClient) {
+        setStatus('unconfigured');
+        renderAuthBody();
+        readyResolve(api);
+        return;
+      }
+      var base = cfg.url || '/api/sb';
+      if (base.charAt(0) === '/') base = location.origin + base; // 必须为绝对同源地址
+      client = window.supabase.createClient(base, anonKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      });
+
+      client.auth.onAuthStateChange(function (event, session) {
+        handleAuth(session);
+        if (event === 'SIGNED_IN' && session && session.user) {
+          if (authPending) { authPending = null; closeAuth(); toast('邮箱已确认，已登录'); }
+          else if ($('acctMask') && $('acctMask').classList.contains('open')) closeAuth();
+        }
+      });
+
+      // 邮件确认链接失效 / 被重复点击时，URL hash 带回错误信息
+      var hashErr = hashAuthError();
+      if (hashErr) setTimeout(function () { toast(hashErr); }, 400);
+
+      loadBooks();
+
+      Promise.resolve(client.auth.getSession()).then(function (res) {
+        handleAuth(res && res.data ? res.data.session : null);
+        return fetchJson(HEALTH_URL, 2000, { apikey: anonKey }).then(function () {}, function () {
+          if (!state.user) setStatus('offline');
+        });
+      }).catch(function () {
+        if (!state.user) setStatus('offline');
+      }).then(function () {
+        renderAuthBody();
+        readyResolve(api);
+      });
+    }).catch(function () {
+      setStatus('unconfigured');
+      readyResolve(api);
+    });
+  }
+
+  // --------------------------------------------------------- 对外 API ----
+  var api = {
+    ready: ready,
+    state: state,
+    isSignedIn: isSignedIn,
+    getUser: getUser,
+    onChange: onChange,
+    onStatus: onStatus,
+    openAuth: openAuth,
+    signUp: doSignUp,
+    signIn: doSignIn,
+    signOut: doSignOut,
+    notifyDirty: notifyDirty,
+    syncNow: syncNow,
+    mountSyncBar: mountSyncBar,
+  };
+
+  window.GuoxueAccount = api;
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
