@@ -116,6 +116,36 @@
 .dm-sync-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .dm-sync-btn:disabled{opacity:.5;cursor:not-allowed;border-color:var(--line);color:var(--muted)}
 
+/* ── 账号信息键值行（弹窗「账号」面板 / 用户中心页共用） ── */
+.acct-kv{margin:0;display:flex;flex-direction:column;gap:9px}
+.acct-kv-row{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+.acct-kv-row dt{flex:none;font-size:12.5px;letter-spacing:.3px;color:var(--muted)}
+.acct-kv-row dd{margin:0;font-size:13.5px;color:var(--ink);text-align:right;word-break:break-all}
+
+/* ── 用户中心页（/account） ── */
+.acct-nav{
+  flex:none;display:flex;align-items:center;justify-content:space-between;gap:14px;
+  height:58px;padding:0 24px;border-bottom:1px solid var(--line);
+  background:var(--paper);background:color-mix(in srgb,var(--paper) 92%,transparent);
+  backdrop-filter:blur(10px);position:sticky;top:0;z-index:60;
+  padding-top:env(safe-area-inset-top,0px);
+}
+.acct-brand{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:21px;letter-spacing:3px;text-decoration:none;color:var(--ink)}
+.acct-back{font-size:13px;letter-spacing:.5px;text-decoration:none;color:var(--soft)}
+.acct-back:hover{color:var(--accent)}
+.acct-page{
+  flex:1 1 auto;width:100%;max-width:640px;margin:0 auto;
+  padding:22px 24px calc(56px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:14px;
+}
+
+/* ── 分组卡片（用户中心页） ── */
+.acct-sec{display:flex;flex-direction:column;gap:12px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.acct-sec-t{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:15px;letter-spacing:2px;color:var(--accent-deep)}
+
+/* 危险操作二次确认态 */
+.acct-btn.danger-armed{background:var(--accent-deep);border-color:var(--accent-deep);color:var(--on-accent)}
+
 /* ── 窄屏适配 ── */
 @media (max-width:560px){
   .acct-modal{max-width:none}
@@ -123,4 +153,10 @@
   .acct-body{padding:14px}
   #acctNavBtn{max-width:96px}
   .dm-sync-text{white-space:normal}
+  .acct-nav{padding:0 14px;height:54px}
+  .acct-brand{font-size:19px;letter-spacing:2.5px}
+  .acct-page{padding:16px 14px calc(48px + env(safe-area-inset-bottom,0px))}
+  .acct-sec{padding:14px}
+  .acct-kv-row{flex-direction:column;gap:2px}
+  .acct-kv-row dd{text-align:left}
 }

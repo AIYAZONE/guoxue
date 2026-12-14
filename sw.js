@@ -1,9 +1,10 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v55';
+var VERSION = 'guoxue-v56';
 
 var SHELL = [
   '/',
+  '/account',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/shared/reader.css',

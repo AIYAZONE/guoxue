@@ -71,6 +71,15 @@
     return Math.floor(h / 24) + ' 天前';
   }
 
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function fmtDate(v) {
+    if (!v) return '';
+    var t = Date.parse(v);
+    if (isNaN(t)) return '';
+    var d = new Date(t);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+
   function rkey(kind, itemKey) { return kind + '::' + itemKey; }
   function rkeyOf(r) { return rkey(r.kind, r.item_key); }
 
@@ -481,17 +490,19 @@
   function renderStatus() {
     var v = statusView();
 
-    // 首页顶栏账号按钮
+    // 首页顶栏账号按钮：登录后是「账号」入口（点击打开账号面板），未登录是「登录」
     var navBtn = $('acctNavBtn');
     if (navBtn) {
-      navBtn.textContent = isSignedIn() ? (state.user.email ? state.user.email.split('@')[0] : '已登录') : '登录';
-      navBtn.title = isSignedIn() ? (state.user.email || '已登录') + ' · 云端同步' : '登录后可多端同步笔记';
+      navBtn.textContent = isSignedIn() ? '账号' : '登录';
+      navBtn.title = isSignedIn()
+        ? ((state.user.email || '') + ' · 账号与同步')
+        : '登录后可多端同步笔记';
     }
 
-    // 阅读器工具箱「云端同步」行
+    // 阅读器工具箱「云端同步」行：登录后同样是「账号」入口
     var hint = $('acctCloudHint'), btn = $('acctCloudBtn');
     if (hint) hint.textContent = v.hint;
-    if (btn) { btn.textContent = v.btn; btn.disabled = v.action === 'none'; }
+    if (btn) { btn.textContent = isSignedIn() ? '账号' : v.btn; btn.disabled = v.action === 'none'; }
 
     // 已注册的同步状态条（我的笔记弹窗等）
     syncBars.forEach(function (el) {
@@ -509,7 +520,11 @@
     renderStatus();
   }
 
+  // 账号入口：登录后打开账号面板，未登录打开登录 / 注册
+  function openAccountOrAuth() { openAuth(); }
+
   function runAction(action) {
+    if (action === 'panel') { openPanel(); return; }
     if (action === 'sync') { syncNow(); return; }
     if (action === 'auth' || action === 'info') { openAuth(); return; }
   }
@@ -524,7 +539,7 @@
     btn.type = 'button';
     var anchor = $('homeCardBoxBtn') || navRight.firstChild;
     navRight.insertBefore(btn, anchor);
-    btn.addEventListener('click', function () { runAction(statusView().action); });
+    btn.addEventListener('click', function () { openAccountOrAuth(); });
     renderStatus();
   }
 
@@ -533,7 +548,7 @@
     var btn = $('acctCloudBtn');
     if (btn && !btn._acctBound) {
       btn._acctBound = true;
-      btn.addEventListener('click', function () { runAction(statusView().action); });
+      btn.addEventListener('click', function () { openAccountOrAuth(); });
     }
     renderStatus();
   }
@@ -554,12 +569,31 @@
     authModalRefs = { mask: mask };
   }
 
+  // 弹窗内容按登录态自适应：登录后即「账号」面板，未登录即登录 / 注册
   function openAuth() { ensureAuthModal(); renderAuthBody(); authModalRefs.mask.classList.add('open'); }
+  function openPanel() { openAuth(); }
   function closeAuth() { if (authModalRefs && authModalRefs.mask) authModalRefs.mask.classList.remove('open'); }
+
+  function kvHtml(rows) {
+    return '<dl class="acct-kv">' + rows.map(function (r) {
+      return '<div class="acct-kv-row"><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+  function accountInfoRows(withId) {
+    var rows = [];
+    var u = state.user || {};
+    if (u.email) rows.push(['邮箱', u.email]);
+    var created = fmtDate(u.created_at);
+    if (created) rows.push(['注册时间', created]);
+    if (withId && u.id) rows.push(['用户 ID', String(u.id).slice(0, 8)]);
+    return rows;
+  }
 
   function renderAuthBody() {
     var body = $('acctBody');
     if (!body) return;
+    var titleEl = $('acctTitle');
+    if (titleEl) titleEl.textContent = isSignedIn() ? '账号' : '登录 / 注册';
 
     if (state.status === 'unconfigured') {
       body.innerHTML = '<p class="acct-note">云端同步暂不可用，笔记仍保存在本机。'
@@ -569,13 +603,14 @@
 
     if (isSignedIn()) {
       var v = statusView();
-      body.innerHTML = '<p class="acct-note">已登录：<b>' + esc(state.user.email || '') + '</b></p>'
+      body.innerHTML = kvHtml(accountInfoRows(false))
         + '<p class="acct-sync-line"><span class="dm-sync-dot ' + v.tone + '"></span>' + esc(v.hintLong || v.hint) + '</p>'
         + '<div class="acct-actions">'
         + '<button type="button" class="acct-btn" id="acctSyncBtn">立即同步</button>'
         + '<button type="button" class="acct-btn ghost" id="acctSignOutBtn">退出登录</button>'
         + '</div>'
-        + '<p class="acct-note sm">笔记、省察、阅读进度会同步到你的账号；注音、分页等设备偏好仍只保留在本机。</p>';
+        + '<a class="acct-link" href="/account">用户中心 →</a>'
+        + '<p class="acct-note sm">用户中心可查看同步范围、导出或清除本机数据、修改密码。笔记、省察、阅读进度会同步到账号；注音、分页等设备偏好仍只保留在本机。</p>';
       $('acctSyncBtn').addEventListener('click', function () { syncNow(); });
       $('acctSignOutBtn').addEventListener('click', function () { doSignOut(); });
       return;
@@ -678,6 +713,204 @@
     codeEl.focus();
   }
 
+  // ------------------------------------------------------ 本地数据管理 ---
+  // 与 collectRecords() 覆盖范围一致：会同步的内容（设备偏好不在内）
+  function syncableLocalKeys() {
+    var out = [];
+    ['guoxue_cards_v1', 'guoxue_reflect_v1', 'guoxue_theme', 'guoxue_pal'].forEach(function (k) {
+      if (lsGet(k)) out.push(k);
+    });
+    books.forEach(function (b) {
+      var key = b && b.key; if (!key) return;
+      BOOK_SUFFIX.forEach(function (suf) {
+        if (lsGet(key + suf)) out.push(key + suf);
+      });
+    });
+    return out;
+  }
+
+  function collectLocalStats() {
+    var recs = collectRecords();
+    var c = { note: 0, reflect: 0, sheng: 0, progress: 0, setting: 0 };
+    recs.forEach(function (r) { if (c[r.kind] != null) c[r.kind] += 1; });
+    var bytes = 0;
+    syncableLocalKeys().forEach(function (k) { bytes += (k.length + lsGet(k).length) * 2; }); // UTF-16 近似
+    return {
+      total: recs.length,
+      note: c.note, reflect: c.reflect, sheng: c.sheng, progress: c.progress, setting: c.setting,
+      bytes: bytes,
+      kb: Math.max(1, Math.round(bytes / 1024)),
+    };
+  }
+
+  function exportLocalJson() {
+    var prefs = {};
+    ['guoxue_theme', 'guoxue_pal'].forEach(function (k) { var v = lsGet(k); if (v) prefs[k] = v; });
+    var payload = {
+      exportedAt: nowIso(),
+      account: state.user && state.user.email ? { email: state.user.email } : null,
+      records: collectRecords(),
+      preferences: prefs,
+    };
+    try {
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'guoxue-account-backup.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      toast('已导出本机数据');
+    } catch (e) { toast('导出失败，请重试'); }
+  }
+
+  function clearLocalData() {
+    var keys = syncableLocalKeys().concat([LS_TS, LS_TOMB, LS_SNAP]);
+    keys.forEach(function (k) { try { window.localStorage.removeItem(k); } catch (e) {} });
+    remoteDeletedKeys = {};
+    toast('已清除本机数据');
+    setTimeout(function () { location.reload(); }, 700);
+  }
+
+  // ---------------------------------------------------------- 账号安全 ---
+  function changePassword(pw) {
+    if (!client || !state.user) return Promise.resolve({ error: { message: '请先登录' } });
+    return Promise.resolve(client.auth.updateUser({ password: pw }))
+      .then(function (res) { if (res && res.error) throw res.error; return { ok: true }; })
+      .catch(function (err) { return { error: normalizeAuthError(err) }; });
+  }
+
+  function signOutAll() {
+    if (!client) return Promise.resolve();
+    return Promise.resolve().then(function () {
+      // 退出全部设备；若打包版本不支持 scope，则退回仅本机退出
+      try { return client.auth.signOut({ scope: 'global' }); } catch (e) { return client.auth.signOut(); }
+    }).catch(function () {}).then(function () {
+      setStatus('anonymous');
+      toast('已退出所有设备');
+    });
+  }
+
+  // ------------------------------------------------------ 用户中心页面 ---
+  function localDataHtml() {
+    var st = collectLocalStats();
+    return '<p class="acct-note">本机 ' + st.total + ' 条：笔记 ' + st.note + ' · 省察 ' + st.reflect
+      + ' · 自省 ' + st.sheng + ' · 阅读进度 ' + st.progress + ' · 同步设置 ' + st.setting
+      + '（约 ' + st.kb + ' KB）。</p>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn ghost" data-acct-local="export">导出本机数据</button>'
+      + '<button type="button" class="acct-btn ghost" data-acct-local="clear">清除本机数据</button>'
+      + '</div>'
+      + '<p class="acct-note sm">只涉及会同步的内容；注音、分页、沉浸、配色等设备偏好不会被清除。'
+      + (isSignedIn() ? '登录状态下，云端已有的数据会在下次同步时重新下载到本机。' : '') + '</p>';
+  }
+
+  function bindLocalData(root) {
+    var exportBtn = root.querySelector('[data-acct-local="export"]');
+    var clearBtn = root.querySelector('[data-acct-local="clear"]');
+    if (exportBtn) exportBtn.addEventListener('click', function () { exportLocalJson(); });
+    if (!clearBtn) return;
+    clearBtn.addEventListener('click', function () {
+      if (!clearBtn._armed) {
+        clearBtn._armed = true;
+        clearBtn.classList.add('danger-armed');
+        clearBtn.textContent = '确认清除';
+        setTimeout(function () {
+          if (!clearBtn.isConnected) return;
+          clearBtn._armed = false;
+          clearBtn.classList.remove('danger-armed');
+          clearBtn.textContent = '清除本机数据';
+        }, 5000);
+        return;
+      }
+      clearLocalData();
+    });
+  }
+
+  function renderAccountPage() {
+    var root = $('acctPageRoot');
+    if (!root) return;
+
+    if (!isSignedIn()) {
+      var unavailable = state.status === 'unconfigured';
+      root.innerHTML = '<section class="acct-sec"><div class="acct-sec-t">账号</div>'
+        + '<p class="acct-note">' + (unavailable
+          ? '云端同步暂不可用，笔记仍保存在本机。配置好服务端后即可启用账号。'
+          : '登录后可在多台设备间同步笔记、省察与阅读进度。') + '</p>'
+        + '<div class="acct-actions">'
+        + '<button type="button" class="acct-btn" id="acctPageAuthBtn">登录 / 注册</button>'
+        + '</div>'
+        + '<p class="acct-note sm">未登录也能正常阅读、写笔记、记录省察与进度——数据只保存在本机。</p>'
+        + '</section>'
+        + '<section class="acct-sec"><div class="acct-sec-t">本机数据</div>' + localDataHtml() + '</section>';
+      $('acctPageAuthBtn').addEventListener('click', function () { openAuth(); });
+      bindLocalData(root);
+      return;
+    }
+
+    root.innerHTML = '<section class="acct-sec"><div class="acct-sec-t">账号信息</div>'
+      + kvHtml(accountInfoRows(true))
+      + '</section>'
+      + '<section class="acct-sec"><div class="acct-sec-t">云端同步</div>'
+      + '<div class="dm-sync" id="acctPageSyncBar"></div>'
+      + '</section>'
+      + '<section class="acct-sec"><div class="acct-sec-t">本机数据</div>' + localDataHtml() + '</section>'
+      + '<section class="acct-sec"><div class="acct-sec-t">账号安全</div>'
+      + '<label class="acct-field">新密码<input type="password" class="acct-input" id="acctNewPw" autocomplete="new-password" placeholder="至少 6 位"></label>'
+      + '<label class="acct-field">确认新密码<input type="password" class="acct-input" id="acctNewPw2" autocomplete="new-password" placeholder="再输入一次"></label>'
+      + '<p class="acct-msg" id="acctPageMsg" hidden></p>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn" id="acctChangePwBtn">修改密码</button>'
+      + '<button type="button" class="acct-btn ghost" id="acctSignOutAllBtn">退出所有设备</button>'
+      + '</div>'
+      + '<div class="acct-actions">'
+      + '<button type="button" class="acct-btn ghost" id="acctPageSignOutBtn">退出登录</button>'
+      + '</div>'
+      + '<p class="acct-note sm">「退出所有设备」会让其他设备上的登录同时失效；退出后本机笔记仍会保留。</p>'
+      + '</section>';
+
+    var bar = $('acctPageSyncBar');
+    if (bar) mountSyncBar(bar);
+    bindLocalData(root);
+
+    var msgEl = $('acctPageMsg');
+    function showPageMsg(m, isErr) {
+      if (!msgEl) return;
+      msgEl.hidden = false;
+      msgEl.textContent = m;
+      msgEl.className = 'acct-msg' + (isErr ? ' err' : '');
+    }
+    $('acctChangePwBtn').addEventListener('click', function () {
+      var a = $('acctNewPw'), b = $('acctNewPw2'), btn = $('acctChangePwBtn');
+      var p1 = (a && a.value) || '', p2 = (b && b.value) || '';
+      if (p1.length < 6) { showPageMsg('新密码至少 6 位', true); return; }
+      if (p1 !== p2) { showPageMsg('两次输入的密码不一致', true); return; }
+      btn.disabled = true;
+      changePassword(p1).then(function (res) {
+        btn.disabled = false;
+        if (res && res.error) { showPageMsg(res.error.message || '修改失败，请重试', true); return; }
+        if (a) a.value = '';
+        if (b) b.value = '';
+        showPageMsg('密码已更新', false);
+        toast('密码已更新');
+      });
+    });
+    $('acctSignOutAllBtn').addEventListener('click', function () { signOutAll(); });
+    $('acctPageSignOutBtn').addEventListener('click', function () { doSignOut(); });
+  }
+
+  function mountAccountPage() {
+    var root = $('acctPageRoot');
+    if (!root) return false;
+    renderAccountPage();
+    onChange(function () { renderAccountPage(); });
+    onStatus(function () { renderAccountPage(); });
+    loadBooks().then(function () { renderAccountPage(); }, function () {});
+    return true;
+  }
+
   // --------------------------------------------------------------- boot ---
   function fetchJson(url, ms, headers) {
     return new Promise(function (resolve, reject) {
@@ -693,8 +926,8 @@
   var ready = new Promise(function (res) { readyResolve = res; });
 
   function boot() {
-    insertNavButton();
-    findSurfaces();
+    var accountPage = mountAccountPage(); // 用户中心页：改由页面渲染，不注入顶栏按钮
+    if (!accountPage) { insertNavButton(); findSurfaces(); }
     document.addEventListener('guoxue:readerready', function () { findSurfaces(); renderStatus(); });
     var dmBar = $('dmSyncBar'); if (dmBar) mountSyncBar(dmBar);
 
@@ -768,6 +1001,13 @@
     notifyDirty: notifyDirty,
     syncNow: syncNow,
     mountSyncBar: mountSyncBar,
+    openPanel: openPanel,
+    mountAccountPage: mountAccountPage,
+    collectLocalStats: collectLocalStats,
+    exportLocalJson: exportLocalJson,
+    clearLocalData: clearLocalData,
+    changePassword: changePassword,
+    signOutAll: signOutAll,
   };
 
   window.GuoxueAccount = api;
