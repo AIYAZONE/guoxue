@@ -42,8 +42,11 @@
   var syncBars = [];
   var remoteDeletedKeys = {};
   var authModalRefs = null;
+  var authMode = 'signin'; // 'signin' | 'signup'
+  var authDraftEmail = '';
   var authPending = null; // 待邮箱确认：{ email, msg, resendAt }
   var authReset = null;   // 重置密码面板：{ email, sent }
+  var recoveryMode = false; // 通过密码重置邮件回到 /account 时为 true
 
   // ------------------------------------------------------------ storage ---
   function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -477,21 +480,75 @@
     t._tm = setTimeout(function () { t.classList.remove('show'); }, 2200);
   }
 
+  function sealChar(user) {
+    var em = user && user.email ? String(user.email).trim() : '';
+    var m = /[a-zA-Z0-9\u4e00-\u9fa5]/.exec(em);
+    return m ? m[0].toUpperCase() : '读';
+  }
+
+  function eyeSvg(visible) {
+    if (visible) {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        + '<path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94"/>'
+        + '<path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.85 21.85 0 0 1-2.16 3.19"/>'
+        + '<path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"/>'
+        + '<line x1="2" y1="2" x2="22" y2="22"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>'
+      + '<circle cx="12" cy="12" r="3"/></svg>';
+  }
+
+  function pwFieldHtml(id, label, placeholder, autocomplete, headActionHtml) {
+    return '<div class="acct-field">'
+      + '<div class="acct-field-head"><label for="' + esc(id) + '">' + esc(label) + '</label>' + (headActionHtml || '') + '</div>'
+      + '<div class="acct-pw-wrap">'
+      + '  <input type="password" class="acct-input" id="' + esc(id) + '" autocomplete="' + esc(autocomplete || 'current-password') + '" placeholder="' + esc(placeholder || '至少 6 位') + '">'
+      + '  <button type="button" class="acct-pw-toggle" data-pw-toggle="' + esc(id) + '" aria-label="显示密码" aria-pressed="false">' + eyeSvg(false) + '</button>'
+      + '</div></div>';
+  }
+
+  function bindPwToggles(container) {
+    if (!container) return;
+    var btns = container.querySelectorAll('[data-pw-toggle]');
+    for (var i = 0; i < btns.length; i++) {
+      (function (btn) {
+        btn.addEventListener('click', function () {
+          var targetId = btn.getAttribute('data-pw-toggle');
+          var inp = $(targetId);
+          if (!inp) return;
+          var nextVisible = inp.type === 'password';
+          inp.type = nextVisible ? 'text' : 'password';
+          btn.setAttribute('aria-pressed', nextVisible ? 'true' : 'false');
+          btn.setAttribute('aria-label', nextVisible ? '隐藏密码' : '显示密码');
+          btn.innerHTML = eyeSvg(nextVisible);
+        });
+      })(btns[i]);
+    }
+  }
+
   function statusView() {
     var s = state.status;
     if (s === 'signed-in') {
-      if (state.syncing) return { hint: '同步中…', btn: '同步中', action: 'none', tone: 'busy' };
-      return { hint: state.lastSyncAt ? ('已同步 · ' + relTime(state.lastSyncAt)) : '已登录', btn: '同步', action: 'sync', tone: 'ok' };
+      if (state.syncing) return { hint: '同步中…', compact: '同步中…', btn: '同步中', compactBtn: '', action: 'none', tone: 'busy' };
+      var rel = state.lastSyncAt ? relTime(state.lastSyncAt) : '';
+      return {
+        hint: rel ? ('已同步 · ' + rel) : '已开启云端同步',
+        compact: rel ? ('已同步 · ' + rel) : '云端已连',
+        btn: '同步',
+        compactBtn: '同步',
+        action: 'sync',
+        tone: 'ok',
+      };
     }
-    if (s === 'offline') return { hint: '离线 · 将自动重试', btn: '重试', action: 'sync', tone: 'warn' };
-    if (s === 'unconfigured') return { hint: '云端同步暂不可用', hintLong: '云端同步暂不可用，笔记仍保存在本机。', btn: '了解', action: 'info', tone: 'off' };
-    return { hint: '登录后可多端同步', btn: '登录', action: 'auth', tone: 'off' };
+    if (s === 'offline') return { hint: '离线 · 将自动重试', compact: '离线中', btn: '重试', compactBtn: '重试', action: 'sync', tone: 'warn' };
+    if (s === 'unconfigured') return { hint: '本地保存模式', hintLong: '当前未开启云端同步，笔记仍安全保存在本机。', compact: '仅存本机', btn: '了解', compactBtn: '', action: 'info', tone: 'off' };
+    return { hint: '登录后可多端同步', compact: '未登录 · 仅存本机', btn: '登录', compactBtn: '登录同步', action: 'auth', tone: 'off' };
   }
 
   function renderStatus() {
     var v = statusView();
 
-    // 首页顶栏账号按钮：登录后是「账号」入口（点击打开账号面板），未登录是「登录」
     var navBtn = $('acctNavBtn');
     if (navBtn) {
       navBtn.textContent = isSignedIn() ? '账号' : '登录';
@@ -501,19 +558,42 @@
         : '登录后可多端同步笔记';
     }
 
-    // 阅读器工具箱「云端同步」行：登录后同样是「账号」入口
     var hint = $('acctCloudHint'), btn = $('acctCloudBtn');
     if (hint) hint.textContent = v.hint;
     if (btn) { btn.textContent = isSignedIn() ? '账号' : v.btn; btn.disabled = v.action === 'none'; }
 
-    // 已注册的同步状态条（我的笔记弹窗等）
     syncBars.forEach(function (el) {
       if (!el || !el.isConnected) return;
-      el.innerHTML = '<span class="dm-sync-dot ' + v.tone + '" aria-hidden="true"></span>'
-        + '<span class="dm-sync-text">' + esc(v.hintLong || v.hint) + '</span>'
-        + '<button type="button" class="dm-sync-btn" data-acct-action="' + v.action + '"' + (v.action === 'none' ? ' disabled' : '') + '>' + esc(v.btn) + '</button>';
+      var isCompact = el.classList.contains('dm-sync--compact');
+      if (isCompact) {
+        el.innerHTML = '<span class="dm-sync-dot ' + v.tone + '" aria-hidden="true"></span>'
+          + '<span class="dm-sync-text">' + esc(v.compact || v.hint) + '</span>'
+          + (v.compactBtn
+            ? '<button type="button" class="dm-sync-btn" data-acct-action="' + v.action + '"' + (v.action === 'none' ? ' disabled' : '') + '>' + esc(v.compactBtn) + '</button>'
+            : '');
+      } else {
+        el.innerHTML = '<span class="dm-sync-dot ' + v.tone + '" aria-hidden="true"></span>'
+          + '<span class="dm-sync-text">' + esc(v.hintLong || v.hint) + '</span>'
+          + '<button type="button" class="dm-sync-btn" data-acct-action="' + v.action + '"' + (v.action === 'none' ? ' disabled' : '') + '>' + esc(v.btn) + '</button>';
+      }
     });
     syncBars = syncBars.filter(function (el) { return el && el.isConnected; });
+
+    // 弹窗或用户中心已打开时同步更新状态文案
+    var modalSync = $('acctModalSyncText');
+    if (modalSync) modalSync.textContent = v.hintLong || v.hint;
+    var modalSyncBtn = $('acctSyncBtn');
+    if (modalSyncBtn) {
+      modalSyncBtn.disabled = v.action === 'none';
+      modalSyncBtn.textContent = state.syncing ? '同步中…' : '立即同步';
+    }
+    var heroSyncText = $('acctHeroSyncText');
+    if (heroSyncText) heroSyncText.textContent = v.hintLong || v.hint;
+    var heroSyncBtn = $('acctHeroSyncBtn');
+    if (heroSyncBtn) {
+      heroSyncBtn.disabled = v.action === 'none';
+      heroSyncBtn.textContent = state.syncing ? '同步中…' : '立即同步';
+    }
   }
 
   function mountSyncBar(el) {
@@ -522,8 +602,10 @@
     renderStatus();
   }
 
-  // 账号入口：登录后打开账号面板，未登录打开登录 / 注册
-  function openAccountOrAuth() { openAuth(); }
+  function openAccountOrAuth(mode) {
+    if (mode === 'signin' || mode === 'signup') authMode = mode;
+    openAuth();
+  }
 
   function runAction(action) {
     if (action === 'panel') { openPanel(); return; }
@@ -609,69 +691,143 @@
     var body = $('acctBody');
     if (!body) return;
     var titleEl = $('acctTitle');
-    if (titleEl) titleEl.textContent = isSignedIn() ? '账号' : (authReset ? '重置密码' : '登录 / 注册');
+    if (titleEl) {
+      if (isSignedIn()) titleEl.textContent = '我的账号';
+      else if (authReset) titleEl.textContent = '找回密码';
+      else if (authPending) titleEl.textContent = '验证邮箱';
+      else titleEl.textContent = authMode === 'signup' ? '注册账号' : '登录账号';
+    }
 
     if (state.status === 'unconfigured') {
-      body.innerHTML = '<p class="acct-note">云端同步暂不可用，笔记仍保存在本机。'
-        + '配置好服务端环境变量（<code>SUPABASE_ORIGIN</code> / <code>SUPABASE_ANON_KEY</code>）后即可启用。</p>';
+      body.innerHTML = '<div class="acct-sync-panel">'
+        + '<div class="acct-sync-copy">'
+        + '  <div class="acct-sync-state">本地阅读模式</div>'
+        + '  <div class="acct-sync-detail">当前站点未开启云端服务，您的笔记、省察与阅读进度均安全保存在本机。</div>'
+        + '</div></div>'
+        + '<div class="acct-modal-foot">'
+        + '  <a class="acct-btn ghost sm" href="/account">管理本机数据</a>'
+        + '  <button type="button" class="acct-btn sm" id="acctOfflineCloseBtn">知道了</button>'
+        + '</div>';
+      $('acctOfflineCloseBtn').addEventListener('click', closeAuth);
       return;
     }
 
     if (isSignedIn()) {
+      var u = state.user || {};
       var v = statusView();
-      body.innerHTML = kvHtml(accountInfoRows(false))
-        + '<div class="dm-sync"><span class="dm-sync-dot ' + v.tone + '" aria-hidden="true"></span>'
-        + '<span class="dm-sync-text">' + esc(v.hintLong || v.hint) + '</span></div>'
-        + '<div class="acct-actions">'
-        + '<button type="button" class="acct-btn" id="acctSyncBtn">立即同步</button>'
-        + '<button type="button" class="acct-btn ghost" id="acctSignOutBtn">退出登录</button>'
+      var st = collectLocalStats();
+      var created = fmtDate(u.created_at);
+      var metaParts = [];
+      if (created) metaParts.push('加入于 ' + created);
+      metaParts.push('本机 ' + st.total + ' 条记录');
+      var onAcctPage = location.pathname.indexOf('/account') === 0;
+
+      body.innerHTML = '<div class="acct-id-row">'
+        + '  <div class="acct-seal" aria-hidden="true">' + esc(sealChar(u)) + '</div>'
+        + '  <div class="acct-id-info">'
+        + '    <div class="acct-id-email">' + esc(u.email || '已登录用户') + '</div>'
+        + '    <div class="acct-id-meta">' + esc(metaParts.join(' · ')) + '</div>'
+        + '  </div>'
         + '</div>'
-        + '<a class="acct-link" href="/account">用户中心 →</a>'
-        + '<p class="acct-note sm">用户中心可查看同步范围、导出或清除本机数据、修改密码。笔记、省察、阅读进度会同步到账号；注音、分页等设备偏好仍只保留在本机。</p>';
+        + '<div class="acct-sync-panel">'
+        + '  <div class="acct-sync-copy">'
+        + '    <div class="acct-sync-state" id="acctModalSyncText">' + esc(v.hintLong || v.hint) + '</div>'
+        + '    <div class="acct-sync-detail">同步笔记、省察、自省与阅读进度</div>'
+        + '  </div>'
+        + '  <button type="button" class="acct-btn sm" id="acctSyncBtn"' + (v.action === 'none' ? ' disabled' : '') + '>' + (state.syncing ? '同步中…' : '立即同步') + '</button>'
+        + '</div>'
+        + '<div class="acct-modal-foot">'
+        + (onAcctPage
+          ? '<button type="button" class="acct-btn ghost sm" id="acctGoCenterBtn">留在用户中心</button>'
+          : '<a class="acct-btn ghost sm" href="/account" id="acctGoCenterBtn">进入用户中心</a>')
+        + '  <button type="button" class="acct-btn-text" id="acctSignOutBtn">退出登录</button>'
+        + '</div>';
       $('acctSyncBtn').addEventListener('click', function () { syncNow(); });
       $('acctSignOutBtn').addEventListener('click', function () { doSignOut(); });
+      if (onAcctPage && $('acctGoCenterBtn')) {
+        $('acctGoCenterBtn').addEventListener('click', closeAuth);
+      }
       return;
     }
 
     if (authReset) { renderResetPanel(body); return; }
     if (authPending) { renderConfirmPanel(body); return; }
 
-    body.innerHTML = '<p class="acct-sub">未登录也能阅读与记录，登录后可多端同步。</p>'
-      + '<label class="acct-field">邮箱<input type="email" class="acct-input" id="acctEmail" autocomplete="email" placeholder="you@example.com"></label>'
-      + '<label class="acct-field">密码<input type="password" class="acct-input" id="acctPw" autocomplete="current-password" placeholder="至少 6 位"></label>'
-      + (state.status === 'offline' ? '<p class="acct-msg err">当前无法连接云端，仍可继续本地阅读与记录。</p>' : '')
-      + '<p class="acct-msg" id="acctMsg" hidden aria-live="polite"></p>'
-      + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn" id="acctLoginBtn">登录</button>'
-      + '<button type="button" class="acct-btn ghost" id="acctRegBtn">注册</button>'
-      + '</div>'
-      + '<button type="button" class="acct-link" id="acctForgotBtn">忘记密码？</button>'
-      + '<p class="acct-note sm">注册后需到邮箱完成验证（点击确认链接，或输入邮件里的验证码）。未登录也可正常阅读与记录，笔记只保存在本机。</p>';
+    var isSignup = authMode === 'signup';
+    var pwHeadExtra = isSignup
+      ? '<span class="acct-note sm">至少 6 位字符</span>'
+      : '<button type="button" class="acct-link" id="acctForgotBtn">忘记密码？</button>';
 
-    var emailEl = $('acctEmail'), pwEl = $('acctPw'), msgEl = $('acctMsg');
+    body.innerHTML = '<div class="acct-tabs" role="tablist" aria-label="认证方式">'
+      + '  <button type="button" class="acct-tab' + (isSignup ? '' : ' active') + '" role="tab" aria-selected="' + (!isSignup) + '" data-auth-tab="signin">登录</button>'
+      + '  <button type="button" class="acct-tab' + (isSignup ? ' active' : '') + '" role="tab" aria-selected="' + isSignup + '" data-auth-tab="signup">注册</button>'
+      + '</div>'
+      + '<p class="acct-sub">' + (isSignup
+        ? '创建账号后可多端同步笔记与进度；注册后需前往邮箱完成一次验证。'
+        : '登录即可自动同步您的笔记、省察与阅读进度。') + '</p>'
+      + '<div class="acct-form">'
+      + '  <div class="acct-field"><div class="acct-field-head"><label for="acctEmail">邮箱</label></div>'
+      + '    <input type="email" class="acct-input" id="acctEmail" autocomplete="email" placeholder="you@example.com" value="' + esc(authDraftEmail) + '"></div>'
+      + pwFieldHtml('acctPw', '密码', isSignup ? '设置密码（至少 6 位）' : '输入登录密码', isSignup ? 'new-password' : 'current-password', pwHeadExtra)
+      + (state.status === 'offline' ? '<p class="acct-msg err">当前暂无法连接云端，本地阅读与记笔记不受影响。</p>' : '')
+      + '  <p class="acct-msg" id="acctMsg" hidden aria-live="polite"></p>'
+      + '  <div class="acct-actions full">'
+      + '    <button type="button" class="acct-btn" id="acctSubmitBtn">' + (isSignup ? '创建账号' : '登录') + '</button>'
+      + '  </div>'
+      + '</div>'
+      + '<p class="acct-note sm">不登录也可完整阅读与记录，笔记始终保存在本机。</p>';
+
+    bindPwToggles(body);
+
+    var emailEl = $('acctEmail'), pwEl = $('acctPw'), msgEl = $('acctMsg'), submitBtn = $('acctSubmitBtn');
     function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
-    function busy(b) { $('acctLoginBtn').disabled = b; $('acctRegBtn').disabled = b; }
-    function submit(kind) {
+
+    var tabBtns = body.querySelectorAll('[data-auth-tab]');
+    for (var i = 0; i < tabBtns.length; i++) {
+      tabBtns[i].addEventListener('click', function () {
+        var nextMode = this.getAttribute('data-auth-tab');
+        if (!nextMode || nextMode === authMode) return;
+        authDraftEmail = (emailEl && emailEl.value || '').trim();
+        authMode = nextMode;
+        renderAuthBody();
+      });
+    }
+
+    if ($('acctForgotBtn')) {
+      $('acctForgotBtn').addEventListener('click', function () {
+        authDraftEmail = (emailEl && emailEl.value || '').trim();
+        authReset = { email: authDraftEmail, sent: false };
+        renderAuthBody();
+      });
+    }
+
+    function submit() {
       var email = (emailEl.value || '').trim();
       var pw = pwEl.value || '';
-      if (!email || email.indexOf('@') < 0) { showMsg('请填写有效邮箱', true); return; }
-      if (pw.length < 6) { showMsg('密码至少 6 位', true); return; }
-      busy(true);
-      var p = kind === 'up' ? doSignUp(email, pw) : doSignIn(email, pw);
-      p.then(function () { busy(false); }).catch(function (err) {
-        busy(false);
-        // 已切到「待确认」面板时，提示落到新面板的 acctMsg 上
+      authDraftEmail = email;
+      if (!email || email.indexOf('@') < 0) { showMsg('请填写有效邮箱地址', true); emailEl.focus(); return; }
+      if (pw.length < 6) { showMsg('密码至少需要 6 位', true); pwEl.focus(); return; }
+      submitBtn.disabled = true;
+      submitBtn.textContent = isSignup ? '正在创建…' : '正在登录…';
+      var p = isSignup ? doSignUp(email, pw) : doSignIn(email, pw);
+      p.then(function () {
+        if (submitBtn.isConnected) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = isSignup ? '创建账号' : '登录';
+        }
+      }).catch(function (err) {
+        if (submitBtn.isConnected) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = isSignup ? '创建账号' : '登录';
+        }
         var m2 = $('acctMsg');
         if (m2) { m2.hidden = false; m2.textContent = (err && err.message) || '操作失败，请重试'; m2.className = 'acct-msg err'; }
       });
     }
-    $('acctLoginBtn').addEventListener('click', function () { submit('in'); });
-    $('acctRegBtn').addEventListener('click', function () { submit('up'); });
-    $('acctForgotBtn').addEventListener('click', function () {
-      authReset = { email: (emailEl.value || '').trim(), sent: false };
-      renderAuthBody();
-    });
-    pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit('in'); });
+
+    submitBtn.addEventListener('click', submit);
+    pwEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    emailEl.addEventListener('input', function () { authDraftEmail = emailEl.value; });
   }
 
   function doResetPassword(email) {
@@ -682,26 +838,33 @@
       .catch(function (err) { return { error: normalizeAuthError(err) }; });
   }
 
-  // 重置密码面板：输入邮箱 → 发送重置邮件（回跳 /account 设置新密码）
+  // 找回密码面板：输入邮箱 → 发送重置邮件（回跳 /account 自动展开改密区）
   function renderResetPanel(body) {
     if (authReset.sent) {
-      body.innerHTML = '<p class="acct-note">若 <b>' + esc(authReset.email || '') + '</b> 已注册，重置密码邮件已发送，请查收（含垃圾邮件）。<br>'
-        + '点击邮件里的链接即可回到本站设置新密码。</p>'
+      body.innerHTML = '<div class="acct-step-head">'
+        + '  <div class="acct-step-kicker">第 2 步 · 查收邮件</div>'
+        + '  <p class="acct-note">若 <b>' + esc(authReset.email || '') + '</b> 已注册，重置密码邮件已寄出（如未收到请留意垃圾邮件）。<br>'
+        + '  点击邮件中的链接即可回到用户中心直接设置新密码。</p>'
+        + '</div>'
         + '<div class="acct-actions">'
-        + '<button type="button" class="acct-btn ghost" id="acctResetBackBtn">返回登录</button>'
+        + '  <button type="button" class="acct-btn" id="acctResetBackBtn">返回登录</button>'
         + '</div>';
-      $('acctResetBackBtn').addEventListener('click', function () { authReset = null; renderAuthBody(); });
+      $('acctResetBackBtn').addEventListener('click', function () { authReset = null; authMode = 'signin'; renderAuthBody(); });
       return;
     }
 
-    body.innerHTML = '<p class="acct-sub">输入注册邮箱，我们会发送一封重置密码邮件。</p>'
-      + '<label class="acct-field">邮箱<input type="email" class="acct-input" id="acctResetEmail" autocomplete="email" placeholder="you@example.com" value="' + esc(authReset.email || '') + '"></label>'
+    body.innerHTML = '<div class="acct-step-head">'
+      + '  <div class="acct-step-kicker">第 1 步 · 发送重置链接</div>'
+      + '  <p class="acct-sub">输入您注册时使用的邮箱，我们会发送一封重置密码邮件。</p>'
+      + '</div>'
+      + '<div class="acct-field"><div class="acct-field-head"><label for="acctResetEmail">注册邮箱</label></div>'
+      + '  <input type="email" class="acct-input" id="acctResetEmail" autocomplete="email" placeholder="you@example.com" value="' + esc(authReset.email || authDraftEmail || '') + '"></div>'
       + '<p class="acct-msg" id="acctMsg" hidden aria-live="polite"></p>'
       + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn" id="acctResetSendBtn">发送重置邮件</button>'
-      + '<button type="button" class="acct-btn ghost" id="acctResetBackBtn">返回登录</button>'
+      + '  <button type="button" class="acct-btn" id="acctResetSendBtn">发送重置邮件</button>'
+      + '  <button type="button" class="acct-btn ghost" id="acctResetBackBtn">返回登录</button>'
       + '</div>'
-      + '<p class="acct-note sm">为防骚扰，发送过于频繁会被云端限流，请稍后再试。</p>';
+      + '<p class="acct-note sm">为防骚扰，短时间内重复发送可能触发云端限流。</p>';
 
     var emailEl = $('acctResetEmail'), msgEl = $('acctMsg');
     function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
@@ -709,10 +872,12 @@
     $('acctResetSendBtn').addEventListener('click', function () {
       var email = (emailEl.value || '').trim();
       if (!email || email.indexOf('@') < 0) { showMsg('请填写有效邮箱', true); return; }
+      authDraftEmail = email;
       var btn = $('acctResetSendBtn');
       btn.disabled = true;
+      btn.textContent = '发送中…';
       doResetPassword(email).then(function (res) {
-        if (res && res.error) { btn.disabled = false; showMsg(res.error.message, true); return; }
+        if (res && res.error) { btn.disabled = false; btn.textContent = '发送重置邮件'; showMsg(res.error.message, true); return; }
         authReset = { email: email, sent: true };
         renderAuthBody();
       });
@@ -720,18 +885,22 @@
     if (emailEl) emailEl.focus();
   }
 
-  // 待邮箱确认面板：确认链接（自动登录）+ 邮件验证码（手动确认，位数由项目配置决定，6–10 位）
+  // 待邮箱确认面板：确认链接（自动登录）+ 邮件验证码（手动确认）
   function renderConfirmPanel(body) {
-    body.innerHTML = '<p class="acct-note">确认邮件已发送至 <b>' + esc(authPending.email || '') + '</b>。<br>'
-      + '请点击邮件中的确认链接，或输入邮件里的 <b>验证码</b>完成验证。</p>'
-      + '<label class="acct-field">验证码<input type="text" class="acct-input acct-code" id="acctCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="邮件中的验证码"></label>'
+    body.innerHTML = '<div class="acct-step-head">'
+      + '  <div class="acct-step-kicker">最后一步 · 完成邮箱验证</div>'
+      + '  <p class="acct-note">验证邮件已发往 <b>' + esc(authPending.email || '') + '</b>。<br>'
+      + '  点击邮件中的确认链接，或输入邮件里的数字验证码即可登录。</p>'
+      + '</div>'
+      + '<div class="acct-field"><div class="acct-field-head"><label for="acctCode">邮件验证码</label></div>'
+      + '  <input type="text" class="acct-input acct-code" id="acctCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="输入验证码"></div>'
       + '<p class="acct-msg' + (authPending.msg ? ' err' : '') + '" id="acctMsg" aria-live="polite"' + (authPending.msg ? '' : ' hidden') + '>' + esc(authPending.msg || '') + '</p>'
       + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn" id="acctVerifyBtn">完成确认</button>'
-      + '<button type="button" class="acct-btn ghost" id="acctResendBtn">重新发送</button>'
+      + '  <button type="button" class="acct-btn" id="acctVerifyBtn">完成确认</button>'
+      + '  <button type="button" class="acct-btn ghost" id="acctResendBtn">重新发送</button>'
       + '</div>'
-      + '<button type="button" class="acct-link" id="acctBackBtn">返回登录 / 注册</button>'
-      + '<p class="acct-note sm">没收到？请检查垃圾邮件。验证码有时效，过期或已用过可点「重新发送」。</p>';
+      + '<button type="button" class="acct-link" id="acctBackBtn">更换邮箱或返回登录</button>'
+      + '<p class="acct-note sm">没收到请检查垃圾邮件；验证码有时效，过期可点「重新发送」。</p>';
 
     var codeEl = $('acctCode'), msgEl = $('acctMsg');
     function showMsg(m, isErr) { msgEl.hidden = false; msgEl.textContent = m; msgEl.className = 'acct-msg' + (isErr ? ' err' : ''); }
@@ -740,7 +909,7 @@
       var btn = $('acctResendBtn');
       if (!btn) return;
       var left = Math.ceil(((authPending.resendAt || 0) - Date.now()) / 1000);
-      if (left > 0) { btn.disabled = true; btn.textContent = left + ' 秒后可重发'; setTimeout(tickResend, 1000); }
+      if (left > 0) { btn.disabled = true; btn.textContent = left + ' 秒后重发'; setTimeout(tickResend, 1000); }
       else { btn.disabled = false; btn.textContent = '重新发送'; }
     }
 
@@ -748,6 +917,7 @@
       var token = (codeEl.value || '').replace(/\D/g, '');
       if (token.length < 6) { showMsg('请输入邮件中的验证码', true); return; }
       $('acctVerifyBtn').disabled = true;
+      $('acctVerifyBtn').textContent = '验证中…';
       Promise.resolve(client.auth.verifyOtp({ email: authPending.email, token: token, type: 'signup' }))
         .then(function (res) {
           if (res && res.error) throw res.error;
@@ -757,6 +927,7 @@
         })
         .catch(function (err) {
           $('acctVerifyBtn').disabled = false;
+          $('acctVerifyBtn').textContent = '完成确认';
           showMsg(normalizeAuthError(err).message, true);
         });
     }
@@ -904,17 +1075,23 @@
   }
 
   // ------------------------------------------------------ 用户中心页面 ---
-  function localDataHtml() {
-    var st = collectLocalStats();
-    return '<p class="acct-note">本机 ' + st.total + ' 条：笔记 ' + st.note + ' · 省察 ' + st.reflect
-      + ' · 自省 ' + st.sheng + ' · 阅读进度 ' + st.progress + ' · 同步设置 ' + st.setting
-      + '（约 ' + st.kb + ' KB）。</p>'
+  function localStatsGridHtml(st) {
+    return '<div class="acct-stats">'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.note + '</span><span class="acct-stat-lbl">我的笔记</span></div>'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.reflect + '</span><span class="acct-stat-lbl">思考与省察</span></div>'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.sheng + '</span><span class="acct-stat-lbl">章节自省</span></div>'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.progress + '</span><span class="acct-stat-lbl">阅读进度</span></div>'
+      + '</div>';
+  }
+
+  function localDataHtml(st) {
+    return localStatsGridHtml(st)
       + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn ghost" data-acct-local="export">导出本机数据</button>'
-      + '<button type="button" class="acct-btn ghost" data-acct-local="clear">清除本机数据</button>'
+      + '  <button type="button" class="acct-btn ghost sm" data-acct-local="export">导出本机备份</button>'
+      + '  <button type="button" class="acct-btn ghost sm" data-acct-local="clear">清除本机数据</button>'
       + '</div>'
-      + '<p class="acct-note sm">只涉及会同步的内容；注音、分页、沉浸、配色等设备偏好不会被清除。'
-      + (isSignedIn() ? '登录状态下，云端已有的数据会在下次同步时重新下载到本机。' : '') + '</p>';
+      + '<p class="acct-note sm">笔记、省察、自省与阅读进度会随账号多端同步；注音、分页、沉浸等阅读偏好仅留在当前设备。'
+      + (isSignedIn() ? '登录状态下，清除本机后仍可从云端重新同步。' : '') + '</p>';
   }
 
   function bindLocalData(root) {
@@ -942,83 +1119,136 @@
   function renderAccountPage() {
     var root = $('acctPageRoot');
     if (!root) return;
+    var st = collectLocalStats();
+
+    var pageHead = '<div class="acct-page-head">'
+      + '  <h1 class="acct-page-h1">用户中心</h1>'
+      + '  <span class="acct-page-sub">账号 · 多端同步 · 本机数据</span>'
+      + '</div>';
 
     if (!isSignedIn()) {
       var unavailable = state.status === 'unconfigured';
-      root.innerHTML = '<section class="acct-sec"><div class="acct-sec-t">账号</div>'
-        + '<p class="acct-note">' + (unavailable
-          ? '云端同步暂不可用，笔记仍保存在本机。配置好服务端后即可启用账号。'
-          : '登录后可在多台设备间同步笔记、省察与阅读进度。') + '</p>'
-        + '<div class="acct-actions">'
-        + '<button type="button" class="acct-btn" id="acctPageAuthBtn">登录 / 注册</button>'
-        + '</div>'
-        + '<p class="acct-note sm">未登录也能正常阅读、写笔记、记录省察与进度——数据只保存在本机。</p>'
+      root.innerHTML = pageHead
+        + '<section class="acct-hero">'
+        + '  <div class="acct-hero-id">'
+        + '    <div class="acct-seal lg" aria-hidden="true">读</div>'
+        + '    <div class="acct-id-info">'
+        + '      <div class="acct-hero-title">多端同步读书札记</div>'
+        + '      <div class="acct-hero-meta">' + (unavailable
+          ? '本地阅读模式 · 笔记与进度保存在当前设备'
+          : '未登录 · 登录后可多端同步笔记、省察与阅读进度') + '</div>'
+        + '    </div>'
+        + '  </div>'
+        + '  <div class="acct-hero-sync">'
+        + '    <div class="acct-hero-btns">'
+        + (unavailable ? '' : '<button type="button" class="acct-btn sm" id="acctPageAuthBtn">登录 / 注册</button>')
+        + '      <a class="acct-btn ghost sm" href="/">返回书架</a>'
+        + '    </div>'
+        + '  </div>'
         + '</section>'
-        + '<section class="acct-sec"><div class="acct-sec-t">本机数据</div>' + localDataHtml() + '</section>';
-      $('acctPageAuthBtn').addEventListener('click', function () { openAuth(); });
+        + '<section class="acct-sec">'
+        + '  <div class="acct-sec-head"><span class="acct-sec-t">本机数据</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
+        + localDataHtml(st)
+        + '</section>';
+      if ($('acctPageAuthBtn')) $('acctPageAuthBtn').addEventListener('click', function () { openAccountOrAuth('signin'); });
       bindLocalData(root);
       return;
     }
 
-    root.innerHTML = '<section class="acct-sec"><div class="acct-sec-t">账号信息</div>'
-      + kvHtml(accountInfoRows(true))
-      + '</section>'
-      + '<section class="acct-sec"><div class="acct-sec-t">云端同步</div>'
-      + '<div class="dm-sync" id="acctPageSyncBar"></div>'
-      + '</section>'
-      + '<section class="acct-sec"><div class="acct-sec-t">本机数据</div>' + localDataHtml() + '</section>'
-      + '<section class="acct-sec"><div class="acct-sec-t">账号安全</div>'
-      + '<label class="acct-field">新密码<input type="password" class="acct-input" id="acctNewPw" autocomplete="new-password" placeholder="至少 6 位"></label>'
-      + '<label class="acct-field">确认新密码<input type="password" class="acct-input" id="acctNewPw2" autocomplete="new-password" placeholder="再输入一次"></label>'
-      + '<p class="acct-msg" id="acctPageMsg" hidden aria-live="polite"></p>'
-      + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn" id="acctChangePwBtn">修改密码</button>'
-      + '<button type="button" class="acct-btn ghost" id="acctSignOutAllBtn">退出所有设备</button>'
-      + '</div>'
-      + '<div class="acct-actions">'
-      + '<button type="button" class="acct-btn ghost" id="acctPageSignOutBtn">退出登录</button>'
-      + '</div>'
-      + '<p class="acct-note sm">「退出所有设备」会让其他设备上的登录同时失效；退出后本机笔记仍会保留。</p>'
-      + '</section>'
-      + '<section class="acct-sec"><details class="acct-danger">'
-      + '<summary>危险操作</summary>'
-      + '<p class="acct-note">注销账号会永久删除账号及其云端同步数据（笔记、省察、阅读进度），不可恢复。'
-      + '本机已保存的数据仍会保留，可在上方「本机数据」中单独清除。</p>'
-      + '<label class="acct-field">输入当前邮箱以确认<input type="email" class="acct-input" id="acctDelEmail" autocomplete="off" placeholder="' + esc(state.user.email || '') + '"></label>'
-      + '<p class="acct-msg" id="acctDelMsg" hidden aria-live="polite"></p>'
-      + '<div class="acct-actions"><button type="button" class="acct-btn danger" id="acctDeleteBtn" disabled>注销账号</button></div>'
-      + '</details></section>';
+    var u = state.user || {};
+    var v = statusView();
+    var created = fmtDate(u.created_at);
+    var metaParts = [];
+    if (created) metaParts.push('加入于 ' + created);
+    if (u.id) metaParts.push('编号 ' + String(u.id).slice(0, 8));
 
-    var bar = $('acctPageSyncBar');
-    if (bar) mountSyncBar(bar);
+    root.innerHTML = pageHead
+      + (recoveryMode
+        ? '<div class="acct-recovery-banner" role="status">已通过邮箱重置链接验证身份，请在下方「账号安全」中设置您的新密码。</div>'
+        : '')
+      + '<section class="acct-hero">'
+      + '  <div class="acct-hero-id">'
+      + '    <div class="acct-seal lg" aria-hidden="true">' + esc(sealChar(u)) + '</div>'
+      + '    <div class="acct-id-info">'
+      + '      <div class="acct-hero-email">' + esc(u.email || '已登录用户') + '</div>'
+      + '      <div class="acct-hero-meta">' + esc(metaParts.join(' · ') || '已开启云端账号') + '</div>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="acct-hero-sync">'
+      + '    <div class="acct-hero-sync-status" id="acctHeroSyncText">' + esc(v.hintLong || v.hint) + '</div>'
+      + '    <div class="acct-hero-btns">'
+      + '      <button type="button" class="acct-btn sm" id="acctHeroSyncBtn"' + (v.action === 'none' ? ' disabled' : '') + '>' + (state.syncing ? '同步中…' : '立即同步') + '</button>'
+      + '      <button type="button" class="acct-btn ghost sm" id="acctPageSignOutBtn">退出登录</button>'
+      + '    </div>'
+      + '  </div>'
+      + '</section>'
+      + '<section class="acct-sec">'
+      + '  <div class="acct-sec-head"><span class="acct-sec-t">本机与同步记录</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
+      + localDataHtml(st)
+      + '</section>'
+      + '<section class="acct-sec">'
+      + '  <details class="acct-acc" id="acctSafetyDetails"' + (recoveryMode ? ' open' : '') + '>'
+      + '    <summary><div class="acct-acc-sum-main"><span class="acct-acc-title">账号安全</span><span class="acct-acc-hint">修改登录密码 · 退出所有已登录设备</span></div><span class="acct-acc-chev" aria-hidden="true">▾</span></summary>'
+      + '    <div class="acct-acc-body">'
+      + '      <div class="acct-pw-grid">'
+      + pwFieldHtml('acctNewPw', '新密码', '至少 6 位', 'new-password')
+      + pwFieldHtml('acctNewPw2', '确认新密码', '再次输入新密码', 'new-password')
+      + '      </div>'
+      + '      <p class="acct-msg" id="acctPageMsg" hidden aria-live="polite"></p>'
+      + '      <div class="acct-actions">'
+      + '        <button type="button" class="acct-btn sm" id="acctChangePwBtn">更新密码</button>'
+      + '        <button type="button" class="acct-btn ghost sm" id="acctSignOutAllBtn">退出所有设备</button>'
+      + '      </div>'
+      + '      <p class="acct-note sm">「退出所有设备」会让其他浏览器或手机上的登录态同时失效；退出后本机已保存的笔记不会丢失。</p>'
+      + '    </div>'
+      + '  </details>'
+      + '</section>'
+      + '<section class="acct-sec acct-danger-zone">'
+      + '  <details class="acct-acc">'
+      + '    <summary><div class="acct-acc-sum-main"><span class="acct-acc-title">危险操作</span><span class="acct-acc-hint">永久注销账号并删除云端同步记录</span></div><span class="acct-acc-chev" aria-hidden="true">▾</span></summary>'
+      + '    <div class="acct-acc-body">'
+      + '      <p class="acct-note">注销账号会永久删除您的账号及云端保存的笔记、省察与阅读进度，操作不可撤销。本机已缓存的内容仍会保留，如需清理请在上方操作。</p>'
+      + '      <div class="acct-field"><div class="acct-field-head"><label for="acctDelEmail">输入当前邮箱以确认注销</label></div>'
+      + '        <input type="email" class="acct-input" id="acctDelEmail" autocomplete="off" placeholder="' + esc(u.email || '') + '"></div>'
+      + '      <p class="acct-msg" id="acctDelMsg" hidden aria-live="polite"></p>'
+      + '      <div class="acct-actions"><button type="button" class="acct-btn danger sm" id="acctDeleteBtn" disabled>注销账号</button></div>'
+      + '    </div>'
+      + '  </details>'
+      + '</section>';
+
+    bindPwToggles(root);
     bindLocalData(root);
+
+    if ($('acctHeroSyncBtn')) $('acctHeroSyncBtn').addEventListener('click', function () { syncNow(); });
+    if ($('acctPageSignOutBtn')) $('acctPageSignOutBtn').addEventListener('click', function () { doSignOut(); });
 
     var msgEl = $('acctPageMsg');
     function showPageMsg(m, isErr) {
       if (!msgEl) return;
       msgEl.hidden = false;
       msgEl.textContent = m;
-      msgEl.className = 'acct-msg' + (isErr ? ' err' : '');
+      msgEl.className = 'acct-msg' + (isErr ? ' err' : ' ok');
     }
     $('acctChangePwBtn').addEventListener('click', function () {
       var a = $('acctNewPw'), b = $('acctNewPw2'), btn = $('acctChangePwBtn');
       var p1 = (a && a.value) || '', p2 = (b && b.value) || '';
-      if (p1.length < 6) { showPageMsg('新密码至少 6 位', true); return; }
+      if (p1.length < 6) { showPageMsg('新密码至少需要 6 位', true); return; }
       if (p1 !== p2) { showPageMsg('两次输入的密码不一致', true); return; }
       btn.disabled = true;
+      btn.textContent = '更新中…';
       changePassword(p1).then(function (res) {
         btn.disabled = false;
+        btn.textContent = '更新密码';
         if (res && res.error) { showPageMsg(res.error.message || '修改失败，请重试', true); return; }
         if (a) a.value = '';
         if (b) b.value = '';
-        showPageMsg('密码已更新', false);
+        recoveryMode = false;
+        showPageMsg('密码已更新，后续可使用新密码登录。', false);
         toast('密码已更新');
       });
     });
     $('acctSignOutAllBtn').addEventListener('click', function () { signOutAll(); });
-    $('acctPageSignOutBtn').addEventListener('click', function () { doSignOut(); });
 
-    // 危险操作：输入当前邮箱后才允许注销
     var delEmail = $('acctDelEmail'), delBtn = $('acctDeleteBtn'), delMsg = $('acctDelMsg');
     function showDelMsg(m, isErr) {
       if (!delMsg) return;
@@ -1045,6 +1275,13 @@
           }
         });
       });
+    }
+
+    if (recoveryMode && $('acctNewPw')) {
+      setTimeout(function () {
+        var np = $('acctNewPw');
+        if (np) np.focus();
+      }, 60);
     }
   }
 
@@ -1103,11 +1340,14 @@
       });
 
       client.auth.onAuthStateChange(function (event, session) {
-        handleAuth(session);
         if (event === 'PASSWORD_RECOVERY') {
-          toast('已通过邮件链接登录，请在下方设置新密码');
+          recoveryMode = true;
+          handleAuth(session);
+          toast('已通过邮件链接验证，请在下方设置新密码');
+          renderAccountPage();
           return;
         }
+        handleAuth(session);
         if (event === 'SIGNED_IN' && session && session.user) {
           if (authPending) { authPending = null; closeAuth(); toast('邮箱已确认，已登录'); }
           else if ($('acctMask') && $('acctMask').classList.contains('open')) closeAuth();

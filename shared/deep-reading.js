@@ -1349,8 +1349,10 @@
     mask.id = 'deepModalMask';
     mask.innerHTML = '<div class="deep-modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">'
       + '<div class="dm-head">'
-      + '  <div class="dm-title" id="dmTitle">我的笔记</div>'
-      + '  <div class="dm-sync" id="dmSyncBar"></div>'
+      + '  <div class="dm-head-main">'
+      + '    <div class="dm-title" id="dmTitle">我的笔记</div>'
+      + '    <div class="dm-sync dm-sync--compact" id="dmSyncBar"></div>'
+      + '  </div>'
       + '  <div class="dm-actions" id="dmHeadActions"></div>'
       + '</div>'
       + '<div class="dm-toolbar" id="dmToolbar"></div>'
@@ -1373,6 +1375,7 @@
     var mask = $('deepModalMask');
     mask.classList.add('open');
     $('dmTitle').textContent = '我的笔记';
+    if ($('dmSyncBar')) $('dmSyncBar').hidden = false;
     if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
 
     $('dmHeadActions').innerHTML = ''
@@ -1501,6 +1504,7 @@
     var mask = $('deepModalMask');
     mask.classList.add('open');
     $('dmTitle').textContent = '全站主题索引 · 触类旁通';
+    if ($('dmSyncBar')) $('dmSyncBar').hidden = true;
     $('dmHeadActions').innerHTML = ''
       + '<button type="button" class="btn ghost" id="tiToNotesBtn">我的笔记</button>'
       + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
@@ -2302,7 +2306,7 @@
       cardBtn.className = 'icon-btn';
       cardBtn.id = 'homeCardBoxBtn';
       cardBtn.type = 'button';
-      cardBtn.innerHTML = '我的笔记 <span data-card-count></span>';
+      cardBtn.innerHTML = '我的笔记<span data-card-count></span>';
       cardBtn.addEventListener('click', function () { openMyNotes(); });
       navRight.insertBefore(cardBtn, navRight.firstChild);
     }

@@ -20,14 +20,14 @@
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=15">
-<link rel="stylesheet" href="/shared/account.css?v=5">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=17">
+<link rel="stylesheet" href="/shared/account.css?v=7">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/deep-reading.js?v=11" defer></script>
+<script src="/shared/deep-reading.js?v=13" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
-<script src="/shared/account.js?v=8" defer></script>
+<script src="/shared/account.js?v=10" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -54,7 +54,7 @@ a{color:inherit}
 .brand-txt{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
 .nav-brand small{font-family:inherit;font-size:10.5px;letter-spacing:2px;color:var(--muted)}
 .nav-right{display:flex;align-items:center;gap:8px}
-.icon-btn{font-family:inherit;font-size:13px;white-space:nowrap;padding:5px 13px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:999px;cursor:pointer;transition:.18s;letter-spacing:.5px}
+.icon-btn{font-family:inherit;font-size:13px;line-height:1.4;height:32px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;padding:0 13px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:999px;cursor:pointer;transition:.18s;letter-spacing:.5px}
 .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
 .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -187,12 +187,12 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .nav-brand{font-size:19px;letter-spacing:2.5px}
   .brand-txt small{display:none}
   .nav-right{gap:6px}
-  .icon-btn{font-size:12.5px;padding:5px 10px;letter-spacing:.3px}
+  .icon-btn{font-size:12.5px;height:30px;padding:0 10px;letter-spacing:.3px}
   .nav-more{display:block}
   .nav-more-menu{min-width:208px;padding:8px}
   .nav-more-menu .nav-more-label{display:block;font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 10px 6px}
   /* 菜单行：把顶栏胶囊按钮改写成整行条目 */
-  .nav-more-menu > .icon-btn{display:flex;width:100%;justify-content:flex-start;gap:9px;padding:9px 10px;border:0;border-radius:8px;font-size:13.5px;letter-spacing:1px;text-align:left}
+  .nav-more-menu > .icon-btn{display:flex;width:100%;height:auto;justify-content:flex-start;gap:9px;padding:9px 10px;border:0;border-radius:8px;font-size:13.5px;letter-spacing:1px;text-align:left}
   .nav-more-menu > .icon-btn:hover{background:var(--accent-bg);color:var(--accent-deep)}
   /* 配色：收起胶囊、把色板摊平成列表 */
   .nav-more-menu #palPick{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
@@ -224,7 +224,7 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
 @media (max-width:360px){
   .nav-inner{padding:0 10px;gap:8px}
   .nav-right{gap:5px}
-  .icon-btn{font-size:12px;padding:4px 8px;letter-spacing:0}
+  .icon-btn{font-size:12px;height:28px;padding:0 8px;letter-spacing:0}
   #acctNavBtn{max-width:72px}
 }
 </style>
