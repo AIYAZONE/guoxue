@@ -124,6 +124,14 @@ for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
                 errs.append(f'ch{n} 现代处境卡缺标题或情境')
             if meta.get('requireResonance') and not reading.get('resonance'):
                 errs.append(f'ch{n} 现代处境为空')
+            if name == 'zhongyong':
+                if len(practice) < 3:
+                    errs.append(f'ch{n} 中庸省察不足 3 条')
+                for sp in practice:
+                    if not sp.get('context') or not sp.get('action'):
+                        errs.append(f'ch{n} 中庸省察缺情境或小行动')
+                if len(reading.get('resonance', [])) < 2:
+                    errs.append(f'ch{n} 中庸现代处境不足 2 张卡')
 
         if not yi and not (name == 'changduanjing' and not pan.get('yi')):
             errs.append(f'ch{n} 缺译文')

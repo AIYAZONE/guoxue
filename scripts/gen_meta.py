@@ -38,18 +38,18 @@ SHELL = '''<!DOCTYPE html>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<link rel="stylesheet" href="/shared/reader.css?v=44">
+<link rel="stylesheet" href="/shared/reader.css?v=45">
 <link rel="stylesheet" href="/shared/palette.css?v=6">
 <link rel="stylesheet" href="/shared/tokens.css?v=1">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=17">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=18">
 <link rel="stylesheet" href="/shared/account.css?v=7">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/reader.js?v=34" defer></script>
-<script src="/shared/deep-reading.js?v=13" defer></script>
+<script src="/shared/reader.js?v=35" defer></script>
+<script src="/shared/deep-reading.js?v=14" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=10" defer></script>
 </head>

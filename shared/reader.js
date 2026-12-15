@@ -427,7 +427,7 @@
     for (var i = 0; i < c.paras.length; i++) {
       var tr = rr.paragraphs[i].translation, nt = rr.paragraphs[i].notes;
       var noteId = 'reading-note-' + c.n + '-' + i;
-      var pAttr = ' class="reading-paragraph" data-para-idx="' + i + '" data-book="' + esc(BOOK) + '" data-ch="' + c.n + '"';
+      var pAttr = ' class="reading-paragraph" id="para-' + esc(BOOK) + '-' + c.n + '-' + i + '" data-para-idx="' + i + '" data-book="' + esc(BOOK) + '" data-ch="' + c.n + '"';
       if (!tr && !nt) {
         body += '<div' + pAttr + '><p class="para-src">' + c.paras[i] + '</p></div>';
         continue;
@@ -447,10 +447,14 @@
 
   function deepDiveHtml(c) {
     var r = normalizeReading(c), prefix = 'deep-dive-' + c.n;
+    function backlink(i) {
+      if (i == null || i < 0 || i >= c.paras.length) return '';
+      return '<a class="deep-para-link" href="#para-' + esc(BOOK) + '-' + c.n + '-' + i + '">回到第 ' + (i + 1) + ' 段</a>';
+    }
     var sections = (r.deepDive.sections || []).map(function (s) {
       var anchor = s.para != null ? ' id="deep-' + c.n + '-para-' + s.para + '"' : '';
       return '<section class="study-block deep-section"' + anchor + '>'
-        + '<h3 class="blk-title">' + esc(s.title) + '</h3>'
+        + '<h3 class="blk-title">' + esc(s.title) + backlink(s.para) + '</h3>'
         + '<div class="sbody">' + (s.paras || []).map(function (p) {
             return '<p class="sdesc">' + esc(p) + '</p>';
           }).join('') + '</div></section>';
@@ -458,7 +462,7 @@
     var comm = (r.commentaries || []).map(function (topic) {
       var anchor = topic.para != null ? ' id="deep-' + c.n + '-comment-' + topic.para + '"' : '';
       return '<section class="study-block deep-section"' + anchor + '>'
-        + '<h3 class="blk-title">' + esc(topic.title) + '</h3>'
+        + '<h3 class="blk-title">' + esc(topic.title) + backlink(topic.para) + '</h3>'
         + '<div class="ssgrid"><div class="sscard">'
         + '<p class="sstheme">' + esc(topic.intro) + '</p>'
         + '<ul class="ssrefs">' + (topic.voices || []).map(function (v) {
@@ -468,13 +472,32 @@
               + esc(v.explanation) + '</span></li>';
           }).join('') + '</ul></div></div></section>';
     }).join('');
+    var refSeen = {}, refLinks = [];
+    for (var pi = 0; pi < r.paragraphs.length; pi++) {
+      var refs = r.paragraphs[pi].refs || [];
+      for (var ri = 0; ri < refs.length; ri++) {
+        var ref = refs[ri], refKey = (ref.href || '') + '|' + (ref.label || '');
+        if (!ref.label || !ref.href || refSeen[refKey]) continue;
+        refSeen[refKey] = true;
+        refLinks.push('<a class="deep-ref" href="' + esc(ref.href) + '">' + esc(ref.label) + ' ↗</a>');
+      }
+    }
+    var refBlock = refLinks.length
+      ? '<section class="study-block"><h3 class="blk-title">本章互参</h3><div class="deep-refs">' + refLinks.join('') + '</div></section>'
+      : '';
     var res = (r.resonance || []).map(function (x) {
       var link = x.link ? '<a class="citem" href="' + esc(x.link.href) + '">' + esc(x.link.label) + ' ↗</a>' : '';
       return '<div class="concept"><div class="cterm">' + esc(x.title) + '</div>'
         + '<p class="cdef">' + esc(x.scene) + '</p>' + link + '</div>';
     }).join('');
     var practice = (r.practice || []).map(function (p) {
-      return '<li>' + esc(p.question) + '</li>';
+      return '<li>'
+        + (p.title ? '<h4>' + esc(p.title) + '</h4>' : '')
+        + (p.context ? '<p class="sheng-step"><b>情境</b>' + esc(p.context) + '</p>' : '')
+        + '<p class="sheng-q">' + esc(p.question) + '</p>'
+        + (p.action ? '<p class="sheng-step"><b>小行动</b>' + esc(p.action) + '</p>' : '')
+        + backlink(p.para)
+        + '</li>';
     }).join('');
     var notes = '<div class="sbody"><label class="reading-note-label" for="shengNote-' + c.n + '">我的省察</label>'
       + '<textarea class="sheng-note reading-notebook" id="shengNote-' + c.n + '" data-n="' + c.n + '" rows="6" placeholder="记下读到这里想到的事……"></textarea>'
@@ -484,7 +507,7 @@
       : '';
     var h = '<section class="deep-dive" id="' + prefix + '" aria-label="本章深读">'
       + '<header class="study-head">' + coverMarkup(currentBook(), { size: 'mini' }) + '<h2>深 读</h2><p class="study-sub">读懂，然后用到自己身上</p></header>'
-      + lead + sections + comm;
+      + lead + refBlock + sections + comm;
     if (res) h += '<section class="study-block"><h3 class="blk-title">现代处境</h3><div class="cgrid">' + res + '</div></section>';
     if (practice) h += '<section class="study-block"><h3 class="blk-title">今日省察</h3><ol class="sheng">' + practice + '</ol></section>';
     return h + '<section class="study-block"><h3 class="blk-title">我的省察</h3>' + notes + '</section></section>';
@@ -1108,8 +1131,9 @@
     } catch (e) {}
   }
   function onFullscreenChange() {
-    // Esc 被浏览器截获、F11 或系统手势退出全屏时，同步收掉沉浸态
-    if (!isFullscreen() && lsGet(LS_FOCUS) === 'on') setFocus(false);
+    // Esc 被浏览器截获、F11 或系统手势退出全屏时，同步收掉沉浸态；
+    // 伴读面板自己使用全屏时不要误关阅读器沉浸态
+    if (!isFullscreen() && lsGet(LS_FOCUS) === 'on' && !document.body.classList.contains('companion-open')) setFocus(false);
   }
   function setFocus(on, opts) {
     opts = opts || {};
@@ -1504,6 +1528,9 @@
           isSidebarCollapsed: isSidebarCollapsed,
           setSidebarCollapsed: setSidebarCollapsed,
           isFocusMode: function () { return bodyClass('immersive'); },
+          isFullscreen: isFullscreen,
+          enterFullscreen: enterFullscreenSafe,
+          exitFullscreen: exitFullscreenSafe,
           toggleFocus: toggleFocus,
           cnNum: cnNum,
           stripTags: stripTags,

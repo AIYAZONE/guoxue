@@ -512,6 +512,7 @@ body.companion-open .companion-panel{display:flex}
   margin-bottom:4px;
 }
 .echo-tr{font-size:13px;line-height:1.75;color:var(--soft);margin-bottom:8px}
+.echo-tr-label{display:inline-block;margin-right:6px;padding:0 5px;border:1px solid var(--line);border-radius:4px;font-size:11px;line-height:1.6;color:var(--accent-deep);vertical-align:1px}
 .echo-acts{display:flex;gap:8px;flex-wrap:wrap}
 .echo-acts .btn{font-size:12px;padding:4px 10px;min-height:34px}
 
@@ -704,6 +705,26 @@ body.companion-open .companion-panel{display:flex}
   }
   body.companion-open .companion-panel.is-full{height:88dvh}
   .cp-grab{display:flex}
+  .cp-sub{display:none}
+  .cp-head{padding:8px 12px}
+  .cp-tabs{padding:5px 8px}
+  .cp-tab{min-height:32px;padding:5px 4px;font-size:12.5px}
+
+  /* 真全屏：原生全屏成功或不支持时的铺满视口降级态 */
+  body.cp-fullscreen .companion-panel{
+    position:fixed;inset:0;top:0;right:0;bottom:0;left:0;
+    width:auto;height:100dvh;max-height:none;z-index:400;
+    border-radius:0;border-top:0;
+    padding-top:env(safe-area-inset-top,0px);
+  }
+  body.cp-fullscreen .cp-grab{display:none}
+  body.cp-fullscreen .companion-backdrop{display:none}
+  body.cp-fullscreen .bottom-nav,
+  body.cp-fullscreen .flow-nav,
+  body.cp-fullscreen .nav-handle{display:none!important}
+  body.cp-fullscreen .cp-body{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  :fullscreen body.cp-fullscreen .companion-panel,
+  :-webkit-full-screen body.cp-fullscreen .companion-panel{height:100vh;max-height:none}
   .ch-map-nodes{
     flex-wrap:nowrap;
     overflow-x:auto;
@@ -868,14 +889,18 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
   body.compare-open.paged.view-chapter .compare-main .pager{
     margin-top:auto;
   }
+  body.compare-open .companion-backdrop{display:block}
   body.compare-open .compare-pane{
-    position:sticky;
-    top:calc(6px + env(safe-area-inset-top,0px));
-    z-index:75;
-    margin:8px 0 0;
+    position:fixed;
+    left:0;right:0;bottom:0;
+    z-index:260;
+    margin:0;
     width:100%;
-    max-height:40dvh;
-    box-shadow:0 8px 24px rgba(0,0,0,.14);
+    max-height:56dvh;
+    border-radius:18px 18px 0 0;
+    border-bottom:0;
+    padding-bottom:env(safe-area-inset-bottom,0px);
+    box-shadow:0 -8px 24px rgba(0,0,0,.18);
     border-color:var(--line-strong);
   }
   body.compare-open .compare-pane.is-collapsed{max-height:none}
@@ -1079,4 +1104,15 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
   .dm-toolbar{padding:10px 16px}
   .dm-body{padding:14px 16px calc(20px + env(safe-area-inset-bottom,0px))}
   .cardbox-grid,.concept-map-grid{grid-template-columns:1fr}
+}
+
+/* 横屏矮视口：进一步压缩面板固定区，把高度还给正文/面板内容 */
+@media (orientation:landscape) and (max-height:600px){
+  body.companion-open .companion-panel{height:calc(100dvh - 8px);max-height:calc(100dvh - 8px)}
+  body.cp-fullscreen .companion-panel{height:100dvh;max-height:none}
+  body.compare-open .compare-pane{max-height:calc(100dvh - 12px)}
+  .cp-head{padding:6px 12px}
+  .cp-tabs{padding:4px 8px}
+  .cp-tab{min-height:30px;padding:4px 8px}
+  .cp-body{padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px))}
 }

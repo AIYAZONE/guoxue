@@ -667,19 +667,37 @@
     var snapBtn = $('cpSnapBtn');
     if (snapBtn) snapBtn.style.display = isMobile() ? 'inline-flex' : 'none';
     if (!state.companionOpen) {
-      state.sheetFull = false;
-      var p = $('companionPanel');
-      if (p) p.classList.remove('is-full');
+      if (state.sheetFull) setSheetFull(false);
       maybeRestoreAutoCollapsedSidebar();
     }
   }
 
-  function setSheetFull(full) {
-    state.sheetFull = !!full;
+  function setSheetFull(full, opts) {
+    opts = opts || {};
+    var next = !!full;
+    state.sheetFull = next;
     var p = $('companionPanel');
-    if (p) p.classList.toggle('is-full', state.sheetFull);
+    if (p) p.classList.toggle('is-full', next);
+    document.body.classList.toggle('cp-fullscreen', next);
     var sb = $('cpSnapBtn');
-    if (sb) sb.textContent = state.sheetFull ? '半屏' : '全屏';
+    if (sb) sb.textContent = next ? '退出全屏' : '全屏';
+
+    // 原生全屏必须由点击手势触发；focusin / 原生退出同步时只改 CSS 态
+    if (!isMobile() || opts.cssOnly || opts.fromNative) return;
+    var api = window.GuoxueReader;
+    if (!api) return;
+    if (next) {
+      if (api.enterFullscreen) api.enterFullscreen();
+    } else if (api.isFullscreen && api.isFullscreen() && api.exitFullscreen) {
+      api.exitFullscreen();
+    }
+  }
+
+  function syncSheetWithNativeFullscreen() {
+    if (!document.body.classList.contains('cp-fullscreen')) return;
+    var api = window.GuoxueReader;
+    if (api && api.isFullscreen && api.isFullscreen()) return;
+    setSheetFull(false, { fromNative: true });
   }
 
   // 宽度夹取：受左右边界约束，同时不超过视口 55%，保证正文列仍有可读空间
@@ -1172,7 +1190,8 @@
         return '<div class="echo-item">'
           + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>' + esc(tagsTxt) + '</span></div>'
           + '<div class="echo-src">' + esc(p.text) + '</div>'
-          + (p.insight || p.translation ? '<div class="echo-tr">' + esc((p.insight || p.translation).slice(0, 110)) + ((p.insight || p.translation).length > 110 ? '…' : '') + '</div>' : '')
+          + (p.insight ? '<div class="echo-tr"><span class="echo-tr-label">要义</span>' + esc(p.insight) + '</div>' : '')
+          + (p.translation ? '<div class="echo-tr"><span class="echo-tr-label">译文</span>' + esc(p.translation) + '</div>' : '')
           + '<div class="echo-acts">'
           + '  <button type="button" class="btn" data-echo-compare="' + idx + '">同屏对照</button>'
           + '  <button type="button" class="btn ghost" data-echo-jump="' + esc(p.bookKey) + ':' + p.chapterN + ':' + p.paraIndex + '">前往阅读</button>'
@@ -1568,7 +1587,8 @@
                 return '<div class="echo-item">'
                   + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>第 ' + (p.paraIndex + 1) + ' 段</span></div>'
                   + '<div class="echo-src">' + esc(p.text) + '</div>'
-                  + (p.insight || p.translation ? '<div class="echo-tr">' + esc((p.insight || p.translation).slice(0, 120)) + '</div>' : '')
+                  + (p.insight ? '<div class="echo-tr"><span class="echo-tr-label">要义</span>' + esc(p.insight) + '</div>' : '')
+                  + (p.translation ? '<div class="echo-tr"><span class="echo-tr-label">译文</span>' + esc(p.translation) + '</div>' : '')
                   + '<div class="echo-acts">'
                   + (window.GuoxueReader ? '<button type="button" class="btn" data-cm-compare="' + hIdx + '">同屏对照</button>' : '')
                   + '<button type="button" class="btn ghost" data-cm-jump="' + esc(p.bookKey) + ':' + p.chapterN + ':' + p.paraIndex + '">前往阅读</button>'
@@ -1739,17 +1759,22 @@
 
   function bindCompanionEvents() {
     var backdrop = $('companionBackdrop');
-    if (backdrop) backdrop.addEventListener('click', function () { setCompanionOpen(false); });
+    if (backdrop) backdrop.addEventListener('click', function () {
+      if (document.body.classList.contains('compare-open')) closeCompare();
+      else setCompanionOpen(false);
+    });
     if ($('cpCloseBtn')) $('cpCloseBtn').addEventListener('click', function () { setCompanionOpen(false); });
     if ($('cpSnapBtn')) $('cpSnapBtn').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
     if ($('cpGrab')) $('cpGrab').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
+    document.addEventListener('fullscreenchange', syncSheetWithNativeFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncSheetWithNativeFullscreen);
     bindCpResize();
 
     var cpPanel = $('companionPanel');
     if (cpPanel) {
       cpPanel.addEventListener('focusin', function (e) {
         if (isMobile() && (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT')) {
-          setSheetFull(true);
+          setSheetFull(true, { cssOnly: true });
         }
       });
 

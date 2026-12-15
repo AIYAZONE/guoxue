@@ -1005,7 +1005,16 @@ html,body{overflow-x:clip}
 .deep-dive .snote a{color:var(--accent)}
 .deep-dive .cgrid{gap:12px}
 .deep-dive .concept{padding:14px 16px}
-.deep-dive .sheng li{margin-bottom:10px;font-size:15px}
+.deep-dive .sheng li{margin-bottom:18px;font-size:15px}
+.deep-dive .sheng li h4{font-family:inherit;font-size:13px;letter-spacing:.08em;color:var(--accent-deep);font-weight:600;margin-bottom:6px}
+.deep-dive .sheng-q{margin:0 0 6px}
+.deep-dive .sheng-step{font-size:13.5px;line-height:1.85;color:var(--soft);margin:0 0 4px}
+.deep-dive .sheng-step b{font-weight:600;color:var(--muted);margin-right:6px}
+.deep-dive .blk-title .deep-para-link{float:right;font-family:inherit;font-size:11px;letter-spacing:0;color:var(--muted);font-weight:400;text-decoration:none;border-bottom:1px solid var(--line)}
+.deep-dive .blk-title .deep-para-link:hover{color:var(--accent-deep)}
+.deep-dive .deep-refs{display:flex;flex-wrap:wrap;gap:8px}
+.deep-dive .deep-ref{font-size:12.5px;line-height:1.6;color:var(--accent-deep);text-decoration:none;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.deep-dive .deep-ref:hover{border-color:var(--accent);background:var(--accent-bg)}
 .deep-dive .reading-notebook{display:block;width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0 0 14px;font:inherit;font-size:15.5px;line-height:1.95;min-height:180px;resize:vertical;color:var(--ink);min-width:0;scroll-margin-top:90px}
 .deep-dive .reading-notebook:focus{outline:none;border-color:var(--accent-deep)}
 .reading-notebook::placeholder{color:var(--muted)}
@@ -1022,4 +1031,16 @@ body.immersive .deep-dive{margin-top:72px}
   .paragraph-note[hidden]{display:block}
   .paragraph-note{break-inside:avoid}
   .deep-dive{margin-top:30px;padding-bottom:0}
+}
+
+/* 横屏矮视口：固定栏压到最低，避免上下各占一大块 */
+@media (orientation:landscape) and (max-height:600px){
+  .topbar-inner{height:40px}
+  .sidebar{height:100dvh}
+  .bottom-nav{padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+  .bn-item{font-size:12px;padding:4px 0 6px}
+  .content{padding-bottom:calc(48px + env(safe-area-inset-bottom,0px))}
+  .flow-nav{bottom:calc(6px + env(safe-area-inset-bottom,0px))}
+  .tools-panel{max-height:calc(100dvh - 16px)}
+  .backtop{bottom:54px}
 }
