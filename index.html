@@ -37,6 +37,7 @@
 <script src="/shared/deep-reading.js?v=22" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
+<script src="/shared/reading-stats.js?v=2" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -362,6 +363,17 @@ button{font-family:inherit}
   margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
 }
 
+/* ── 阅读足迹：状态徽章与进度迷你条（叠加在书架卡上） ── */
+.card-rs{display:flex;align-items:center;justify-content:center;gap:8px;margin:-8px 4px 10px;min-height:18px}
+.shelf-card .rs-chip{
+  flex:none;border:1px solid var(--line);border-radius:999px;padding:1px 8px;
+  font-size:10.5px;line-height:1.5;color:var(--muted);background:var(--card);
+}
+.shelf-card .rs-status-reading,.shelf-card .rs-status-finished{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-bg)}
+.shelf-card .rs-status-rereading{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-bg);opacity:.9}
+.rs-mini-bar{display:block;width:74px;height:4px;border-radius:999px;background:var(--line);overflow:hidden}
+.rs-mini-bar i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+
 /* ── 骨架与错误态 ── */
 .sk{position:relative;display:block;overflow:hidden;background:var(--panel);border-radius:3px}
 .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--card) 70%,transparent),transparent);animation:skShine 1.4s ease-in-out infinite}
@@ -667,6 +679,7 @@ button{font-family:inherit}
 var BOOKS = [];
 var BOOK_INTROS = {};
 var currentCat = 'all';
+var currentRs = 'all';
 var DAILY_POOL = [];
 var dailyIdx = 0;
 
@@ -688,6 +701,12 @@ function firstSentence(txt) {
   if (t.length <= 58) return t;
   var m = t.match(/^.{16,64}?[。！？；]/);
   return m ? m[0] : t.slice(0, 56) + '…';
+}
+function rsStat(b) {
+  return window.GuoxueReadingStats && b ? window.GuoxueReadingStats.getBookStats(b.key) : null;
+}
+function rsLabel(s) {
+  return ({ want:'想读', reading:'在读', paused:'搁置', finished:'已读完', rereading:'重读中' })[s] || '';
 }
 
 /* 外观：主题 + 配色 */
@@ -1073,23 +1092,36 @@ function buildFilter() {
   var bar = document.getElementById('filterBar');
   bar.innerHTML = '';
   bar.removeAttribute('aria-busy');
+
   var all = document.createElement('button');
-  all.className = 'active';
+  if (currentCat === 'all' && currentRs === 'all') all.className = 'active';
   all.dataset.cat = 'all';
   all.textContent = '全部';
   bar.appendChild(all);
+
   cats.forEach(function (c) {
     var btn = document.createElement('button');
+    if (currentCat === c) btn.className = 'active';
     btn.dataset.cat = c;
     btn.textContent = c;
+    bar.appendChild(btn);
+  });
+
+  [['reading', '在读'], ['finished', '已读完'], ['rereading', '重读中']].forEach(function (x) {
+    var btn = document.createElement('button');
+    if (currentRs === x[0]) btn.className = 'active';
+    btn.dataset.rs = x[0];
+    btn.textContent = x[1];
     bar.appendChild(btn);
   });
 }
 
 function renderResume() {
   var list = BOOKS.map(function (b) {
-    var n = lastRead(b.key);
-    return n > 0 ? { b: b, n: n, ts: lastReadAt(b.key), ratio: b.total > 0 ? n / b.total : 0 } : null;
+    var s = rsStat(b);
+    var n = (s && s.currentChapter) || lastRead(b.key);
+    var ts = (s && s.lastReadAt ? Date.parse(s.lastReadAt) : 0) || lastReadAt(b.key);
+    return n > 0 ? { b: b, n: n, ts: ts, ratio: b.total > 0 ? n / b.total : 0 } : null;
   }).filter(Boolean).sort(function (x, y) {
     if (x.ts !== y.ts) return y.ts - x.ts;
     if (x.ratio !== y.ratio) return y.ratio - x.ratio;
@@ -1113,9 +1145,14 @@ function renderResume() {
 }
 
 function renderBooks() {
-  var filtered = currentCat === 'all'
-    ? BOOKS
-    : BOOKS.filter(function (b) { return b.cat === currentCat; });
+  var filtered = BOOKS.filter(function (b) {
+    if (currentCat !== 'all' && b.cat !== currentCat) return false;
+    if (currentRs !== 'all') {
+      var st = rsStat(b);
+      if (!st || st.status !== currentRs) return false;
+    }
+    return true;
+  });
   var totalCh = filtered.reduce(function (s, b) { return s + (b.total || 0); }, 0);
   document.getElementById('bookCount').textContent =
     (currentCat === 'all' ? '共 ' : currentCat + ' · ') + filtered.length + ' 部 · ' + totalCh + ' 章';
@@ -1126,7 +1163,8 @@ function renderBooks() {
   }
 
   var html = filtered.map(function (b) {
-    var n = lastRead(b.key);
+    var s = rsStat(b);
+    var n = (s && s.currentChapter) || lastRead(b.key);
     var url = '/' + esc(b.key) + '/' + (n > 0 ? '#ch-' + n : '');
     var name = esc(b.book);
     var intro = BOOK_INTROS[b.key] || b.subtitle || '';
@@ -1138,6 +1176,12 @@ function renderBooks() {
       href: url
     }) : '';
     var cta = n > 0 ? '继续 ' + n + ' 章 →' : '展卷 →';
+    var chip = '', bar = '';
+    if (s && s.status) {
+      chip = '<span class="rs-chip rs-status-' + esc(s.status) + '">' + esc(rsLabel(s.status)) + '</span>';
+      bar = '<span class="rs-mini-bar"><i style="width:' + (s.progressPct || 0) + '%"></i></span>';
+    }
+    var times = s && s.completionCount ? (' · 读过 ' + s.completionCount + ' 遍') : '';
     return '<article class="card shelf-card" data-card-key="' + esc(b.key) + '">'
       + '<div class="card-cover-slot">'
       +   cover
@@ -1149,10 +1193,11 @@ function renderBooks() {
       + '    <a class="card-go" href="' + url + '">' + cta + '</a>'
       + '  </div>'
       + '  <div class="card-meta-row">'
-      + '    <span class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章</span>'
+      + '    <span class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章' + esc(times) + '</span>'
       + '    <button type="button" class="card-flip-btn" data-bc-flip="' + esc(b.key) + '" aria-pressed="false">翻看简介</button>'
       + '  </div>'
       + '  <div class="card-sub">' + esc(b.subtitle || '') + '</div>'
+      + ((chip || bar) ? '<div class="card-rs">' + chip + bar + '</div>' : '')
       + '</div></article>';
   }).join('');
 
@@ -1242,7 +1287,13 @@ document.getElementById('filterBar').addEventListener('click', function (e) {
   var btns = document.querySelectorAll('#filterBar button');
   btns.forEach(function (b) { b.classList.remove('active'); });
   e.target.classList.add('active');
-  currentCat = e.target.dataset.cat;
+  if (e.target.dataset.rs) {
+    currentRs = e.target.dataset.rs;
+    currentCat = 'all';
+  } else {
+    currentCat = e.target.dataset.cat;
+    currentRs = 'all';
+  }
   renderBooks();
 });
 
@@ -1252,6 +1303,10 @@ document.addEventListener('guoxue:sync-applied', function () {
     renderBooks();
     if (DAILY_POOL.length) renderDaily(DAILY_POOL[dailyIdx]);
   } catch (e) {}
+});
+// 阅读统计写入/同步落下后：同步刷新状态徽章与进度
+document.addEventListener('guoxue:reading-stats-changed', function () {
+  try { renderResume(); renderBooks(); } catch (e) {}
 });
 </script>
 

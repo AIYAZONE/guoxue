@@ -1,6 +1,6 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v84';
+var VERSION = 'guoxue-v85';
 
 var SHELL = [
   '/',
@@ -34,6 +34,7 @@ var SHELL = [
   '/shared/deep-reading.js?v=22',
   '/shared/account.css?v=12',
   '/shared/account.js?v=13',
+  '/shared/reading-stats.js?v=2',
   '/shared/vendor/supabase-js@2.js',
   '/assets/cover-textures/wave.svg',
   '/assets/cover-textures/contour.svg',

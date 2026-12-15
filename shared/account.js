@@ -23,13 +23,18 @@
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
   var LS_AI_CHATS = 'guoxue_ai_chats_v1';
+  var LS_READING = 'guoxue_reading_v2'; // 阅读会话/完成/重读/目标等事件日志
   var LS_TS = 'guoxue_sync_ts_v1';     // 时间戳边车（无 updatedAt 的键）
   var LS_TOMB = 'guoxue_sync_tomb_v1'; // 待上传墓碑
   var LS_SNAP = 'guoxue_sync_snap_v1'; // 仅旧类型：AI 对话不从键消失推断删除
   var AI_DELETE_INTENT = 'explicit-ai-delete-v1';
 
-  var STATIC_KEYS = { guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_ai_chats_v1: 1, guoxue_theme: 1, guoxue_pal: 1 };
-  var BOOK_SUFFIX = ['_sheng_v1', '_last_v1', '_start_v1', '_read_v1'];
+  var STATIC_KEYS = {
+    guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_ai_chats_v1: 1, guoxue_theme: 1, guoxue_pal: 1,
+    guoxue_reading_v2: 1
+  };
+  // 阅读器实际写 <book>_sheng_（来自 data.json.vars.SHENG_KEY）；_sheng_v1 为历史兼容。
+  var BOOK_SUFFIX = ['_sheng_', '_sheng_v1', '_last_v1', '_start_v1', '_read_v1'];
 
   var state = {
     status: 'anonymous', // anonymous | signed-in | offline | unconfigured
@@ -71,6 +76,8 @@
   var authPending = null; // 待邮箱确认：{ email, msg, resendAt }
   var authReset = null;   // 重置密码面板：{ email, sent }
   var recoveryMode = false; // 通过密码重置邮件回到 /account 时为 true
+  var readingUi = { filter: 'all', sort: 'recent', query: '' };
+  var rsRenderTm = null;
 
   // ------------------------------------------------------------ storage ---
   function lsGet(k) { try { return window.localStorage.getItem(k) || ''; } catch (e) { return ''; } }
@@ -79,6 +86,24 @@
     try { var raw = window.localStorage.getItem(k); return raw ? JSON.parse(raw) : fb; } catch (e) { return fb; }
   }
   function lsSetJson(k, v) { try { window.localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  function lsHas(k) { try { return window.localStorage.getItem(k) != null; } catch (e) { return false; } }
+
+  // 省察 key 统一读取：当前写 _sheng_，历史数据可能在 _sheng_v1
+  function shengStore(book) {
+    var out = {};
+    ['_sheng_v1', '_sheng_'].forEach(function (suf) {
+      var m = lsGetJson(book + suf, {});
+      if (!m || typeof m !== 'object') return;
+      for (var ch in m) {
+        if (Object.prototype.hasOwnProperty.call(m, ch) && m[ch] != null && m[ch] !== '') out[ch] = m[ch];
+      }
+    });
+    return out;
+  }
+  function writeSheng(book, store) {
+    lsSetJson(book + '_sheng_', store);
+    if (lsHas(book + '_sheng_v1')) lsSetJson(book + '_sheng_v1', store);
+  }
 
   // --------------------------------------------------------------- time ---
   function normTs(v) {
@@ -133,9 +158,10 @@
     var i, book;
     if (key === 'guoxue_theme') { tsSet(rkey('setting', 'theme'), iso); return; }
     if (key === 'guoxue_pal') { tsSet(rkey('setting', 'pal'), iso); return; }
-    if (key.slice(-9) === '_sheng_v1') {
-      book = key.slice(0, -9);
-      var sh = lsGetJson(key, {});
+    var shengLen = key.slice(-9) === '_sheng_v1' ? 9 : (key.slice(-7) === '_sheng_' ? 7 : 0);
+    if (shengLen) {
+      book = key.slice(0, -shengLen);
+      var sh = shengStore(book);
       for (i in sh) { if (Object.prototype.hasOwnProperty.call(sh, i)) tsSet(rkey('sheng', book + ':' + i), iso); }
       return;
     }
@@ -181,6 +207,11 @@
       if (!cv || !Array.isArray(cv.messages) || !cv.messages.length) continue;
       out.push({ kind: 'ai_chat', item_key: ck, payload: cv, updated_at: normTs(cv.updatedAt) });
     }
+    var reading = lsGetJson(LS_READING, []);
+    (Array.isArray(reading) ? reading : []).forEach(function (ev) {
+      if (!ev || !ev.id || !ev.type) return;
+      out.push({ kind: 'reading_event', item_key: String(ev.id), payload: ev, updated_at: normTs(ev.updatedAt) });
+    });
     var theme = lsGet('guoxue_theme');
     if (theme) out.push({ kind: 'setting', item_key: 'theme', payload: { v: theme }, updated_at: normTs(tsGet(rkey('setting', 'theme'))) });
     var pal = lsGet('guoxue_pal');
@@ -188,8 +219,8 @@
 
     books.forEach(function (b) {
       var key = b && b.key; if (!key) return;
-      var sh = lsGetJson(key + '_sheng_v1', {});
-      for (var ch in (sh || {})) {
+      var sh = shengStore(key);
+      for (var ch in sh) {
         if (!Object.prototype.hasOwnProperty.call(sh, ch)) continue;
         var t = sh[ch];
         if (t == null || t === '') continue;
@@ -239,6 +270,8 @@
     var refl = lsGetJson(LS_REFLECT, {}); if (!refl || typeof refl !== 'object') refl = {};
     var aiChats = lsGetJson(LS_AI_CHATS, {}); if (!aiChats || typeof aiChats !== 'object') aiChats = {};
     var remoteAi = Object.create(null);
+    var reading = lsGetJson(LS_READING, []); if (!Array.isArray(reading)) reading = [];
+    var readingIdx = {}; reading.forEach(function (e, i) { if (e && e.id) readingIdx[e.id] = i; });
     var shengBooks = {};
     var kinds = {};
     var applied = false;
@@ -287,10 +320,28 @@
         kinds.ai_chat = 1; applied = true;
         return;
       }
+      if (row.kind === 'reading_event') {
+        var eid = row.payload && row.payload.id ? String(row.payload.id) : String(row.item_key);
+        var eidx = readingIdx[eid];
+        if (row.deleted) {
+          if (remoteWins && eidx != null) {
+            reading.splice(eidx, 1);
+            readingIdx = {}; reading.forEach(function (e, i) { if (e && e.id) readingIdx[e.id] = i; });
+            kinds.reading_event = 1; applied = true; remoteDeletedKeys[rk] = 1;
+          }
+          return;
+        }
+        if (!remoteWins || !row.payload) return;
+        var ev = row.payload;
+        if (eidx == null) { reading.push(ev); readingIdx[eid] = reading.length - 1; }
+        else reading[eidx] = ev;
+        kinds.reading_event = 1; applied = true; tsSet(rk, remoteTs || nowIso());
+        return;
+      }
       if (row.kind === 'sheng') {
         var parts = String(row.item_key).split(':');
         var bkey = parts[0], chn = parts[1];
-        if (!shengBooks[bkey]) shengBooks[bkey] = { store: lsGetJson(bkey + '_sheng_v1', {}) || {}, changed: false };
+        if (!shengBooks[bkey]) shengBooks[bkey] = { store: shengStore(bkey), changed: false };
         var st = shengBooks[bkey];
         if (row.deleted) { if (remoteWins && st.store[chn] != null) { delete st.store[chn]; st.changed = true; kinds.sheng = 1; applied = true; remoteDeletedKeys[rk] = 1; } return; }
         if (!remoteWins) return;
@@ -316,12 +367,19 @@
     if (kinds.note) lsSetJson(LS_CARDS, notes);
     if (kinds.reflect) lsSetJson(LS_REFLECT, refl);
     if (kinds.ai_chat) lsSetJson(LS_AI_CHATS, aiChats);
+    if (kinds.reading_event) {
+      reading.sort(function (a, b) {
+        return String(a.updatedAt || a.createdAt || '').localeCompare(String(b.updatedAt || b.createdAt || ''));
+      });
+      lsSetJson(LS_READING, reading);
+    }
     for (var bk in shengBooks) {
-      if (shengBooks[bk].changed) lsSetJson(bk + '_sheng_v1', shengBooks[bk].store);
+      if (shengBooks[bk].changed) writeSheng(bk, shengBooks[bk].store);
     }
 
     if (applied) {
       document.dispatchEvent(new CustomEvent('guoxue:sync-applied', { detail: { kinds: Object.keys(kinds) } }));
+      if (kinds.reading_event) document.dispatchEvent(new CustomEvent('guoxue:reading-stats-changed', { detail: { source: 'sync' } }));
     }
     return remoteAi;
   }
@@ -1100,13 +1158,13 @@
   // 与 collectRecords() 覆盖范围一致：会同步的内容（设备偏好不在内）
   function syncableLocalKeys() {
     var out = [];
-    ['guoxue_cards_v1', 'guoxue_reflect_v1', 'guoxue_ai_chats_v1', 'guoxue_theme', 'guoxue_pal'].forEach(function (k) {
-      if (lsGet(k)) out.push(k);
+    ['guoxue_cards_v1', 'guoxue_reflect_v1', 'guoxue_ai_chats_v1', LS_READING, 'guoxue_theme', 'guoxue_pal'].forEach(function (k) {
+      if (lsHas(k)) out.push(k);
     });
     books.forEach(function (b) {
       var key = b && b.key; if (!key) return;
       BOOK_SUFFIX.forEach(function (suf) {
-        if (lsGet(key + suf)) out.push(key + suf);
+        if (lsHas(key + suf)) out.push(key + suf);
       });
     });
     return out;
@@ -1114,13 +1172,14 @@
 
   function collectLocalStats() {
     var recs = collectRecords();
-    var c = { note: 0, reflect: 0, ai_chat: 0, sheng: 0, progress: 0, setting: 0 };
+    var c = { note: 0, reflect: 0, ai_chat: 0, reading_event: 0, sheng: 0, progress: 0, setting: 0 };
     recs.forEach(function (r) { if (c[r.kind] != null) c[r.kind] += 1; });
     var bytes = 0;
     syncableLocalKeys().forEach(function (k) { bytes += (k.length + lsGet(k).length) * 2; }); // UTF-16 近似
     return {
       total: recs.length,
-      note: c.note, reflect: c.reflect, ai_chat: c.ai_chat, sheng: c.sheng, progress: c.progress, setting: c.setting,
+      note: c.note, reflect: c.reflect, ai_chat: c.ai_chat, reading_event: c.reading_event,
+      sheng: c.sheng, progress: c.progress, setting: c.setting,
       bytes: bytes,
       kb: Math.max(1, Math.round(bytes / 1024)),
     };
@@ -1348,10 +1407,217 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
   }
 
+  // ------------------------------------------------------ 阅读足迹仪表盘 ---
+  function readingStatusLabel(s) {
+    return ({ want: '想读', reading: '在读', paused: '搁置', finished: '已读完', rereading: '重读中' })[s] || s || '未读';
+  }
+  function readingBookRowsHtml(books) {
+    var RS = window.GuoxueReadingStats;
+    if (!RS) return '';
+    var q = String(readingUi.query || '').toLowerCase();
+    var list = (books || []).filter(function (b) {
+      if (readingUi.filter !== 'all' && b.status !== readingUi.filter) return false;
+      if (q && String(b.book || '').toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    if (readingUi.sort === 'progress') {
+      list.sort(function (a, b) { return b.progressPct - a.progressPct; });
+    } else if (readingUi.sort === 'name') {
+      list.sort(function (a, b) { return String(a.book).localeCompare(String(b.book)); });
+    } else {
+      list.sort(function (a, b) { return Date.parse(b.lastReadAt || 0) - Date.parse(a.lastReadAt || 0); });
+    }
+    if (!list.length) return '<p class="acct-note sm">没有符合筛选条件的书籍。</p>';
+
+    return list.map(function (b) {
+      var pct = Math.max(0, Math.min(100, b.progressPct || 0));
+      var chap = b.totalChapters ? ('第 ' + b.currentChapter + ' / ' + b.totalChapters + ' 章') : ('第 ' + b.currentChapter + ' 章');
+      var times = b.completionCount ? ('读过 ' + b.completionCount + ' 遍') : '尚未读完';
+      if (b.restartCount) times += ' · 重读 ' + b.restartCount + ' 次';
+      var when = b.lastReadAt ? ('最近 ' + relTime(Date.parse(b.lastReadAt))) : '';
+      var dur = b.durationMs ? RS.fmtDuration(b.durationMs) : '';
+      var meta = [chap, times, when, dur].filter(Boolean).join(' · ');
+      var acts = '';
+      if (b.completionCount > b.restartCount) {
+        acts += '<button type="button" class="acct-btn ghost sm" data-rs-act="restart" data-rs-book="' + esc(b.key) + '">重新开始</button>';
+        acts += '<button type="button" class="acct-btn ghost sm" data-rs-act="undo" data-rs-book="' + esc(b.key) + '">撤销完成</button>';
+      } else {
+        acts += '<button type="button" class="acct-btn ghost sm" data-rs-act="finish" data-rs-book="' + esc(b.key) + '">标记读完</button>';
+      }
+      var opts = [['want', '想读'], ['reading', '在读'], ['paused', '搁置'], ['finished', '已读完'], ['rereading', '重读中']];
+      var sel = '<select class="rs-status-select" data-rs-status-select="' + esc(b.key) + '" aria-label="设置《' + esc(b.book) + '》书架状态">'
+        + opts.map(function (o) {
+            return '<option value="' + o[0] + '"' + (b.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+          }).join('') + '</select>';
+      return '<div class="rs-book" data-rs-book="' + esc(b.key) + '">'
+        + '<div class="rs-book-top"><a class="rs-book-name" href="/' + esc(b.key) + '/">' + esc(b.book) + '</a>'
+        + '<span class="rs-chip rs-status-' + esc(b.status) + '">' + esc(readingStatusLabel(b.status)) + '</span></div>'
+        + '<div class="rs-book-meta">' + esc(meta) + '</div>'
+        + '<div class="rs-bar"><i style="width:' + pct + '%"></i></div>'
+        + '<div class="rs-book-acts">' + acts + sel + '</div>'
+        + '</div>';
+    }).join('');
+  }
+  function readingFootprintHtml() {
+    var RS = window.GuoxueReadingStats;
+    if (!RS) return '';
+    var o = RS.getOverview();
+    var today = fmtDate(new Date());
+    var goal = RS.getGoalProgress(today);
+    var cal = RS.getCalendar(12);
+    var ach = RS.getAchievements();
+    var report = RS.getYearReport(new Date().getFullYear());
+
+    var overview = [
+      [o.reading, '在读'], [o.finished, '已读完'], [o.rereading, '重读中'],
+      [RS.fmtDuration(o.totalDurationMs), '累计时长'], [o.streak + ' 天', '连续阅读'], [o.totalChapters, '累计章数'],
+    ].map(function (x) {
+      return '<div class="acct-stat"><span class="acct-stat-val">' + esc(String(x[0])) + '</span><span class="acct-stat-lbl">' + esc(x[1]) + '</span></div>';
+    }).join('');
+
+    var filters = [['all', '全部'], ['reading', '在读'], ['finished', '已读'], ['rereading', '重读中'], ['paused', '搁置'], ['want', '想读']];
+    var filterHtml = filters.map(function (f) {
+      return '<button type="button" class="rs-filter' + (readingUi.filter === f[0] ? ' active' : '') + '" data-rs-filter="' + f[0] + '">' + f[1] + '</button>';
+    }).join('');
+
+    var heat = cal.map(function (d) {
+      return '<i class="rs-heat-day level-' + d.level + '" title="' + esc(d.date) + ' · ' + d.minutes + ' 分钟 / ' + d.chapters + ' 章"></i>';
+    }).join('');
+
+    var badges = ach.map(function (a) {
+      return '<span class="rs-badge' + (a.unlocked ? ' unlocked' : (a.ok ? ' ready' : '')) + '" title="' + esc(a.desc) + '">' + esc(a.name) + '</span>';
+    }).join('');
+
+    return '<section class="acct-sec acct-reading" id="acctReadingSec">'
+      + '<div class="acct-sec-head"><span class="acct-sec-t">阅读足迹</span>'
+      + '<span class="acct-sec-meta" id="rsBookCount">' + o.bookCount + ' 部 · ' + o.totalSessions + ' 次阅读</span></div>'
+      + '<div class="acct-stats rs-overview">' + overview + '</div>'
+      + '<div class="rs-toolbar">'
+      + '  <div class="rs-filters">' + filterHtml + '</div>'
+      + '  <div class="rs-tools">'
+      + '    <input type="search" class="acct-input" id="rsSearch" placeholder="搜索书名" value="' + esc(readingUi.query) + '">'
+      + '    <select class="rs-status-select" id="rsSort" aria-label="排序方式">'
+      + '      <option value="recent"' + (readingUi.sort === 'recent' ? ' selected' : '') + '>最近阅读</option>'
+      + '      <option value="progress"' + (readingUi.sort === 'progress' ? ' selected' : '') + '>进度优先</option>'
+      + '      <option value="name"' + (readingUi.sort === 'name' ? ' selected' : '') + '>书名排序</option>'
+      + '    </select>'
+      + '  </div>'
+      + '</div>'
+      + '<div id="rsBookList" class="rs-book-list">' + readingBookRowsHtml(o.books) + '</div>'
+      + '<details class="acct-acc" id="rsGoalAcc">'
+      + '  <summary><div class="acct-acc-sum-main"><span class="acct-acc-title">目标与打卡</span><span class="acct-acc-hint">每日目标 · 连续天数 · 近 12 周热力图</span></div><span class="acct-acc-chev" aria-hidden="true">▾</span></summary>'
+      + '  <div class="acct-acc-body">'
+      + '    <div class="rs-goal-grid">'
+      + '      <div class="acct-field"><div class="acct-field-head"><label for="rsGoalMinutes">每日目标（分钟）</label></div><input type="number" min="1" class="acct-input" id="rsGoalMinutes" value="' + goal.targetMinutes + '"></div>'
+      + '      <div class="acct-field"><div class="acct-field-head"><label for="rsGoalChapters">每日目标（章）</label></div><input type="number" min="1" class="acct-input" id="rsGoalChapters" value="' + goal.targetChapters + '"></div>'
+      + '      <button type="button" class="acct-btn sm" id="rsGoalSave">保存目标</button>'
+      + '    </div>'
+      + '    <div class="rs-goal-progress">'
+      + '      <span>今日 ' + goal.minutes + ' / ' + goal.targetMinutes + ' 分钟</span><span class="rs-bar"><i style="width:' + goal.minutesPct + '%"></i></span>'
+      + '      <span>今日 ' + goal.chapters + ' / ' + goal.targetChapters + ' 章</span><span class="rs-bar"><i style="width:' + goal.chaptersPct + '%"></i></span>'
+      + '    </div>'
+      + '    <div class="rs-heat" aria-label="近 12 周阅读热力图">' + heat + '</div>'
+      + '    <p class="acct-note sm">连续阅读 ' + o.streak + ' 天，最长连续 ' + o.longestStreak + ' 天；只有前台有效阅读才会计入。</p>'
+      + '  </div>'
+      + '</details>'
+      + '<details class="acct-acc" id="rsReportAcc">'
+      + '  <summary><div class="acct-acc-sum-main"><span class="acct-acc-title">年度回顾</span><span class="acct-acc-hint">' + report.year + ' 年阅读总览</span></div><span class="acct-acc-chev" aria-hidden="true">▾</span></summary>'
+      + '  <div class="acct-acc-body">'
+      + '    <p class="rs-report-text">' + esc(report.text) + '</p>'
+      + '    <div class="rs-month-grid">' + report.months.map(function (m) {
+          return '<div class="rs-month"><span>' + m.month + '月</span><i style="height:' + Math.min(100, Math.round(m.minutes / 3)) + '%"></i><em>' + m.minutes + '</em></div>';
+        }).join('') + '</div>'
+      + '    <button type="button" class="acct-btn ghost sm" data-rs-copy="' + esc(report.text) + '">复制回顾文案</button>'
+      + '  </div>'
+      + '</details>'
+      + '<details class="acct-acc" id="rsBadgeAcc">'
+      + '  <summary><div class="acct-acc-sum-main"><span class="acct-acc-title">成就徽章</span><span class="acct-acc-hint">读完、连续、笔记与时长里程碑</span></div><span class="acct-acc-chev" aria-hidden="true">▾</span></summary>'
+      + '  <div class="acct-acc-body"><div class="rs-badges">' + badges + '</div></div>'
+      + '</details>'
+      + '</section>';
+  }
+  function renderReadingBooks(root) {
+    var RS = window.GuoxueReadingStats;
+    var host = root && root.querySelector('#rsBookList');
+    if (!RS || !host) return;
+    var o = RS.getOverview();
+    host.innerHTML = readingBookRowsHtml(o.books);
+    var cnt = root.querySelector('#rsBookCount');
+    if (cnt) cnt.textContent = o.bookCount + ' 部 · ' + o.totalSessions + ' 次阅读';
+  }
+  function bindReadingFootprint(root) {
+    var RS = window.GuoxueReadingStats;
+    if (!RS || !root || !root.querySelector('#acctReadingSec')) return;
+
+    Array.prototype.forEach.call(root.querySelectorAll('[data-rs-filter]'), function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-rs-filter') === readingUi.filter);
+    });
+    var sort = root.querySelector('#rsSort');
+    if (sort) sort.value = readingUi.sort;
+    var search = root.querySelector('#rsSearch');
+    if (search) search.value = readingUi.query;
+
+    if (!root._rsBound) {
+      root._rsBound = true;
+      root.addEventListener('click', function (e) {
+        var f = e.target.closest('[data-rs-filter]');
+        if (f) {
+          readingUi.filter = f.getAttribute('data-rs-filter');
+          Array.prototype.forEach.call(root.querySelectorAll('[data-rs-filter]'), function (b) {
+            b.classList.toggle('active', b === f);
+          });
+          renderReadingBooks(root);
+          return;
+        }
+        var act = e.target.closest('[data-rs-act]');
+        if (act) {
+          var key = act.getAttribute('data-rs-book');
+          var kind = act.getAttribute('data-rs-act');
+          if (kind === 'finish') RS.markCompletion(key);
+          else if (kind === 'restart') RS.markRestart(key);
+          else if (kind === 'undo') RS.undoCompletion(key);
+          setTimeout(function () { renderAccountPage(); }, 0);
+          return;
+        }
+        var copy = e.target.closest('[data-rs-copy]');
+        if (copy) {
+          var text = copy.getAttribute('data-rs-copy') || '';
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { toast('回顾文案已复制'); }, function () { toast('复制失败，请手动选择'); });
+          } else toast('当前浏览器不支持自动复制');
+          return;
+        }
+        if (e.target.closest('#rsGoalSave')) {
+          var m = root.querySelector('#rsGoalMinutes'), c = root.querySelector('#rsGoalChapters');
+          RS.setGoal(fmtDate(new Date()), m && m.value, c && c.value);
+          toast('阅读目标已保存');
+          setTimeout(function () { renderAccountPage(); }, 0);
+        }
+      });
+      root.addEventListener('input', function (e) {
+        if (e.target && e.target.id === 'rsSearch') {
+          readingUi.query = String(e.target.value || '').trim();
+          renderReadingBooks(root);
+        }
+      });
+      root.addEventListener('change', function (e) {
+        if (!e.target) return;
+        if (e.target.id === 'rsSort') {
+          readingUi.sort = e.target.value;
+          renderReadingBooks(root);
+        } else if (e.target.hasAttribute('data-rs-status-select')) {
+          RS.setShelfStatus(e.target.getAttribute('data-rs-status-select'), e.target.value);
+          setTimeout(function () { renderAccountPage(); }, 0);
+        }
+      });
+    }
+  }
+
   function renderAccountPage() {
     var root = $('acctPageRoot');
     if (!root) return;
     var st = collectLocalStats();
+    var footprintHtml = readingFootprintHtml();
 
     var pageHead = '<div class="acct-page-head">'
       + '  <h1 class="acct-page-h1">用户中心</h1>'
@@ -1379,6 +1645,7 @@
         + '  </div>'
         + '</section>'
         + entitlementSectionHtml()
+        + footprintHtml
         + '<section class="acct-sec">'
         + '  <div class="acct-sec-head"><span class="acct-sec-t">本机数据</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
         + localDataHtml(st)
@@ -1386,6 +1653,7 @@
       if ($('acctPageAuthBtn')) $('acctPageAuthBtn').addEventListener('click', function () { openAccountOrAuth('signin'); });
       bindEntitlementSection(root);
       bindLocalData(root);
+      bindReadingFootprint(root);
       return;
     }
 
@@ -1417,6 +1685,7 @@
       + '  </div>'
       + '</section>'
       + entitlementSectionHtml()
+      + footprintHtml
       + '<section class="acct-sec">'
       + '  <div class="acct-sec-head"><span class="acct-sec-t">本机与同步记录</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
       + localDataHtml(st)
@@ -1454,6 +1723,7 @@
     bindPwToggles(root);
     bindEntitlementSection(root);
     bindLocalData(root);
+    bindReadingFootprint(root);
 
     if ($('acctHeroSyncBtn')) $('acctHeroSyncBtn').addEventListener('click', function () { syncNow(); });
     if ($('acctPageSignOutBtn')) $('acctPageSignOutBtn').addEventListener('click', function () { doSignOut(); });
@@ -1530,6 +1800,13 @@
     loadBooks().then(function () { renderAccountPage(); }, function () {});
     return true;
   }
+
+  // 阅读统计在后台写入/同步落下后，轻量重绘用户中心
+  document.addEventListener('guoxue:reading-stats-changed', function () {
+    if (!window.GuoxueReadingStats || !$('acctPageRoot')) return;
+    clearTimeout(rsRenderTm);
+    rsRenderTm = setTimeout(function () { renderAccountPage(); }, 80);
+  });
 
   // --------------------------------------------------------------- boot ---
   function fetchJson(url, ms, headers) {

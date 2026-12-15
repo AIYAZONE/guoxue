@@ -971,6 +971,73 @@
   height:var(--ctl-h);
 }
 
+/* ── 阅读足迹 ── */
+.rs-overview{grid-template-columns:repeat(3,minmax(0,1fr))}
+.rs-overview .acct-stat:nth-child(3){border-right:0}
+.rs-overview .acct-stat:nth-child(-n+3){border-bottom:1px solid var(--border)}
+.rs-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.rs-filters{display:flex;flex-wrap:wrap;gap:6px}
+.rs-filter{
+  border:1px solid var(--border);background:var(--surface);color:var(--text-2);
+  border-radius:var(--r-pill);padding:6px 12px;font-size:var(--fs-xs);cursor:pointer;
+  transition:background var(--dur-fast),color var(--dur-fast);
+}
+.rs-filter.active{background:var(--interactive);color:var(--interactive-text);border-color:var(--interactive)}
+.rs-tools{display:flex;gap:var(--sp-2);flex-wrap:wrap}
+.rs-tools .acct-input{max-width:160px}
+.rs-book-list{display:flex;flex-direction:column;gap:var(--sp-3)}
+.rs-book{
+  border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface);
+  padding:var(--sp-4);display:flex;flex-direction:column;gap:8px;
+}
+.rs-book-top{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.rs-book-name{
+  font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:var(--fs-lg);
+  color:var(--text-1);text-decoration:none;
+}
+.rs-book-name:hover{color:var(--interactive-hover)}
+.rs-chip{
+  flex:none;border:1px solid var(--border);border-radius:var(--r-pill);
+  padding:2px 9px;font-size:var(--fs-xs);line-height:1.5;color:var(--text-3);
+  background:var(--surface-2);
+}
+.rs-status-reading,.rs-status-finished{color:var(--accent-deep);background:var(--accent-bg);border-color:var(--accent)}
+.rs-status-rereading{color:var(--interactive-hover);background:var(--accent-bg);border-color:var(--interactive)}
+.rs-status-paused,.rs-status-want{color:var(--text-3)}
+.rs-book-meta{font-size:var(--fs-xs);line-height:1.6;color:var(--text-3)}
+.rs-bar{display:block;height:6px;border-radius:var(--r-pill);background:var(--surface-2);overflow:hidden}
+.rs-bar i{display:block;height:100%;background:var(--interactive);border-radius:inherit}
+.rs-book-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rs-status-select{
+  margin-left:auto;border:1px solid var(--border);border-radius:var(--r-sm);
+  background:var(--surface);color:var(--text-2);padding:5px 8px;font-size:var(--fs-xs);
+}
+.rs-goal-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3);align-items:end}
+.rs-goal-progress{
+  display:grid;grid-template-columns:auto 1fr auto 1fr;gap:8px;align-items:center;
+  font-size:var(--fs-xs);color:var(--text-2);
+}
+.rs-heat{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px}
+.rs-heat-day{aspect-ratio:1/1;border-radius:2px;background:var(--surface-2)}
+.rs-heat-day.level-1{background:var(--accent-bg)}
+.rs-heat-day.level-2{background:var(--accent);opacity:.55}
+.rs-heat-day.level-3{background:var(--accent);opacity:.8}
+.rs-heat-day.level-4{background:var(--accent-deep)}
+.rs-report-text{font-size:var(--fs-sm);line-height:1.75;color:var(--text-2)}
+.rs-month-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;align-items:end;height:90px}
+.rs-month{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;font-size:9px;color:var(--text-3)}
+.rs-month i{width:100%;min-height:2px;background:var(--interactive);border-radius:2px 2px 0 0;display:block}
+.rs-month em{font-style:normal;font-size:9px;font-variant-numeric:tabular-nums}
+.rs-badges{display:flex;flex-wrap:wrap;gap:8px}
+.rs-badge{
+  padding:6px 10px;border:1px dashed var(--border);border-radius:var(--r-pill);
+  color:var(--text-3);font-size:var(--fs-xs);
+}
+.rs-badge.ready{border-style:solid;color:var(--text-2)}
+.rs-badge.unlocked{
+  border-style:solid;background:var(--accent-bg);color:var(--accent-deep);border-color:var(--accent);
+}
+
 /* 骨架占位 */
 .acct-skel{
   height:110px;
@@ -993,6 +1060,14 @@
   .acct-stat:nth-child(2){border-right:0}
   .acct-stat:nth-child(1),.acct-stat:nth-child(2){border-bottom:1px solid var(--border)}
   .acct-pw-grid{grid-template-columns:1fr}
+  .rs-overview .acct-stat:nth-child(3){border-right:1px solid var(--border)}
+  .rs-overview .acct-stat:nth-child(2),.rs-overview .acct-stat:nth-child(4){border-right:0}
+  .rs-overview .acct-stat:nth-child(-n+4){border-bottom:1px solid var(--border)}
+  .rs-goal-grid{grid-template-columns:1fr 1fr}
+  .rs-goal-grid .acct-btn{grid-column:1/-1}
+  .rs-goal-progress{grid-template-columns:auto 1fr;gap:6px}
+  .rs-tools .acct-input{max-width:none}
+  .rs-status-select{margin-left:0}
 }
 
 @media (max-width:560px){
