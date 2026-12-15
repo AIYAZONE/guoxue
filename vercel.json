@@ -1,6 +1,11 @@
 {
   "cleanUrls": true,
   "trailingSlash": true,
+  "functions": {
+    "api/socratic.js": {
+      "maxDuration": 180
+    }
+  },
   "redirects": [
     {
       "source": "/(.*)",

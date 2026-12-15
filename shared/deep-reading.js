@@ -983,6 +983,19 @@
     if (genBtn) { genBtn.disabled = true; genBtn.textContent = '伴读中…'; }
     if (stopBtn) stopBtn.disabled = false;
     var answer = '';
+    var failed = false;
+
+    function friendlyAiError(value) {
+      var msg = String(value || '').trim();
+      if (!msg || /TimeoutError|aborted due to timeout/i.test(msg)) {
+        return 'AI 服务响应超时，请稍后重试';
+      }
+      return msg;
+    }
+    function renderAiError(message) {
+      aMsg.innerHTML = (answer ? renderAiMarkdown(answer) : '')
+        + '<div class="cp-ai-error">' + esc(friendlyAiError(message)) + '</div>';
+    }
 
     fetch('/api/socratic', {
       method: 'POST',
@@ -992,7 +1005,10 @@
     }).then(function (res) {
       if (!res.ok) {
         return res.json().catch(function () { return {}; }).then(function (j) {
-          throw new Error(j.error || ('HTTP ' + res.status));
+          var msg = j.error || ('HTTP ' + res.status);
+          var err = new Error(msg);
+          err.userMessage = friendlyAiError(msg);
+          throw err;
         });
       }
       if (!res.body || !res.body.getReader) {
@@ -1015,10 +1031,10 @@
             var obj = null;
             try { obj = JSON.parse(dataStr); } catch (e) { continue; }
             if (obj.error) {
+              failed = true;
               removeLoading();
-              answer += '\n' + obj.error;
-              aMsg.innerHTML = renderAiMarkdown(answer);
-            } else if (typeof obj.delta === 'string') {
+              renderAiError(obj.error);
+            } else if (!failed && typeof obj.delta === 'string') {
               if (!gotFirst) { gotFirst = true; removeLoading(); }
               answer += obj.delta;
               aMsg.innerHTML = renderAiMarkdown(answer);
@@ -1030,6 +1046,7 @@
       }
       return pump();
     }).then(function () {
+      if (failed || !answer.trim()) return;
       var added = asked
         ? [
             { role: 'user', content: asked },
@@ -1038,13 +1055,14 @@
         : [{ role: 'assistant', content: answer }];
       state.aiHistory[k] = fullHistory.concat(added).slice(-200);
     }).catch(function (err) {
+      failed = true;
       removeLoading();
       if (err && err.name === 'AbortError') {
         answer += '\n（已停止）';
+        aMsg.innerHTML = renderAiMarkdown(answer);
       } else {
-        answer += '\n' + (err && err.message ? err.message : 'AI 伴读失败');
+        renderAiError(err && err.userMessage ? err.userMessage : err && err.message);
       }
-      aMsg.innerHTML = renderAiMarkdown(answer);
     }).then(function () {
       clearInterval(loadingTimer);
       removeLoading();

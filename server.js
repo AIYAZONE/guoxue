@@ -9,6 +9,7 @@ import {
   getCrossIndex,
   getSupabaseConfig,
   handleSocraticRequest,
+  normalizeAiError,
   proxySupabaseRequest,
   resolveSupabaseSubpath,
 } from './lib/api-handlers.js';
@@ -160,7 +161,7 @@ app.post('/api/socratic', async (req, res) => {
 
   const controller = new AbortController();
   res.on('close', () => {
-    if (!res.writableEnded) controller.abort();
+    if (!res.writableEnded) controller.abort({ code: 'AI_CLIENT_ABORT' });
   });
 
   let headersSent = false;
@@ -188,18 +189,28 @@ app.post('/api/socratic', async (req, res) => {
       signal: controller.signal,
     });
     if (result.error && !headersSent) {
-      res.status(result.status || 502).json({ error: result.error });
+      res.status(result.status || 502).json({
+        code: result.code || 'AI_REQUEST_FAILED',
+        error: result.error,
+      });
       return;
     }
-    if (result.error) writeSse({ error: result.error });
+    if (result.error) {
+      writeSse({ code: result.code || 'AI_REQUEST_FAILED', error: result.error });
+    }
     finish();
   } catch (err) {
-    const message = err?.message || 'AI 请求失败';
-    if (!headersSent) {
-      res.status(502).json({ error: message });
+    const failure = normalizeAiError(err, controller.signal);
+    if (!failure) {
+      finish();
       return;
     }
-    writeSse({ error: message });
+    log('ERROR', `AI 伴读请求失败：${err?.stack || err}`);
+    if (!headersSent) {
+      res.status(failure.status).json({ code: failure.code, error: failure.error });
+      return;
+    }
+    writeSse({ code: failure.code, error: failure.error });
     finish();
   }
 });

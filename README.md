@@ -83,6 +83,8 @@ AI_API_KEY=你的智谱APIKey        # bigmodel.cn 控制台申请，手机号�
 
 智谱免费清单以官方定价页为准，`glm-4.5-flash` 已下线，旧写法 `glm-4-flash` 未必路由到免费档，建议用带日期后缀的完整模型 ID。免费档有并发限制，晚高峰可能返回 429，错峰重试即可。
 
+伴读采用分阶段超时：连接上游 30 秒、等待首个数据块 60 秒、流式空闲 20 秒、整体 120 秒；生成较长回答时不会在固定 30 秒处被强制中断。可用 `AI_CONNECT_TIMEOUT_MS`、`AI_FIRST_TOKEN_TIMEOUT_MS`、`AI_STREAM_IDLE_TIMEOUT_MS`、`AI_TOTAL_TIMEOUT_MS` 调整（单位毫秒）；若提高整体上限，需同步提高 `vercel.json` 中 `api/socratic.js` 的 `maxDuration`。
+
 切换服务商时同步修改 `AI_BASE_URL`、`AI_MODEL`、`AI_PROVIDER_NAME` 与 `AI_API_KEY`。
 
 配置生效后，在任意书的阅读器中轻点段落，打开「思考与笔记」面板，切到「AI 伴读」tab 即可使用。`.env` 已加入 `.gitignore`，请勿提交真实密钥。Vercel 部署时需在 Project Settings → Environment Variables 同步这些变量。

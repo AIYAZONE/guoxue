@@ -456,6 +456,10 @@ body.companion-open .companion-panel{display:flex}
   background:var(--accent-bg);color:var(--accent-deep);
 }
 .cp-ai-empty{color:var(--soft);font-size:13px;line-height:1.8;padding:6px 0;animation:cpAiPulse 1.6s ease-in-out infinite}
+.cp-ai-error{
+  margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-left:3px solid var(--accent-deep);
+  border-radius:6px;background:var(--accent-bg);color:var(--accent-deep);font-size:12.5px;line-height:1.7;
+}
 .cp-ai-disabled,.cp-body > .cp-prose:only-child{animation:none}
 @keyframes cpAiPulse{0%,100%{opacity:.55}50%{opacity:1}}
 .cp-ai-loading{
