@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#faf7f2">
+<script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="国学经典共读 · 站长兑换码生成与码池管理后台">
+<title>兑换码管理台 · 国学经典共读</title>
+<link rel="stylesheet" href="/shared/palette.css?v=6">
+<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="stylesheet" href="/shared/admin.css?v=1">
+<script src="/shared/appearance.js"></script>
+<script src="/shared/admin.js?v=1" defer></script>
+</head>
+<body>
+<header class="adm-header">
+  <div class="adm-header-inner">
+    <a class="adm-brand" href="/admin">国学共读 · 发码台</a>
+    <nav class="adm-nav" aria-label="站内导航">
+      <a class="adm-nav-link" href="/">首页书架</a>
+      <a class="adm-nav-link" href="/account">用户中心</a>
+    </nav>
+    <div class="adm-header-actions">
+      <button type="button" class="adm-lock-btn" id="admLockBtn" hidden>锁定退出</button>
+    </div>
+  </div>
+</header>
+<main class="adm-main" id="admRoot"></main>
+<div class="adm-toast" id="admToast" role="status" aria-live="polite"></div>
+</body>
+</html>

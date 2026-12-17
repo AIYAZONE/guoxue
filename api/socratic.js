@@ -1,5 +1,6 @@
 import {
   assertAiRequestAllowed,
+  extractBearerToken,
   getAiConfig,
   handleSocraticRequest,
   normalizeAiError,
@@ -57,13 +58,17 @@ export default async function handler(req, res) {
   };
 
   try {
+    const accessToken = extractBearerToken(req);
     const result = await handleSocraticRequest(req.body || {}, writeSse, {
       signal: controller.signal,
+      req,
+      accessToken,
     });
     if (result.error && !headersSent) {
       res.status(result.status || 502).json({
         code: result.code || 'AI_REQUEST_FAILED',
         error: result.error,
+        ...(result.quota ? { quota: result.quota } : {}),
       });
       return;
     }

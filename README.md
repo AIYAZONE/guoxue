@@ -121,6 +121,15 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role key>    # 仅服务端；仅「注销账
 - **Authentication → Emails → Reset password 模板**需可编辑（同样要求先接自定义 SMTP，见第 4 步）。未配置模板时邮件可能不发出或被限流，前端会提示「操作过于频繁，请稍后再试」。
 - 用户点击邮件链接回到 `/account` 后会自动登录并触发 `PASSWORD_RECOVERY`，页面提示「请在下方设置新密码」，在「账号安全」中填写新密码即可。
 
+### 权益额度与兑换码（商业化 Stage 1 可选底座）
+
+- 基础经典阅读（原文、注音、逐句译文、多视角解读、本地笔记、省察与标准 Markdown/JSON 导出）**永久免费**。
+- 可在 Supabase SQL Editor 额外执行 [`supabase/migrations/0002_entitlements.sql`](./supabase/migrations/0002_entitlements.sql)，启用 `user_entitlements`、`redemption_codes` 与 `ai_usage_daily` 三张表：
+  - `GET /api/entitlements`：返回当前用户的方案（`free` / `pro` / `lifetime`）、今日 AI 伴读剩余额度与加油点数（未建表或未配置时自动降级为免费版）。
+  - `POST /api/redeem`：凭 `SUPABASE_SERVICE_ROLE_KEY` 在服务端校验并核销兑换码，激活「修身智囊 Pro」或 AI 加油包，解锁高额度 AI 职场推演与双链知识库完整导出。
+  - `/admin`：站长兑换码生成与码池管理后台（需配置 `ADMIN_PASSCODE` 环境变量解锁），支持批量发码、实时核销状态追踪、导出 CSV 与一键复制发货文案。
+  - `AI_DAILY_FREE_LIMIT`（默认 `5`）与 `AI_DAILY_PRO_LIMIT`（默认 `100`）可在环境变量调整；设为 `0` 表示不限次数。
+
 ### 数据库与鉴权（照抄版清单）
 
 代码已全部就绪，下面 5 步只在 **Supabase 控制台**点完即可，不需要改任何代码。
@@ -130,11 +139,11 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role key>    # 仅服务端；仅「注销账
 | 项目 ref | `giwcgafwpapmykkehpvf` |
 | 线上站点 | `https://guoxue.aiyazone.com` |
 | 本地站点 | `http://localhost:3000` |
-| 用到的表 | `sync_records`（RLS：仅本人可读写自己的行） |
+| 用到的表 | `sync_records`（同步）、`user_entitlements` / `redemption_codes` / `ai_usage_daily`（可选权益） |
 | 前端调用入口 | 同源 `/api/sb/*`，由服务端反代（前端不出现 `supabase.co`） |
 
 **第 1 步 · 建表**
-Dashboard → **SQL Editor** → New query，粘贴执行 [`supabase/migrations/0001_sync_records.sql`](./supabase/migrations/0001_sync_records.sql)。
+Dashboard → **SQL Editor** → New query，粘贴执行 [`supabase/migrations/0001_sync_records.sql`](./supabase/migrations/0001_sync_records.sql)（以及可选的 [`0002_entitlements.sql`](./supabase/migrations/0002_entitlements.sql)）。
 验证：**Table Editor** 里能看到 `sync_records`，且表名旁有盾牌图标（RLS 已开启）。
 
 **第 2 步 · 开启邮箱登录**

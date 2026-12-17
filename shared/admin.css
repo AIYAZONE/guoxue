@@ -1,0 +1,624 @@
+/* ================================================================
+   兑换码管理台 · 样式
+   - 复用 palette.css 与 tokens.css，严守零嵌套卡片与无胶囊元数据规则
+   - 等宽数字用于所有兑换码、次数、金额/时间统计
+   ================================================================ */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+  background:var(--paper);
+  background-image:radial-gradient(var(--dot) 1px,transparent 1px);
+  background-size:22px 22px;
+  color:var(--ink);
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  --adm-ok:#16794b;
+  --adm-ok-bg:rgba(22,121,75,.09);
+  --adm-warn:#a15c07;
+  --adm-warn-bg:rgba(161,92,7,.09);
+  --adm-err:#b42318;
+  --adm-err-bg:rgba(180,35,24,.09);
+  --adm-mono:"JetBrains Mono","SFMono-Regular","Menlo","Monaco","Consolas",monospace;
+}
+[data-theme="dark"] body{
+  --adm-ok:#4ade80;
+  --adm-ok-bg:rgba(74,222,128,.12);
+  --adm-warn:#fbbf24;
+  --adm-warn-bg:rgba(251,191,36,.12);
+  --adm-err:#f87171;
+  --adm-err-bg:rgba(248,113,113,.12);
+}
+a{color:inherit;text-decoration:none}
+button,input,select{font-family:inherit;color:inherit}
+
+/* ── 顶栏（严格三区布局） ── */
+.adm-header{
+  position:sticky;
+  top:0;
+  z-index:40;
+  background:var(--paper);
+  border-bottom:1px solid var(--border);
+}
+.adm-header-inner{
+  max-width:1200px;
+  margin:0 auto;
+  padding:var(--sp-3) var(--sp-6);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-8);
+}
+.adm-brand{
+  font-family:"STKaiti","KaiTi","Kaiti SC",serif;
+  font-size:var(--fs-xl);
+  font-weight:600;
+  letter-spacing:1.5px;
+  color:var(--text-1);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.adm-nav{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-6);
+}
+.adm-nav-link{
+  font-size:var(--fs-md);
+  color:var(--text-2);
+  white-space:nowrap;
+  flex-shrink:0;
+  padding:4px 0;
+  border-bottom:1px solid transparent;
+  transition:color var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out);
+}
+.adm-nav-link:hover{
+  color:var(--text-1);
+  border-bottom-color:var(--border-strong);
+}
+.adm-header-actions{
+  display:flex;
+  align-items:center;
+  gap:var(--sp-3);
+  flex-shrink:0;
+}
+.adm-lock-btn{
+  min-height:36px;
+  padding:6px 14px;
+  font-size:var(--fs-sm);
+  color:var(--text-1);
+  background:var(--surface);
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-sm);
+  cursor:pointer;
+  white-space:nowrap;
+  flex-shrink:0;
+  transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out);
+}
+.adm-lock-btn:hover{
+  border-color:var(--interactive);
+  background:var(--accent-bg);
+}
+
+/* ── 主容器 ── */
+.adm-main{
+  flex:1;
+  width:100%;
+  max-width:1200px;
+  margin:0 auto;
+  padding:var(--sp-6);
+}
+.adm-main:empty::after{
+  content:"正在检查服务状态…";
+  display:block;
+  padding:var(--sp-8) 0;
+  text-align:center;
+  font-size:var(--fs-md);
+  color:var(--text-3);
+}
+
+/* ── 口令解锁门控卡片 ── */
+.adm-gate-wrap{
+  min-height:calc(100vh - 140px);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:var(--sp-4) 0;
+}
+.adm-gate{
+  width:100%;
+  max-width:440px;
+  padding:var(--sp-6);
+  background:var(--surface);
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-lg);
+  box-shadow:var(--shadow-sm);
+}
+.adm-gate-title{
+  font-family:"STKaiti","KaiTi","Kaiti SC",serif;
+  font-size:var(--fs-2xl);
+  font-weight:600;
+  line-height:1.35;
+  color:var(--text-1);
+  margin-bottom:var(--sp-2);
+}
+.adm-gate-desc{
+  font-size:var(--fs-md);
+  color:var(--text-2);
+  margin-bottom:var(--sp-5);
+}
+.adm-notice{
+  padding:var(--sp-3) var(--sp-4);
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-sm);
+  background:var(--surface-2);
+  font-size:var(--fs-sm);
+  color:var(--text-2);
+  margin-bottom:var(--sp-4);
+  line-height:1.65;
+}
+.adm-notice--warn{
+  border-color:var(--adm-warn);
+  background:var(--adm-warn-bg);
+  color:var(--text-1);
+}
+.adm-notice--err{
+  border-color:var(--adm-err);
+  background:var(--adm-err-bg);
+  color:var(--adm-err);
+}
+.adm-notice code{
+  font-family:var(--adm-mono);
+  font-size:12px;
+  padding:1px 5px;
+  border-radius:4px;
+  background:var(--surface);
+  border:1px solid var(--border);
+}
+
+/* ── 通用表单控件 ── */
+.adm-field{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin-bottom:var(--sp-4);
+}
+.adm-label{
+  font-size:var(--fs-sm);
+  font-weight:600;
+  color:var(--text-2);
+}
+.adm-label-sub{
+  font-weight:400;
+  color:var(--text-3);
+  margin-left:6px;
+}
+.adm-input,.adm-select{
+  width:100%;
+  min-height:42px;
+  padding:8px 12px;
+  font-size:var(--fs-base);
+  background:var(--surface-2);
+  border:1px solid var(--border-strong);
+  border-radius:var(--r-sm);
+  color:var(--text-1);
+  transition:border-color var(--dur-fast) var(--ease-out),box-shadow var(--dur-fast) var(--ease-out);
+}
+.adm-input--mono{
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+}
+.adm-input:focus,.adm-select:focus{
+  outline:none;
+  border-color:var(--interactive);
+  box-shadow:var(--focus-ring);
+}
+.adm-pw-wrap{
+  position:relative;
+  display:flex;
+  align-items:center;
+}
+.adm-pw-wrap .adm-input{
+  padding-right:64px;
+}
+.adm-pw-toggle{
+  position:absolute;
+  right:6px;
+  min-height:30px;
+  padding:0 10px;
+  font-size:var(--fs-xs);
+  color:var(--text-2);
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-xs);
+  cursor:pointer;
+}
+.adm-pw-toggle:hover{
+  color:var(--text-1);
+  border-color:var(--border-strong);
+}
+
+.adm-btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:8px 18px;
+  font-size:var(--fs-base);
+  font-weight:600;
+  border-radius:var(--r-sm);
+  border:1px solid transparent;
+  cursor:pointer;
+  white-space:nowrap;
+  flex-shrink:0;
+  transition:background var(--dur-fast) var(--ease-out),border-color var(--dur-fast) var(--ease-out),opacity var(--dur-fast) var(--ease-out);
+}
+.adm-btn:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+}
+.adm-btn--primary{
+  background:var(--interactive);
+  color:var(--interactive-text);
+}
+.adm-btn--primary:hover:not(:disabled){
+  background:var(--interactive-hover);
+}
+.adm-btn--secondary{
+  background:var(--surface);
+  color:var(--text-1);
+  border-color:var(--border-strong);
+}
+.adm-btn--secondary:hover:not(:disabled){
+  border-color:var(--interactive);
+  background:var(--accent-bg);
+}
+.adm-btn--sm{
+  min-height:34px;
+  padding:5px 12px;
+  font-size:var(--fs-xs);
+}
+.adm-btn--full{width:100%}
+
+/* ── 工作台双栏布局 ── */
+.adm-grid{
+  display:grid;
+  grid-template-columns:360px minmax(0,1fr);
+  gap:var(--sp-6);
+  align-items:start;
+}
+.adm-panel{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  padding:var(--sp-5);
+}
+.adm-panel-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  padding-bottom:var(--sp-3);
+  margin-bottom:var(--sp-4);
+  border-bottom:1px solid var(--border);
+}
+.adm-panel-title{
+  font-family:"STKaiti","KaiTi","Kaiti SC",serif;
+  font-size:var(--fs-xl);
+  font-weight:600;
+  color:var(--text-1);
+}
+.adm-panel-sub{
+  font-size:var(--fs-xs);
+  color:var(--text-3);
+}
+
+/* ── 快捷预设 ── */
+.adm-presets{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--sp-2);
+  margin-bottom:var(--sp-4);
+}
+.adm-preset{
+  min-height:38px;
+  padding:6px 10px;
+  font-size:var(--fs-xs);
+  font-weight:600;
+  text-align:center;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:var(--r-sm);
+  color:var(--text-2);
+  cursor:pointer;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  transition:border-color var(--dur-fast) var(--ease-out),background var(--dur-fast) var(--ease-out),color var(--dur-fast) var(--ease-out);
+}
+.adm-preset:hover{
+  color:var(--text-1);
+  border-color:var(--border-strong);
+}
+.adm-preset.active{
+  background:var(--accent-bg);
+  border-color:var(--interactive);
+  color:var(--interactive-hover);
+}
+.adm-form-row{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--sp-3);
+}
+.adm-preview{
+  padding:var(--sp-3);
+  margin-bottom:var(--sp-4);
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:var(--r-sm);
+  font-size:var(--fs-xs);
+  color:var(--text-2);
+}
+.adm-preview-code{
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+  color:var(--text-1);
+}
+
+/* ── 右栏：指标带 + 新批次交付 + 码池表 ── */
+.adm-right{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-5);
+  min-width:0;
+}
+.adm-stats{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  overflow:hidden;
+}
+.adm-stat{
+  padding:var(--sp-4) var(--sp-5);
+  border-right:1px solid var(--border);
+}
+.adm-stat:last-child{border-right:none}
+.adm-stat-label{
+  font-size:var(--fs-xs);
+  color:var(--text-3);
+  margin-bottom:4px;
+}
+.adm-stat-val{
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+  font-size:24px;
+  font-weight:600;
+  line-height:1.2;
+  color:var(--text-1);
+}
+
+/* ── 本批新码交付条 ── */
+.adm-batch{
+  background:var(--surface);
+  border:1px solid var(--interactive);
+  border-radius:var(--r-lg);
+  padding:var(--sp-4) var(--sp-5);
+}
+.adm-batch-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:var(--sp-3);
+  margin-bottom:var(--sp-3);
+}
+.adm-batch-title{
+  font-size:var(--fs-base);
+  font-weight:600;
+  color:var(--text-1);
+}
+.adm-batch-actions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:var(--sp-2);
+}
+.adm-batch-list{
+  max-height:150px;
+  overflow:auto;
+  padding:var(--sp-3);
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:var(--r-sm);
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+  font-size:var(--fs-sm);
+  line-height:1.8;
+  color:var(--text-1);
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(175px,1fr));
+  gap:4px var(--sp-3);
+}
+
+/* ── 码池工具栏与表格 ── */
+.adm-toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:var(--sp-2);
+  margin-bottom:var(--sp-4);
+}
+.adm-search{
+  flex:1 1 200px;
+  min-width:180px;
+}
+.adm-seg{
+  display:inline-flex;
+  align-items:center;
+  padding:3px;
+  background:var(--surface-2);
+  border:1px solid var(--border);
+  border-radius:var(--r-sm);
+}
+.adm-seg-btn{
+  min-height:32px;
+  padding:4px 10px;
+  font-size:var(--fs-xs);
+  font-weight:600;
+  color:var(--text-2);
+  background:transparent;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  white-space:nowrap;
+}
+.adm-seg-btn:hover{color:var(--text-1)}
+.adm-seg-btn.active{
+  background:var(--surface);
+  color:var(--text-1);
+  box-shadow:0 1px 2px rgba(0,0,0,.06);
+}
+.adm-filter-plan{
+  width:auto;
+  min-width:118px;
+  min-height:38px;
+  padding:5px 10px;
+  font-size:var(--fs-xs);
+}
+
+.adm-table-wrap{
+  width:100%;
+  overflow-x:auto;
+  border-top:1px solid var(--border);
+}
+.adm-table{
+  width:100%;
+  min-width:680px;
+  border-collapse:collapse;
+  font-size:var(--fs-sm);
+}
+.adm-table th{
+  text-align:left;
+  font-size:var(--fs-xs);
+  font-weight:600;
+  color:var(--text-3);
+  padding:10px 10px;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.adm-table td{
+  padding:10px 10px;
+  border-bottom:1px solid var(--border);
+  vertical-align:middle;
+  color:var(--text-1);
+}
+.adm-table tbody tr:hover{
+  background:var(--surface-2);
+}
+.adm-table tbody tr:last-child td{
+  border-bottom:none;
+}
+.adm-table .num{
+  text-align:right;
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.adm-code-cell{
+  font-family:var(--adm-mono);
+  font-variant-numeric:tabular-nums;
+  font-weight:600;
+  letter-spacing:.3px;
+  white-space:nowrap;
+}
+.adm-meta-line{
+  color:var(--text-2);
+  font-size:var(--fs-xs);
+}
+.adm-status{
+  font-size:var(--fs-xs);
+  font-weight:600;
+  white-space:nowrap;
+}
+.adm-status--active{color:var(--adm-ok)}
+.adm-status--exhausted{color:var(--adm-warn)}
+.adm-status--expired{color:var(--text-3)}
+.adm-row-actions{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+}
+.adm-link-btn{
+  padding:4px 8px;
+  min-height:28px;
+  font-size:var(--fs-xs);
+  color:var(--text-2);
+  background:transparent;
+  border:1px solid var(--border);
+  border-radius:var(--r-xs);
+  cursor:pointer;
+  white-space:nowrap;
+}
+.adm-link-btn:hover{
+  color:var(--text-1);
+  border-color:var(--interactive);
+  background:var(--accent-bg);
+}
+
+.adm-empty{
+  padding:var(--sp-8) var(--sp-4);
+  text-align:center;
+  color:var(--text-3);
+  font-size:var(--fs-md);
+}
+.adm-skeleton-row{
+  height:42px;
+  margin:8px 0;
+  border-radius:var(--r-xs);
+  background:var(--surface-2);
+}
+
+/* ── Toast ── */
+.adm-toast{
+  position:fixed;
+  left:50%;
+  bottom:24px;
+  transform:translate(-50%,16px);
+  opacity:0;
+  pointer-events:none;
+  padding:10px 18px;
+  border-radius:var(--r-sm);
+  background:var(--ink);
+  color:var(--paper);
+  font-size:var(--fs-sm);
+  box-shadow:var(--shadow-md);
+  transition:opacity var(--dur-fast) var(--ease-out),transform var(--dur-fast) var(--ease-out);
+  z-index:200;
+}
+.adm-toast.show{
+  opacity:1;
+  transform:translate(-50%,0);
+}
+
+/* ── 响应式 ── */
+@media (max-width:960px){
+  .adm-grid{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .adm-header-inner{padding:var(--sp-3) var(--sp-4);gap:var(--sp-3)}
+  .adm-nav{gap:var(--sp-3)}
+  .adm-main{padding:var(--sp-4)}
+  .adm-stats{grid-template-columns:1fr}
+  .adm-stat{border-right:none;border-bottom:1px solid var(--border)}
+  .adm-stat:last-child{border-bottom:none}
+  .adm-form-row{grid-template-columns:1fr}
+  .adm-btn{min-height:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none !important;animation:none !important}
+}

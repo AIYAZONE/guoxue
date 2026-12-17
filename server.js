@@ -3,14 +3,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  assertAdminRequestAllowed,
   assertAiRequestAllowed,
+  createAdminRedemptionCodes,
   deleteSupabaseAccount,
+  extractBearerToken,
+  getAdminStatus,
   getAiConfig,
   getCrossIndex,
+  getPublicUserEntitlements,
   getSupabaseConfig,
   handleSocraticRequest,
+  listAdminRedemptionCodes,
+  loginAdminWithPasscode,
   normalizeAiError,
   proxySupabaseRequest,
+  redeemEntitlementCode,
   resolveSupabaseSubpath,
 } from './lib/api-handlers.js';
 
@@ -185,13 +193,17 @@ app.post('/api/socratic', async (req, res) => {
   };
 
   try {
+    const accessToken = extractBearerToken(req);
     const result = await handleSocraticRequest(req.body || {}, writeSse, {
       signal: controller.signal,
+      req,
+      accessToken,
     });
     if (result.error && !headersSent) {
       res.status(result.status || 502).json({
         code: result.code || 'AI_REQUEST_FAILED',
         error: result.error,
+        ...(result.quota ? { quota: result.quota } : {}),
       });
       return;
     }
@@ -220,15 +232,96 @@ app.get('/api/supabase-config', (req, res) => {
   res.json(getSupabaseConfig());
 });
 
+app.get('/api/entitlements', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const accessToken = extractBearerToken(req);
+    const data = await getPublicUserEntitlements({ accessToken, req });
+    res.status(200).json(data);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '权益信息读取失败' });
+  }
+});
+
+app.post('/api/redeem', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const guard = assertAiRequestAllowed(req);
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
+  const accessToken = extractBearerToken(req);
+  const code = req.body && typeof req.body === 'object' ? req.body.code : '';
+  try {
+    const result = await redeemEntitlementCode({ accessToken, code });
+    res.status(result.status).json(result.json);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '兑换服务请求失败' });
+  }
+});
+
 // 注销账号：需要服务端权限（service_role），先校验调用者的 access token
 app.post('/api/account/delete', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
+  const token = extractBearerToken(req);
   try {
     const result = await deleteSupabaseAccount({ accessToken: token });
     res.status(result.status).json(result.json);
   } catch (err) {
     res.status(502).json({ error: err?.message || '云端服务请求失败' });
+  }
+});
+
+// 站长兑换码管理后台 API（口令鉴权 + 内存签名令牌）
+app.get('/api/admin/status', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).json(getAdminStatus());
+});
+
+app.post('/api/admin/login', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const guard = assertAdminRequestAllowed(req, { isLogin: true, mutating: true });
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
+  const passcode = req.body && typeof req.body === 'object' ? req.body.passcode : '';
+  const result = loginAdminWithPasscode({ passcode });
+  res.status(result.status).json(result.json);
+});
+
+app.get('/api/admin/codes', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const guard = assertAdminRequestAllowed(req, { mutating: false });
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
+  const adminToken = extractBearerToken(req);
+  try {
+    const result = await listAdminRedemptionCodes({ adminToken });
+    res.status(result.status).json(result.json);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '兑换码列表读取失败' });
+  }
+});
+
+app.post('/api/admin/codes', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const guard = assertAdminRequestAllowed(req, { mutating: true });
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
+  const adminToken = extractBearerToken(req);
+  try {
+    const result = await createAdminRedemptionCodes({
+      adminToken,
+      payload: req.body && typeof req.body === 'object' ? req.body : {},
+    });
+    res.status(result.status).json(result.json);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '生成兑换码失败' });
   }
 });
 

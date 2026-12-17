@@ -20,14 +20,14 @@
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=18">
-<link rel="stylesheet" href="/shared/account.css?v=7">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=19">
+<link rel="stylesheet" href="/shared/account.css?v=8">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/deep-reading.js?v=14" defer></script>
+<script src="/shared/deep-reading.js?v=15" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
-<script src="/shared/account.js?v=10" defer></script>
+<script src="/shared/account.js?v=11" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
@@ -134,8 +134,32 @@ a{color:inherit}
 @keyframes cardIn{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){.grid.is-ready .card{animation:none}}
 
+/* ── 职场与管理研读专题 ── */
+.tracks{width:100%;max-width:1100px;margin:46px auto 0;padding:0 24px}
+@media (min-width:1360px){.tracks{max-width:1240px}}
+.tracks h2{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:4px;margin-bottom:8px;text-align:center;display:flex;align-items:center;justify-content:center;gap:14px}
+.tracks h2:before,.tracks h2:after{content:"";width:40px;height:1px;background:var(--line)}
+.tracks-sub{text-align:center;font-size:12.5px;color:var(--soft);letter-spacing:.04em;margin-bottom:20px}
+.tracks-grid{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
+@media (min-width:760px){.tracks-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.track-card{
+  display:flex;flex-direction:column;gap:8px;
+  padding:18px 18px 16px;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  text-decoration:none;transition:border-color .18s,transform .18s,box-shadow .18s;
+  min-width:0;
+}
+.track-card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:var(--shadow)}
+.track-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.track-kicker{font-size:11.5px;color:var(--accent-deep);letter-spacing:1.2px}
+.track-title{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:20px;line-height:1.35;letter-spacing:1px;font-weight:600;color:var(--ink)}
+.track-desc{font-size:13px;line-height:1.75;color:var(--soft)}
+.track-go{margin-top:auto;padding-top:6px;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--accent-deep);letter-spacing:.04em}
+.track-go .ar{transition:transform .16s}
+.track-card:hover .track-go .ar{transform:translateX(3px)}
+
 /* ── 特色 ── */
-.benefits{width:100%;max-width:1100px;margin:56px auto 0;padding:0 24px}
+.benefits{width:100%;max-width:1100px;margin:52px auto 0;padding:0 24px}
 .benefits h2{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:4px;margin-bottom:22px;text-align:center;display:flex;align-items:center;justify-content:center;gap:14px}
 .benefits h2:before,.benefits h2:after{content:"";width:40px;height:1px;background:var(--line)}
 .benefits-inner{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
@@ -199,7 +223,7 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .nav-more-menu #palPick > summary{display:none}
   .nav-more-menu #palMenu{position:static;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
   .nav-more-menu #themeBtn{margin-top:6px;padding-top:11px;border-top:1px solid var(--line);border-radius:0}
-  .resume,.filter-bar,.container,.benefits,.coming,.footer{padding-left:12px;padding-right:12px}
+  .resume,.filter-bar,.container,.tracks,.benefits,.coming,.footer{padding-left:12px;padding-right:12px}
   .resume{margin-bottom:4px}
   .filter-bar{padding:20px 12px 24px}
   .filter-bar button{padding:5px 14px;font-size:12.5px}
@@ -214,6 +238,9 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .shelf-card .bc-sub{font-size:8.5px}
   .shelf-card .bc-imprint{font-size:6.5px;margin-top:6px;padding-top:5px}
   .shelf-card .bc-mark{width:15px;height:15px;font-size:9px}
+  .tracks{margin-top:36px}
+  .tracks h2{letter-spacing:3px}
+  .tracks h2:before,.tracks h2:after{width:24px}
   .benefits{margin-top:40px}
   .benefits-inner{grid-template-columns:1fr}
   .benefits h2{letter-spacing:3px}
@@ -302,6 +329,31 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
     </article>
   </div>
 </main>
+
+<section class="tracks" aria-label="职场与管理研读专题">
+  <h2>职 场 与 管 理 研 读 专 题</h2>
+  <p class="tracks-sub">带队识人、审势权变与定静修身——从现实问题直接切入对应经典</p>
+  <div class="tracks-grid">
+    <a class="track-card" href="/bingjian/#ch-1">
+      <div class="track-kicker">识人用人 · 冰鉴 × 长短经</div>
+      <div class="track-title">知人识微，任贤察德</div>
+      <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，减少招聘合作与用人判断的盲区。</p>
+      <span class="track-go">切入《冰鉴》首章<span class="ar">→</span></span>
+    </a>
+    <a class="track-card" href="/sushu/#ch-1">
+      <div class="track-kicker">审势权变 · 素书 × 长短经</div>
+      <div class="track-title">审势知机，经权相济</div>
+      <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间做出清醒取舍。</p>
+      <span class="track-go">切入《素书》原始章<span class="ar">→</span></span>
+    </a>
+    <a class="track-card" href="/daxue/#ch-1">
+      <div class="track-kicker">修身定静 · 大学 × 止学</div>
+      <div class="track-title">知止而后定，反求诸己</div>
+      <p class="track-desc">复杂局面下先定心神、辨本末、明止境，守住长期主义的边界与内在定力。</p>
+      <span class="track-go">切入《大学》经一章<span class="ar">→</span></span>
+    </a>
+  </div>
+</section>
 
 <section class="benefits">
   <h2>每 部 经 典 都 配 齐</h2>

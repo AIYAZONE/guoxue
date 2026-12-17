@@ -22,7 +22,14 @@
     cross: '请结合站内相关原文做一次跨书对照。',
     quiz: '请根据这一段设计一个贴近现实的情境自测题。',
     apply: '请说明这一段在生活中的应用印证。',
+    scenario: '请结合职场管理、团队协作或识人用人场景，拆解这段话的实战启发与避坑建议。',
   };
+
+  var AI_WORKPLACE_PROMPTS = [
+    '带团队时怎么用？',
+    '识人/用人怎么避坑？',
+    '进退决策如何取舍？',
+  ];
 
   var state = {
     crossIndex: null,
@@ -891,27 +898,36 @@
       { id: 'cross', name: '跨书对照', hint: '找他书句段互参', title: '结合站内其他经典的相关句段对比异同，点出相通之处，再留一个思考题。' },
       { id: 'quiz', name: '情境自测', hint: '出两难题让你判断', title: '设计一个贴近现实的两难问题请读者思考，先不公布唯一答案。' },
       { id: 'apply', name: '生活印证', hint: '指误区，给可行小法', title: '指出日常场景中的常见误区，给出一个可试行的小方法。' },
+      { id: 'scenario', wide: true, name: '职场推演', hint: '带队 · 识人 · 决策取舍', title: '面向职场与管理者场景，提炼 1 条可执行做法、1 个误区与反思问题。' },
     ];
     var modeHtml = '';
     for (var m = 0; m < modes.length; m++) {
       modeHtml += '<button type="button" class="cp-ai-mode'
+        + (modes[m].wide ? ' cp-ai-mode--wide' : '')
         + (modes[m].id === state.aiMode ? ' active' : '')
         + '" data-ai-mode="' + modes[m].id + '" title="' + esc(modes[m].title) + '">'
         + '<span class="cp-ai-mode-name">' + modes[m].name + '</span>'
         + '<span class="cp-ai-mode-hint">' + modes[m].hint + '</span></button>';
     }
 
+    var quickHtml = '<div class="cp-ai-quick" id="cpAiQuickBar">'
+      + AI_WORKPLACE_PROMPTS.map(function (q) {
+        return '<button type="button" class="cp-ai-quick-btn" data-ai-quick="' + esc(q) + '">' + esc(q) + '</button>';
+      }).join('')
+      + '</div>';
+
     body.innerHTML = ''
       + '<div class="cp-quote">' + esc(ctx.text) + '</div>'
       + '<div class="cp-sec"><div class="cp-sec-h"><span>AI 伴读 · '
-      + esc(state.aiConfig.providerName || 'AI') + '</span><span style="font-weight:400;color:var(--muted)">'
-      + esc(state.aiConfig.model || '') + '</span></div>'
+      + esc(state.aiConfig.providerName || 'AI') + '</span><span class="cp-ai-quota" id="cpAiQuotaText">'
+      + esc(formatAiQuotaLabel() || (state.aiConfig.model || '')) + '</span></div>'
       + '<div class="cp-ai-modes" role="group" aria-label="伴读模式">' + modeHtml + '</div>'
       + '<div class="cp-ai-output" id="cpAiOutput" role="status" aria-live="polite">'
       + (historyHtml || '<div class="cp-ai-empty">正在根据当前段落准备伴读引导…</div>')
       + '</div></div>'
       + '<div class="cp-sec"><div class="cp-sec-h"><span>我的追问</span></div>'
-      + '<textarea class="cp-textarea cp-ai-input" id="cpAiInput" placeholder="例如：这段话对现在的我有什么提醒？"></textarea>'
+      + quickHtml
+      + '<textarea class="cp-textarea cp-ai-input" id="cpAiInput" placeholder="例如：这段话在带团队或做取舍时有什么提醒？"></textarea>'
       + '<div class="cp-btn-row">'
       + '  <button type="button" class="btn" id="cpAiGenerateBtn">开始伴读</button>'
       + '  <button type="button" class="btn ghost" id="cpAiStopBtn" disabled>停止</button>'
@@ -920,6 +936,26 @@
       + '</div></div>';
 
     if (!history.length && !state.aiAbort) fetchSocratic(ctx, '');
+  }
+
+  function formatAiQuotaLabel() {
+    var acc = window.GuoxueAccount;
+    if (!acc || !acc.getEntitlements) return '';
+    var ent = acc.getEntitlements();
+    if (!ent) return '';
+    if (ent.unlimited) return (ent.isPro ? 'Pro · 不限次' : '不限次');
+    var rem = ent.remainingToday != null ? ent.remainingToday : 0;
+    var label = '今日 ' + rem + '/' + ent.dailyLimit + ' 次';
+    if (ent.aiCredits > 0) label += ' · 加油包 +' + ent.aiCredits;
+    if (ent.isPro) label = 'Pro · ' + label;
+    return label;
+  }
+
+  function updateAiQuotaUi() {
+    var el = $('cpAiQuotaText');
+    if (!el) return;
+    var txt = formatAiQuotaLabel();
+    if (txt) el.textContent = txt;
   }
 
   function fetchSocratic(ctx, userMessage) {
@@ -1010,22 +1046,50 @@
       }
       return msg;
     }
-    function renderAiError(message) {
+    function renderAiError(message, code, quotaObj) {
+      if (code === 'AI_QUOTA_EXCEEDED') {
+        var acc = window.GuoxueAccount;
+        var ent = quotaObj || (acc && acc.getEntitlements ? acc.getEntitlements() : null);
+        var showLogin = ent && !ent.authenticated && ent.configured;
+        aMsg.innerHTML = (answer ? renderAiMarkdown(answer) : '')
+          + '<div class="cp-ai-upgrade">'
+          + '  <div class="cp-ai-upgrade-msg">' + esc(friendlyAiError(message)) + '</div>'
+          + '  <div class="cp-ai-upgrade-acts">'
+          + (showLogin ? '<button type="button" class="btn ghost" data-ai-open-auth="1">登录账号</button>' : '')
+          + '    <a class="btn" href="/account">前往用户中心兑换 Pro</a>'
+          + '  </div>'
+          + '</div>';
+        return;
+      }
       aMsg.innerHTML = (answer ? renderAiMarkdown(answer) : '')
         + '<div class="cp-ai-error">' + esc(friendlyAiError(message)) + '</div>';
     }
 
-    fetch('/api/socratic', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
+    var tokenPromise = (window.GuoxueAccount && window.GuoxueAccount.getAccessToken)
+      ? window.GuoxueAccount.getAccessToken()
+      : Promise.resolve('');
+
+    tokenPromise.then(function (token) {
+      var headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = 'Bearer ' + token;
+      return fetch('/api/socratic', {
+        method: 'POST',
+        headers: headers,
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
     }).then(function (res) {
       if (!res.ok) {
         return res.json().catch(function () { return {}; }).then(function (j) {
+          if (j.quota && window.GuoxueAccount && window.GuoxueAccount.setEntitlements) {
+            window.GuoxueAccount.setEntitlements(j.quota);
+            updateAiQuotaUi();
+          }
           var msg = j.error || ('HTTP ' + res.status);
           var err = new Error(msg);
           err.userMessage = friendlyAiError(msg);
+          err.code = j.code || '';
+          err.quota = j.quota || null;
           throw err;
         });
       }
@@ -1048,10 +1112,14 @@
             if (!dataStr || dataStr === '[DONE]') continue;
             var obj = null;
             try { obj = JSON.parse(dataStr); } catch (e) { continue; }
+            if (obj.quota && window.GuoxueAccount && window.GuoxueAccount.setEntitlements) {
+              window.GuoxueAccount.setEntitlements(obj.quota);
+              updateAiQuotaUi();
+            }
             if (obj.error) {
               failed = true;
               removeLoading();
-              renderAiError(obj.error);
+              renderAiError(obj.error, obj.code, obj.quota);
             } else if (!failed && typeof obj.delta === 'string') {
               if (!gotFirst) { gotFirst = true; removeLoading(); }
               answer += obj.delta;
@@ -1079,7 +1147,7 @@
         answer += '\n（已停止）';
         aMsg.innerHTML = renderAiMarkdown(answer);
       } else {
-        renderAiError(err && err.userMessage ? err.userMessage : err && err.message);
+        renderAiError(err && err.userMessage ? err.userMessage : err && err.message, err && err.code, err && err.quota);
       }
     }).then(function () {
       clearInterval(loadingTimer);
@@ -1088,6 +1156,7 @@
       if (genBtn) { genBtn.disabled = false; genBtn.textContent = '开始伴读'; }
       if (stopBtn) stopBtn.disabled = true;
       if (input) input.value = '';
+      updateAiQuotaUi();
     });
   }
 
@@ -1393,6 +1462,7 @@
       + '  <div class="dm-actions" id="dmHeadActions"></div>'
       + '</div>'
       + '<div class="dm-toolbar" id="dmToolbar"></div>'
+      + '<div class="dm-kb-gate" id="dmKbGate" hidden></div>'
       + '<div class="dm-body" id="dmBody"></div>'
       + '</div>';
     document.body.appendChild(mask);
@@ -1405,6 +1475,7 @@
   function closeGlobalModal() {
     var mask = $('deepModalMask');
     if (mask) mask.classList.remove('open');
+    if ($('dmKbGate')) $('dmKbGate').hidden = true;
   }
 
   function openMyNotes(filterTag) {
@@ -1415,9 +1486,11 @@
     if ($('dmSyncBar')) $('dmSyncBar').hidden = false;
     if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
 
+    if ($('dmKbGate')) $('dmKbGate').hidden = true;
     $('dmHeadActions').innerHTML = ''
       + '<button type="button" class="btn ghost" id="cbSwitchThemeBtn">主题索引</button>'
       + '<button type="button" class="btn ghost" id="cbExportMdBtn">导出笔记</button>'
+      + '<button type="button" class="btn ghost" id="cbExportKbBtn">知识库导出</button>'
       + '<button type="button" class="btn ghost" id="cbExportJsonBtn">备份</button>'
       + '<label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">导入<input type="file" id="cbImportInput" accept=".json,application/json" hidden></label>'
       + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
@@ -1489,6 +1562,33 @@
     $('cbSearchInput').oninput = renderList;
     $('cbBookFilter').onchange = renderList;
     $('cbExportMdBtn').onclick = exportAllMarkdown;
+    $('cbExportKbBtn').onclick = function () {
+      var acc = window.GuoxueAccount;
+      var ent = acc && acc.getEntitlements ? acc.getEntitlements() : null;
+      if (ent && ent.canUseProFeatures) {
+        exportKnowledgeBaseMarkdown({ sampleOnly: false });
+        return;
+      }
+      var gate = $('dmKbGate');
+      if (!gate) { exportKnowledgeBaseMarkdown({ sampleOnly: true }); return; }
+      gate.hidden = false;
+      gate.innerHTML = ''
+        + '<div class="dm-kb-gate-copy">'
+        + '  <strong>双链知识库导出（Obsidian / Notion / 飞书）为修身智囊 Pro 工具</strong>'
+        + '  <span>普通 Markdown 与 JSON 备份永久免费；双链版自动生成 YAML 元信息、<code>[[书名/章节]]</code> 双向链接、Callout 卡片与 13 大母题聚合索引。</span>'
+        + '</div>'
+        + '<div class="dm-kb-gate-acts">'
+        + '  <button type="button" class="btn ghost" id="dmKbSampleBtn">导出示例（前 3 条）</button>'
+        + '  <a class="btn" href="/account">前往用户中心激活</a>'
+        + '  <button type="button" class="btn ghost" id="dmKbCloseBtn">收起</button>'
+        + '</div>';
+      $('dmKbSampleBtn').onclick = function () {
+        exportKnowledgeBaseMarkdown({ sampleOnly: true });
+      };
+      $('dmKbCloseBtn').onclick = function () {
+        gate.hidden = true;
+      };
+    };
     $('cbExportJsonBtn').onclick = exportAllJson;
     $('cbImportInput').onchange = function (e) {
       var file = e.target.files && e.target.files[0];
@@ -1542,6 +1642,7 @@
     mask.classList.add('open');
     $('dmTitle').textContent = '全站主题索引 · 触类旁通';
     if ($('dmSyncBar')) $('dmSyncBar').hidden = true;
+    if ($('dmKbGate')) $('dmKbGate').hidden = true;
     $('dmHeadActions').innerHTML = ''
       + '<button type="button" class="btn ghost" id="tiToNotesBtn">我的笔记</button>'
       + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
@@ -1688,6 +1789,128 @@
     });
   }
 
+  function quoteBlockLines(prefix, text) {
+    return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(function (ln) {
+      return prefix + ln;
+    });
+  }
+
+  function exportKnowledgeBaseMarkdown(opts) {
+    var sampleOnly = !!(opts && opts.sampleOnly);
+    Promise.all([fetchBooksList(), fetchCrossIndex()]).then(function (res) {
+      var books = res[0] || [];
+      var idx = res[1] || { passages: [] };
+      var notesAll = getNotes();
+      var reflects = getReflects();
+
+      var shengList = [];
+      books.forEach(function (b) {
+        try {
+          var raw = localStorage.getItem(b.key + '_sheng_') || localStorage.getItem(b.key + '_sheng_v1');
+          if (!raw) return;
+          var obj = JSON.parse(raw);
+          Object.keys(obj).forEach(function (chN) {
+            var val = obj[chN] ? String(obj[chN]).trim() : '';
+            if (val) shengList.push({ bookKey: b.key, bookName: b.book, chN: chN, text: val });
+          });
+        } catch (e) {}
+      });
+
+      if (!notesAll.length && !shengList.length) {
+        toast('暂无可导出的笔记或省察记录');
+        return;
+      }
+
+      var notes = sampleOnly ? notesAll.slice(0, 3) : notesAll;
+      var shengs = sampleOnly ? shengList.slice(0, 2) : shengList;
+
+      var passageConcepts = {};
+      (idx.passages || []).forEach(function (p) {
+        if (p && p.id) passageConcepts[p.id] = p.concepts || [];
+      });
+
+      var themeBuckets = {};
+      var nowStr = new Date().toISOString();
+      var lines = [
+        '---',
+        'title: 国学经典共读 · 双链知识库' + (sampleOnly ? '（示例）' : ''),
+        'source: https://guoxue.aiyazone.com',
+        'format: obsidian-notion-kb',
+        'mode: ' + (sampleOnly ? 'sample' : 'full'),
+        'exported_at: ' + nowStr,
+        'notes_count: ' + notes.length,
+        'tags: [国学共读, 职场修身, 经典双链]',
+        '---',
+        '',
+        '# 国学经典共读 · 双链知识库' + (sampleOnly ? '（前 3 条示例）' : ''),
+        '',
+        '> 适用工具：Obsidian（原生支持 `[[双链]]` 与 Callout）/ Notion / 飞书文档直接导入 Markdown。',
+        '',
+      ];
+
+      if (notes.length) {
+        lines.push('## 一、句段札记卡片（' + notes.length + (sampleOnly && notesAll.length > 3 ? ' / 共 ' + notesAll.length : '') + ' 条）', '');
+        notes.forEach(function (c, i) {
+          var pid = anchorKey(c.bookKey, c.chapterN, c.paraIndex);
+          var matchedIds = passageConcepts[pid] || [];
+          var matchedNames = matchedIds.map(themeNameById);
+          var bookLink = '[[' + c.bookName + '/' + c.chapterLabel + ']]';
+          var themeLinks = matchedNames.map(function (n) { return '[[母题/' + n + ']]'; });
+          var hashTags = (c.tags || []).map(function (t) { return '#' + t; });
+
+          matchedNames.forEach(function (n) {
+            themeBuckets[n] = themeBuckets[n] || [];
+            themeBuckets[n].push({ label: '《' + c.bookName + '》' + c.chapterLabel, link: bookLink, snippet: String(c.note || '').slice(0, 48) });
+          });
+
+          lines.push('### ' + (i + 1) + '. ' + bookLink + ' · 第 ' + ((c.paraIndex || 0) + 1) + ' 段');
+          lines.push('');
+          lines.push('> [!quote] 原文 · [[' + c.bookName + ']]');
+          quoteBlockLines('> ', c.quote).forEach(function (ln) { lines.push(ln); });
+          lines.push('');
+          lines.push('> [!note] 思考札记');
+          quoteBlockLines('> ', c.note).forEach(function (ln) { lines.push(ln); });
+          var refObj = reflects[pid];
+          if (refObj && refObj.answer && String(refObj.answer).trim()) {
+            lines.push('');
+            lines.push('> [!question] 本段自省');
+            quoteBlockLines('> ', String(refObj.answer).trim()).forEach(function (ln) { lines.push(ln); });
+          }
+          lines.push('');
+          if (themeLinks.length) lines.push('- 所属母题：' + themeLinks.join(' · '));
+          if (hashTags.length) lines.push('- 标签：' + hashTags.join(' '));
+          if (c.compareRef) lines.push('- 跨书互参：[[' + c.compareRef.bookName + '/' + c.compareRef.chapterLabel + ']]');
+          if (c.createdAt) lines.push('- 记录日期：' + String(c.createdAt).slice(0, 10));
+          lines.push('');
+        });
+      }
+
+      var bucketKeys = Object.keys(themeBuckets);
+      if (bucketKeys.length) {
+        lines.push('## 二、母题脉络索引', '');
+        bucketKeys.forEach(function (tName) {
+          lines.push('### [[母题/' + tName + ']]');
+          themeBuckets[tName].forEach(function (item) {
+            lines.push('- ' + item.link + '：' + item.snippet.replace(/\s+/g, ' '));
+          });
+          lines.push('');
+        });
+      }
+
+      if (shengs.length) {
+        lines.push('## 三、章节省察档案', '');
+        shengs.forEach(function (s) {
+          lines.push('- [[' + s.bookName + '/第 ' + s.chN + ' 章]]：' + s.text.replace(/\r?\n+/g, ' '));
+        });
+        lines.push('');
+      }
+
+      var fname = sampleOnly ? '国学共读-双链知识库示例.md' : '国学共读-双链知识库.md';
+      downloadFile(lines.join('\n'), fname, 'text/markdown;charset=utf-8');
+      toast(sampleOnly ? '已导出双链知识库示例（前 3 条）' : '已导出完整双链知识库');
+    });
+  }
+
   function exportAllJson() {
     var notes = getNotes();
     if (!notes.length) { toast('暂无笔记可备份'); return; }
@@ -1794,6 +2017,23 @@
           for (var mi = 0; mi < modeEls.length; mi++) {
             modeEls[mi].classList.toggle('active', modeEls[mi] === aiModeBtn);
           }
+          return;
+        }
+        var aiQuickBtn = t.closest('[data-ai-quick]');
+        if (aiQuickBtn) {
+          var ctxQuick = getFocusedContext();
+          if (!ctxQuick) return;
+          state.aiMode = 'scenario';
+          var mBtns = document.querySelectorAll('[data-ai-mode]');
+          for (var qmi = 0; qmi < mBtns.length; qmi++) {
+            mBtns[qmi].classList.toggle('active', mBtns[qmi].getAttribute('data-ai-mode') === 'scenario');
+          }
+          fetchSocratic(ctxQuick, aiQuickBtn.getAttribute('data-ai-quick') || '');
+          return;
+        }
+        var aiAuthBtn = t.closest('[data-ai-open-auth]');
+        if (aiAuthBtn) {
+          if (window.GuoxueAccount && window.GuoxueAccount.openAuth) window.GuoxueAccount.openAuth();
           return;
         }
         if (t.id === 'cpAiGenerateBtn') {

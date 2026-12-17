@@ -17,6 +17,8 @@
 
   var CONFIG_URL = '/api/supabase-config';
   var HEALTH_URL = '/api/sb/auth/v1/health';
+  var ENTITLEMENTS_URL = '/api/entitlements';
+  var REDEEM_URL = '/api/redeem';
 
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
@@ -34,11 +36,31 @@
     syncing: false,
   };
 
+  var defaultEntitlements = {
+    plan: 'free',
+    planLabel: '基础共读版（永久免费）',
+    isPro: false,
+    canUseProFeatures: false,
+    aiCredits: 0,
+    expiresAt: null,
+    expired: false,
+    dailyLimit: 5,
+    unlimited: false,
+    usedToday: 0,
+    remainingToday: 5,
+    remainingTotal: 5,
+    authenticated: false,
+    configured: false,
+    redeemAvailable: false,
+  };
+  var entitlements = Object.assign({}, defaultEntitlements);
+  var currentAccessToken = '';
+
   var client = null;
   var books = [];
   var syncTimer = null;
   var intervalTimer = null;
-  var listeners = { change: [], status: [] };
+  var listeners = { change: [], status: [], entitlement: [] };
   var syncBars = [];
   var remoteDeletedKeys = {};
   var authModalRefs = null;
@@ -373,15 +395,81 @@
   function emit() {
     listeners.change.forEach(function (fn) { try { fn(state); } catch (e) {} });
   }
+  function emitEntitlement() {
+    var snap = Object.assign({}, entitlements);
+    listeners.entitlement.forEach(function (fn) { try { fn(snap); } catch (e) {} });
+  }
   function onChange(fn) { if (typeof fn === 'function') { listeners.change.push(fn); fn(state); } }
   function onStatus(fn) { if (typeof fn === 'function') { listeners.status.push(fn); fn(state.status, state); } }
+  function onEntitlementChange(fn) { if (typeof fn === 'function') { listeners.entitlement.push(fn); fn(getEntitlements()); } }
 
   function isSignedIn() { return !!(client && state.user); }
   function getUser() { return state.user; }
+  function getEntitlements() { return Object.assign({}, entitlements); }
+
+  function setEntitlements(next) {
+    if (!next || typeof next !== 'object') return;
+    entitlements = Object.assign({}, defaultEntitlements, next);
+    emitEntitlement();
+    if ($('acctMask') && $('acctMask').classList.contains('open') && isSignedIn()) {
+      renderAuthBody();
+    }
+    if ($('acctPageRoot')) renderAccountPage();
+  }
+
+  function getAccessToken() {
+    if (!client) return Promise.resolve('');
+    return Promise.resolve(client.auth.getSession()).then(function (res) {
+      var session = res && res.data ? res.data.session : null;
+      var tk = (session && session.access_token) ? String(session.access_token) : '';
+      currentAccessToken = tk;
+      return tk;
+    }).catch(function () {
+      return currentAccessToken || '';
+    });
+  }
+
+  function refreshEntitlements() {
+    return getAccessToken().then(function (token) {
+      var headers = token ? { Authorization: 'Bearer ' + token } : undefined;
+      return fetchJson(ENTITLEMENTS_URL, 3500, headers).then(function (data) {
+        if (data && typeof data === 'object' && data.plan) setEntitlements(data);
+        return getEntitlements();
+      });
+    }).catch(function () {
+      return getEntitlements();
+    });
+  }
+
+  function redeemCode(code) {
+    var clean = String(code || '').trim().toUpperCase();
+    if (!clean) return Promise.resolve({ error: { message: '请输入兑换码' } });
+    return getAccessToken().then(function (token) {
+      if (!token) return { error: { message: '请先登录账号后再激活兑换码' } };
+      return fetch(REDEEM_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+        body: JSON.stringify({ code: clean }),
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || '兑换失败，请检查兑换码');
+          if (j && j.entitlement) setEntitlements(j.entitlement);
+          else refreshEntitlements();
+          return { ok: true, message: (j && j.message) || '兑换成功', entitlement: getEntitlements() };
+        });
+      });
+    }).catch(function (err) {
+      return { error: { message: (err && err.message) || '兑换失败，请稍后重试' } };
+    });
+  }
 
   // --------------------------------------------------------------- auth ---
   function handleAuth(session) {
     state.user = (session && session.user) ? session.user : null;
+    currentAccessToken = (session && session.access_token) ? String(session.access_token) : '';
     if (state.user) {
       setStatus('signed-in');
       startSchedulers();
@@ -391,6 +479,7 @@
       if (state.status !== 'unconfigured' && state.status !== 'offline') setStatus('anonymous');
       else renderStatus();
     }
+    refreshEntitlements();
     renderStatus();
   }
 
@@ -716,10 +805,14 @@
       var u = state.user || {};
       var v = statusView();
       var st = collectLocalStats();
+      var ent = entitlements;
       var created = fmtDate(u.created_at);
       var metaParts = [];
-      if (created) metaParts.push('加入于 ' + created);
-      metaParts.push('本机 ' + st.total + ' 条记录');
+      metaParts.push(ent.planLabel || '基础共读版');
+      if (ent.unlimited) metaParts.push('AI 不限次');
+      else metaParts.push('今日 AI ' + (ent.remainingToday != null ? ent.remainingToday : 0) + '/' + ent.dailyLimit + ' 次');
+      if (ent.aiCredits > 0) metaParts.push('加油包 +' + ent.aiCredits);
+      if (created) metaParts.push('本机 ' + st.total + ' 条');
       var onAcctPage = location.pathname.indexOf('/account') === 0;
 
       body.innerHTML = '<div class="acct-id-row">'
@@ -1116,6 +1209,96 @@
     });
   }
 
+  function entitlementSectionHtml() {
+    var ent = entitlements;
+    var planShort = ent.plan === 'lifetime' ? '终身版' : ent.plan === 'pro' ? 'Pro 会员' : '基础共读';
+    var quotaVal = ent.unlimited
+      ? '不限次'
+      : ((ent.remainingToday != null ? ent.remainingToday : 0) + ' / ' + ent.dailyLimit + ' 次');
+    var expText = ent.plan === 'lifetime'
+      ? '永久有效'
+      : ent.plan === 'pro'
+        ? (ent.expiresAt ? ('至 ' + fmtDate(ent.expiresAt)) : '长期有效')
+        : (ent.expired ? '已到期 · 恢复免费版' : '基础阅读永久免费');
+    if (ent.aiCredits > 0) expText += ' · 加油包 ' + ent.aiCredits + ' 次';
+
+    var unavailable = state.status === 'unconfigured';
+    var signedIn = isSignedIn();
+    var redeemHint = !signedIn
+      ? (unavailable
+        ? '当前未接入云端账号服务，仍可免费阅读全站典籍与管理本机笔记。'
+        : '输入兑换码可激活「修身智囊 Pro」或 AI 加油包；兑换需先登录账号以绑定权益。')
+      : '激活「修身智囊 Pro」可解锁每日高额度 AI 职场推演与 Obsidian / Notion 双链知识库完整导出。';
+
+    return '<section class="acct-sec" id="acctEntitlementSec">'
+      + '  <div class="acct-sec-head"><span class="acct-sec-t">阅读权益与 AI 额度</span><span class="acct-sec-meta">' + esc(ent.planLabel || '基础共读版') + '</span></div>'
+      + '  <div class="acct-plan-stats">'
+      + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + esc(planShort) + '</span><span class="acct-stat-lbl">当前版本</span></div>'
+      + '    <div class="acct-stat"><span class="acct-stat-val">' + esc(quotaVal) + '</span><span class="acct-stat-lbl">今日 AI 伴读</span></div>'
+      + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + esc(ent.aiCredits) + ' 次</span><span class="acct-stat-lbl">永久加油包</span></div>'
+      + '  </div>'
+      + '  <p class="acct-note sm">' + esc(expText) + '。全站 6 部经典原文、注音、逐句译文、多视角解读、本地笔记与标准导出永久免费。</p>'
+      + (unavailable ? '' : (
+        '<div class="acct-redeem-box">'
+        + '  <div class="acct-field-head"><label for="acctRedeemCode">权益兑换码</label>'
+        + (!signedIn ? '<button type="button" class="acct-link" id="acctRedeemLoginBtn">先登录账号</button>' : '')
+        + '  </div>'
+        + '  <div class="acct-redeem-row">'
+        + '    <input type="text" class="acct-input acct-redeem-input" id="acctRedeemCode" autocomplete="off" maxlength="40" placeholder="输入兑换码（如 GUOXUE-PRO）">'
+        + '    <button type="button" class="acct-btn sm" id="acctRedeemBtn">' + (signedIn ? '激活权益' : '登录后激活') + '</button>'
+        + '  </div>'
+        + '  <p class="acct-msg" id="acctRedeemMsg" hidden aria-live="polite"></p>'
+        + '  <p class="acct-note sm">' + esc(redeemHint) + '</p>'
+        + '</div>'
+      ))
+      + '</section>';
+  }
+
+  function bindEntitlementSection(root) {
+    var loginBtn = root.querySelector('#acctRedeemLoginBtn');
+    if (loginBtn) loginBtn.addEventListener('click', function () { openAccountOrAuth('signin'); });
+    var btn = root.querySelector('#acctRedeemBtn');
+    var inp = root.querySelector('#acctRedeemCode');
+    var msgEl = root.querySelector('#acctRedeemMsg');
+    if (!btn || !inp) return;
+    function showRedeemMsg(m, isErr) {
+      if (!msgEl) return;
+      msgEl.hidden = false;
+      msgEl.textContent = m;
+      msgEl.className = 'acct-msg' + (isErr ? ' err' : ' ok');
+    }
+    function submit() {
+      if (!isSignedIn()) {
+        openAccountOrAuth('signin');
+        return;
+      }
+      var code = (inp.value || '').trim();
+      if (!code) { showRedeemMsg('请输入兑换码', true); inp.focus(); return; }
+      btn.disabled = true;
+      btn.textContent = '核销中…';
+      redeemCode(code).then(function (res) {
+        if (btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = '激活权益';
+        }
+        if (res && res.error) {
+          showRedeemMsg(res.error.message || '激活失败', true);
+          return;
+        }
+        if (inp.isConnected) inp.value = '';
+        toast((res && res.message) || '兑换成功');
+        var afterMsg = $('acctRedeemMsg');
+        if (afterMsg) {
+          afterMsg.hidden = false;
+          afterMsg.textContent = (res && res.message) || '兑换成功，权益已生效';
+          afterMsg.className = 'acct-msg ok';
+        }
+      });
+    }
+    btn.addEventListener('click', submit);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  }
+
   function renderAccountPage() {
     var root = $('acctPageRoot');
     if (!root) return;
@@ -1123,7 +1306,7 @@
 
     var pageHead = '<div class="acct-page-head">'
       + '  <h1 class="acct-page-h1">用户中心</h1>'
-      + '  <span class="acct-page-sub">账号 · 多端同步 · 本机数据</span>'
+      + '  <span class="acct-page-sub">账号 · 权益额度 · 本机数据</span>'
       + '</div>';
 
     if (!isSignedIn()) {
@@ -1146,11 +1329,13 @@
         + '    </div>'
         + '  </div>'
         + '</section>'
+        + entitlementSectionHtml()
         + '<section class="acct-sec">'
         + '  <div class="acct-sec-head"><span class="acct-sec-t">本机数据</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
         + localDataHtml(st)
         + '</section>';
       if ($('acctPageAuthBtn')) $('acctPageAuthBtn').addEventListener('click', function () { openAccountOrAuth('signin'); });
+      bindEntitlementSection(root);
       bindLocalData(root);
       return;
     }
@@ -1182,6 +1367,7 @@
       + '    </div>'
       + '  </div>'
       + '</section>'
+      + entitlementSectionHtml()
       + '<section class="acct-sec">'
       + '  <div class="acct-sec-head"><span class="acct-sec-t">本机与同步记录</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
       + localDataHtml(st)
@@ -1217,6 +1403,7 @@
       + '</section>';
 
     bindPwToggles(root);
+    bindEntitlementSection(root);
     bindLocalData(root);
 
     if ($('acctHeroSyncBtn')) $('acctHeroSyncBtn').addEventListener('click', function () { syncNow(); });
@@ -1329,6 +1516,7 @@
       var anonKey = cfg && cfg.anonKey ? String(cfg.anonKey).trim() : '';
       if (!anonKey || !window.supabase || !window.supabase.createClient) {
         setStatus('unconfigured');
+        refreshEntitlements();
         renderAuthBody();
         readyResolve(api);
         return;
@@ -1373,6 +1561,7 @@
       });
     }).catch(function () {
       setStatus('unconfigured');
+      refreshEntitlements();
       readyResolve(api);
     });
   }
@@ -1383,8 +1572,14 @@
     state: state,
     isSignedIn: isSignedIn,
     getUser: getUser,
+    getAccessToken: getAccessToken,
+    getEntitlements: getEntitlements,
+    setEntitlements: setEntitlements,
+    refreshEntitlements: refreshEntitlements,
+    redeemCode: redeemCode,
     onChange: onChange,
     onStatus: onStatus,
+    onEntitlementChange: onEntitlementChange,
     openAuth: openAuth,
     signUp: doSignUp,
     signIn: doSignIn,

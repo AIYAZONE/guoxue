@@ -76,6 +76,46 @@
   ],
   "rewrites": [
     {
+      "source": "/api/admin/status/",
+      "destination": "/api/admin?action=status"
+    },
+    {
+      "source": "/api/admin/status",
+      "destination": "/api/admin?action=status"
+    },
+    {
+      "source": "/api/admin/login/",
+      "destination": "/api/admin?action=login"
+    },
+    {
+      "source": "/api/admin/login",
+      "destination": "/api/admin?action=login"
+    },
+    {
+      "source": "/api/admin/codes/",
+      "destination": "/api/admin?action=codes"
+    },
+    {
+      "source": "/api/admin/codes",
+      "destination": "/api/admin?action=codes"
+    },
+    {
+      "source": "/api/entitlements/",
+      "destination": "/api/entitlements"
+    },
+    {
+      "source": "/api/entitlements",
+      "destination": "/api/entitlements"
+    },
+    {
+      "source": "/api/redeem/",
+      "destination": "/api/redeem"
+    },
+    {
+      "source": "/api/redeem",
+      "destination": "/api/redeem"
+    },
+    {
       "source": "/api/account/delete/",
       "destination": "/api/account-delete"
     },
@@ -139,6 +179,15 @@
     },
     {
       "source": "/api/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/admin(.*)",
       "headers": [
         {
           "key": "Cache-Control",
