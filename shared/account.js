@@ -22,11 +22,12 @@
 
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
+  var LS_AI_CHATS = 'guoxue_ai_chats_v1';
   var LS_TS = 'guoxue_sync_ts_v1';     // 时间戳边车（无 updatedAt 的键）
   var LS_TOMB = 'guoxue_sync_tomb_v1'; // 待上传墓碑
   var LS_SNAP = 'guoxue_sync_snap_v1'; // 上次上行键快照（用于识别删除）
 
-  var STATIC_KEYS = { guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_theme: 1, guoxue_pal: 1 };
+  var STATIC_KEYS = { guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_ai_chats_v1: 1, guoxue_theme: 1, guoxue_pal: 1 };
   var BOOK_SUFFIX = ['_sheng_v1', '_last_v1', '_start_v1', '_read_v1'];
 
   var state = {
@@ -170,6 +171,13 @@
       if (v == null) continue;
       out.push({ kind: 'reflect', item_key: k, payload: v, updated_at: normTs(v && v.updatedAt) });
     }
+    var aiChats = lsGetJson(LS_AI_CHATS, {});
+    for (var ck in (aiChats || {})) {
+      if (!Object.prototype.hasOwnProperty.call(aiChats, ck)) continue;
+      var cv = aiChats[ck];
+      if (!cv || !Array.isArray(cv.messages) || !cv.messages.length) continue;
+      out.push({ kind: 'ai_chat', item_key: ck, payload: cv, updated_at: normTs(cv.updatedAt) });
+    }
     var theme = lsGet('guoxue_theme');
     if (theme) out.push({ kind: 'setting', item_key: 'theme', payload: { v: theme }, updated_at: normTs(tsGet(rkey('setting', 'theme'))) });
     var pal = lsGet('guoxue_pal');
@@ -226,6 +234,7 @@
     var notes = lsGetJson(LS_CARDS, []); if (!Array.isArray(notes)) notes = [];
     var noteIdx = {}; notes.forEach(function (n, i) { if (n && n.id) noteIdx[n.id] = i; });
     var refl = lsGetJson(LS_REFLECT, {}); if (!refl || typeof refl !== 'object') refl = {};
+    var aiChats = lsGetJson(LS_AI_CHATS, {}); if (!aiChats || typeof aiChats !== 'object') aiChats = {};
     var shengBooks = {};
     var kinds = {};
     var applied = false;
@@ -255,6 +264,16 @@
         if (!remoteWins) return;
         refl[row.item_key] = row.payload; kinds.reflect = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
       }
+      if (row.kind === 'ai_chat') {
+        if (row.deleted) {
+          if (remoteWins && aiChats[row.item_key] != null) {
+            delete aiChats[row.item_key]; kinds.ai_chat = 1; applied = true; remoteDeletedKeys[rk] = 1;
+          }
+          return;
+        }
+        if (!remoteWins || !row.payload) return;
+        aiChats[row.item_key] = row.payload; kinds.ai_chat = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
+      }
       if (row.kind === 'sheng') {
         var parts = String(row.item_key).split(':');
         var bkey = parts[0], chn = parts[1];
@@ -283,6 +302,7 @@
 
     if (kinds.note) lsSetJson(LS_CARDS, notes);
     if (kinds.reflect) lsSetJson(LS_REFLECT, refl);
+    if (kinds.ai_chat) lsSetJson(LS_AI_CHATS, aiChats);
     for (var bk in shengBooks) {
       if (shengBooks[bk].changed) lsSetJson(bk + '_sheng_v1', shengBooks[bk].store);
     }
@@ -825,7 +845,7 @@
         + '<div class="acct-sync-panel">'
         + '  <div class="acct-sync-copy">'
         + '    <div class="acct-sync-state" id="acctModalSyncText">' + esc(v.hintLong || v.hint) + '</div>'
-        + '    <div class="acct-sync-detail">同步笔记、省察、自省与阅读进度</div>'
+        + '    <div class="acct-sync-detail">同步笔记、AI 伴读、省察与阅读进度</div>'
         + '  </div>'
         + '  <button type="button" class="acct-btn sm" id="acctSyncBtn"' + (v.action === 'none' ? ' disabled' : '') + '>' + (state.syncing ? '同步中…' : '立即同步') + '</button>'
         + '</div>'
@@ -1051,7 +1071,7 @@
   // 与 collectRecords() 覆盖范围一致：会同步的内容（设备偏好不在内）
   function syncableLocalKeys() {
     var out = [];
-    ['guoxue_cards_v1', 'guoxue_reflect_v1', 'guoxue_theme', 'guoxue_pal'].forEach(function (k) {
+    ['guoxue_cards_v1', 'guoxue_reflect_v1', 'guoxue_ai_chats_v1', 'guoxue_theme', 'guoxue_pal'].forEach(function (k) {
       if (lsGet(k)) out.push(k);
     });
     books.forEach(function (b) {
@@ -1065,13 +1085,13 @@
 
   function collectLocalStats() {
     var recs = collectRecords();
-    var c = { note: 0, reflect: 0, sheng: 0, progress: 0, setting: 0 };
+    var c = { note: 0, reflect: 0, ai_chat: 0, sheng: 0, progress: 0, setting: 0 };
     recs.forEach(function (r) { if (c[r.kind] != null) c[r.kind] += 1; });
     var bytes = 0;
     syncableLocalKeys().forEach(function (k) { bytes += (k.length + lsGet(k).length) * 2; }); // UTF-16 近似
     return {
       total: recs.length,
-      note: c.note, reflect: c.reflect, sheng: c.sheng, progress: c.progress, setting: c.setting,
+      note: c.note, reflect: c.reflect, ai_chat: c.ai_chat, sheng: c.sheng, progress: c.progress, setting: c.setting,
       bytes: bytes,
       kb: Math.max(1, Math.round(bytes / 1024)),
     };
@@ -1171,8 +1191,8 @@
   function localStatsGridHtml(st) {
     return '<div class="acct-stats">'
       + '  <div class="acct-stat"><span class="acct-stat-val">' + st.note + '</span><span class="acct-stat-lbl">我的笔记</span></div>'
-      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.reflect + '</span><span class="acct-stat-lbl">思考与省察</span></div>'
-      + '  <div class="acct-stat"><span class="acct-stat-val">' + st.sheng + '</span><span class="acct-stat-lbl">章节自省</span></div>'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + (st.ai_chat || 0) + '</span><span class="acct-stat-lbl">AI 伴读</span></div>'
+      + '  <div class="acct-stat"><span class="acct-stat-val">' + ((st.reflect || 0) + (st.sheng || 0)) + '</span><span class="acct-stat-lbl">省察思考</span></div>'
       + '  <div class="acct-stat"><span class="acct-stat-val">' + st.progress + '</span><span class="acct-stat-lbl">阅读进度</span></div>'
       + '</div>';
   }
@@ -1183,7 +1203,7 @@
       + '  <button type="button" class="acct-btn ghost sm" data-acct-local="export">导出本机备份</button>'
       + '  <button type="button" class="acct-btn ghost sm" data-acct-local="clear">清除本机数据</button>'
       + '</div>'
-      + '<p class="acct-note sm">笔记、省察、自省与阅读进度会随账号多端同步；注音、分页、沉浸等阅读偏好仅留在当前设备。'
+      + '<p class="acct-note sm">笔记、AI 伴读对话、省察与阅读进度会随账号多端同步；注音、分页、沉浸等阅读偏好仅留在当前设备。'
       + (isSignedIn() ? '登录状态下，清除本机后仍可从云端重新同步。' : '') + '</p>';
   }
 

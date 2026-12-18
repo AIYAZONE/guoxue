@@ -190,6 +190,7 @@ body.companion-open #toast{z-index:400}
   transition:border-color .15s,background .15s,color .15s;
 }
 .para-act-btn:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-bg)}
+.para-act-btn.has-ai{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-bg);font-weight:600}
 
 /* 原文划线高亮（保留注音） */
 mark.gx-hl{
@@ -478,21 +479,93 @@ body.companion-open .companion-panel{display:flex}
   color:var(--accent-deep);
   background:var(--accent-bg);
 }
+.cp-ai-thread-bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-bottom:8px;
+  font-size:11.5px;
+  line-height:1.5;
+  color:var(--muted);
+}
+.cp-ai-history-link{
+  font-family:inherit;
+  font-size:11.5px;
+  padding:2px 8px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--paper);
+  color:var(--accent-deep);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:border-color .15s,background .15s;
+}
+.cp-ai-history-link:hover{border-color:var(--accent);background:var(--accent-bg)}
 .cp-ai-output{
-  min-height:120px;max-height:320px;overflow-y:auto;
+  min-height:120px;max-height:360px;overflow-y:auto;
   padding:10px 11px;border:1px solid var(--line);border-radius:8px;
   background:var(--paper);font-size:13.5px;line-height:1.8;color:var(--ink);
 }
-.cp-ai-msg{padding:6px 0;white-space:pre-wrap;word-break:break-word}
+.cp-ai-msg{padding:6px 0}
 .cp-ai-msg + .cp-ai-msg{border-top:1px dashed var(--line);margin-top:6px;padding-top:10px}
-.cp-ai-msg.is-user{color:var(--accent-deep)}
-.cp-ai-msg.is-assistant{color:var(--ink)}
+.cp-ai-msg-head{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-bottom:4px;
+  font-size:11.5px;
+  color:var(--muted);
+}
+.cp-ai-role{
+  font-weight:600;
+  color:var(--accent-deep);
+}
+.cp-ai-role.is-user{color:#4b6b52}
+.cp-ai-time{
+  font-variant-numeric:tabular-nums;
+  font-size:11px;
+  color:var(--muted);
+}
+.cp-ai-excerpt-btn{
+  margin-left:auto;
+  font-family:inherit;
+  font-size:11px;
+  line-height:1.4;
+  padding:2px 8px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:var(--card);
+  color:var(--soft);
+  cursor:pointer;
+  white-space:nowrap;
+  transition:border-color .15s,color .15s,background .15s;
+}
+.cp-ai-excerpt-btn:hover,.cp-ai-excerpt-btn.is-saved{
+  border-color:var(--accent);
+  color:var(--accent-deep);
+  background:var(--accent-bg);
+}
+.cp-ai-msg-body{
+  white-space:pre-wrap;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+.cp-ai-msg.is-user .cp-ai-msg-body{color:var(--accent-deep)}
+.cp-ai-msg.is-assistant .cp-ai-msg-body{color:var(--ink)}
 .cp-ai-msg strong{font-weight:700;color:var(--accent-deep)}
 .cp-ai-msg em{font-style:italic;color:var(--accent-deep)}
 .cp-ai-code{
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:.92em;padding:1px 5px;border-radius:4px;
   background:var(--accent-bg);color:var(--accent-deep);
+}
+.cp-btn-row .btn[data-armed="1"]{
+  border-color:var(--accent);
+  background:var(--accent-bg);
+  color:var(--accent-deep);
+  font-weight:600;
 }
 .cp-ai-empty{color:var(--soft);font-size:13px;line-height:1.8;padding:6px 0;animation:cpAiPulse 1.6s ease-in-out infinite}
 .cp-ai-error{
@@ -1155,6 +1228,44 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
   padding:3px 6px;
 }
 .cb-card-foot button:hover{color:var(--accent-deep)}
+
+/* AI 伴读记录卡片 */
+.ah-meta{
+  font-size:11.5px;
+  color:var(--muted);
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.ah-preview{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  font-size:13px;
+  line-height:1.65;
+  color:var(--ink);
+}
+.ah-turn{
+  display:flex;
+  align-items:flex-start;
+  gap:7px;
+  word-break:break-word;
+  overflow-wrap:anywhere;
+}
+.ah-turn-role{
+  flex:none;
+  margin-top:2px;
+  padding:1px 6px;
+  border-radius:4px;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.45;
+  white-space:nowrap;
+}
+.ah-turn.is-user .ah-turn-role{background:rgba(90,120,96,.14);color:#4b6b52}
+.ah-turn.is-assistant .ah-turn-role{background:var(--accent-bg);color:var(--accent-deep)}
+.ah-time{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ah-acts{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.cb-card-foot .ah-act-primary{color:var(--accent-deep);font-weight:600}
 
 /* 全站主题索引网格 */
 .concept-map-grid{

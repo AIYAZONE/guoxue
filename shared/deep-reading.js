@@ -9,6 +9,7 @@
 
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
+  var LS_AI_CHATS = 'guoxue_ai_chats_v1';
   var LS_JUMP = 'guoxue_jump_target_v1';
   var LS_COMPARE_SWAP = 'guoxue_compare_swap_v1';
   var LS_CP_W = 'guoxue_companion_w_v1';
@@ -16,6 +17,7 @@
   // 桌面伴读面板宽度边界（px）
   var CP_W_MIN = 300;
   var CP_W_MAX = 760;
+  var AI_CHAT_MAX_MESSAGES = 60;
 
   var AI_MODE_PROMPTS = {
     probe: '请就这一段对我做一次启发式追问。',
@@ -23,6 +25,14 @@
     quiz: '请根据这一段设计一个贴近现实的情境自测题。',
     apply: '请说明这一段在生活中的应用印证。',
     scenario: '请结合职场管理、团队协作或识人用人场景，拆解这段话的实战启发与避坑建议。',
+  };
+
+  var AI_MODE_LABELS = {
+    probe: '启发追问',
+    cross: '跨书对照',
+    quiz: '情境自测',
+    apply: '生活印证',
+    scenario: '职场推演',
   };
 
   var AI_WORKPLACE_PROMPTS = [
@@ -41,6 +51,8 @@
     aiConfig: null,
     aiConfigLoading: null,
     aiMode: 'probe',
+    aiModeAnchorKey: '',
+    aiSkipAutoKey: '',
     aiHistory: {},
     aiAbort: null,
     companionOpen: false,
@@ -56,6 +68,7 @@
     lastThemeItems: [],
     _echoTm: null,
     refreshNotesList: null, // 「我的笔记」弹窗打开时由 renderList 挂载，供同步应用后重渲染
+    refreshAiHistoryList: null, // 「AI 伴读记录」弹窗打开时挂载，供同步应用后重渲染
   };
 
   function $(id) { return document.getElementById(id); }
@@ -151,6 +164,91 @@
   }
   function getReflects() { return lsGetJson(LS_REFLECT, {}); }
   function saveReflects(map) { lsSetJson(LS_REFLECT, map); }
+
+  function getAiChats() {
+    var map = lsGetJson(LS_AI_CHATS, {});
+    return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+  }
+  function saveAiChats(map) {
+    lsSetJson(LS_AI_CHATS, map || {});
+  }
+  function getAiThread(bookKey, chN, paraIdx) {
+    var map = getAiChats();
+    var rec = map[anchorKey(bookKey, chN, paraIdx)];
+    return rec && typeof rec === 'object' ? rec : null;
+  }
+  function getAiMessages(bookKey, chN, paraIdx) {
+    var rec = getAiThread(bookKey, chN, paraIdx);
+    return rec && Array.isArray(rec.messages) ? rec.messages : [];
+  }
+  function cleanAiText(s) {
+    return String(s || '').trim()
+      .replace(/\n?AI 服务响应异常[\s\S]*$/, '')
+      .replace(/\n?AI 伴读失败[\s\S]*$/, '')
+      .replace(/\n?（已停止）[\s\S]*$/, '')
+      .trim();
+  }
+  function appendAiMessages(ctx, addedMsgs, mode) {
+    if (!ctx || !addedMsgs || !addedMsgs.length) return null;
+    var map = getAiChats();
+    var k = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    var now = new Date().toISOString();
+    var existing = map[k] && typeof map[k] === 'object' ? map[k] : null;
+    var curMsgs = existing && Array.isArray(existing.messages) ? existing.messages.slice() : [];
+    var usedMode = mode || state.aiMode || 'probe';
+    for (var i = 0; i < addedMsgs.length; i++) {
+      var item = addedMsgs[i];
+      if (!item || !String(item.content || '').trim()) continue;
+      curMsgs.push({
+        id: 'ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        role: item.role === 'user' ? 'user' : 'assistant',
+        content: String(item.content),
+        mode: item.mode || usedMode,
+        createdAt: item.createdAt || now,
+      });
+    }
+    if (curMsgs.length > AI_CHAT_MAX_MESSAGES) {
+      curMsgs = curMsgs.slice(-AI_CHAT_MAX_MESSAGES);
+    }
+    map[k] = {
+      bookKey: ctx.bookKey,
+      bookName: ctx.bookName || bookTitleByKey(ctx.bookKey),
+      chapterN: ctx.chapterN,
+      chapterLabel: ctx.chapterLabel || ('第' + ctx.chapterN + '章'),
+      paraIndex: ctx.paraIndex,
+      quote: String(ctx.text || (existing && existing.quote) || '').slice(0, 240),
+      mode: usedMode,
+      messages: curMsgs,
+      updatedAt: now,
+    };
+    saveAiChats(map);
+    refreshVisibleParagraphs();
+    return map[k];
+  }
+  function deleteAiThreadByKey(k) {
+    if (!k) return;
+    var map = getAiChats();
+    if (!Object.prototype.hasOwnProperty.call(map, k)) return;
+    delete map[k];
+    saveAiChats(map);
+    refreshVisibleParagraphs();
+  }
+  function formatShortTime(iso) {
+    if (!iso) return '';
+    var ts = Date.parse(iso);
+    if (isNaN(ts)) return '';
+    var d = new Date(ts);
+    var now = new Date();
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) {
+      return '今天 ' + hm;
+    }
+    if (d.getFullYear() === now.getFullYear()) {
+      return pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + hm;
+    }
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
 
   function updateNoteCountBadges() {
     var count = getNotes().length;
@@ -362,6 +460,7 @@
   function decorateParagraphs(bookKey, chData, chEl) {
     var paras = chEl.querySelectorAll('.reading-paragraph');
     var notes = getNotes();
+    var aiChats = getAiChats();
 
     for (var i = 0; i < paras.length; i++) {
       var pEl = paras[i];
@@ -369,6 +468,9 @@
       var pNotes = notes.filter(function (c) {
         return c.bookKey === bookKey && c.chapterN === chData.n && c.paraIndex === idx;
       });
+      var aiRec = aiChats[anchorKey(bookKey, chData.n, idx)];
+      var aiCount = aiRec && Array.isArray(aiRec.messages) ? aiRec.messages.length : 0;
+      pEl.classList.toggle('has-ai-chat', aiCount > 0);
       var relatedCount = state.crossIndex ? findRelatedPassages(bookKey, chData.n, idx).length : 0;
 
       // 移除旧版常驻 footer（若存在）
@@ -385,6 +487,7 @@
       }
 
       bar.innerHTML = ''
+        + '<button type="button" class="para-act-btn' + (aiCount ? ' has-ai' : '') + '" data-act="ai" data-para="' + idx + '">' + (aiCount ? 'AI 伴读 ' + aiCount : 'AI 伴读') + '</button>'
         + '<button type="button" class="para-act-btn" data-act="probe" data-para="' + idx + '">思考题</button>'
         + '<button type="button" class="para-act-btn" data-act="echo" data-para="' + idx + '">相关原文' + (relatedCount ? ' ' + relatedCount : '') + '</button>'
         + '<button type="button" class="para-act-btn" data-act="pick" data-para="' + idx + '">' + (pNotes.length ? '笔记 ' + pNotes.length : '写笔记') + '</button>'
@@ -560,6 +663,7 @@
     pop.id = 'selPopover';
     pop.innerHTML = ''
       + '<button type="button" data-sel-act="note">写笔记</button>'
+      + '<button type="button" data-sel-act="ai">AI 伴读</button>'
       + '<button type="button" data-sel-act="echo">相关原文</button>'
       + '<button type="button" data-sel-act="probe">思考题</button>';
     document.body.appendChild(pop);
@@ -864,6 +968,34 @@
     if (stopBtn) stopBtn.disabled = true;
   }
 
+  function renderAiMessagesHtml(history) {
+    var html = '';
+    for (var i = 0; i < history.length; i++) {
+      var h = history[i];
+      var timeStr = formatShortTime(h.createdAt);
+      if (h.role === 'user') {
+        html += '<div class="cp-ai-msg is-user">'
+          + '<div class="cp-ai-msg-head">'
+          + '  <span class="cp-ai-role is-user">我</span>'
+          + (timeStr ? '  <span class="cp-ai-time">' + esc(timeStr) + '</span>' : '')
+          + '</div>'
+          + '<div class="cp-ai-msg-body">' + esc(h.content || '') + '</div>'
+          + '</div>';
+      } else {
+        var modeLabel = h.mode && AI_MODE_LABELS[h.mode] ? AI_MODE_LABELS[h.mode] : '';
+        html += '<div class="cp-ai-msg is-assistant">'
+          + '<div class="cp-ai-msg-head">'
+          + '  <span class="cp-ai-role">伴读' + (modeLabel ? ' · ' + esc(modeLabel) : '') + '</span>'
+          + (timeStr ? '  <span class="cp-ai-time">' + esc(timeStr) + '</span>' : '')
+          + '  <button type="button" class="cp-ai-excerpt-btn" data-ai-excerpt="' + i + '">摘录为笔记</button>'
+          + '</div>'
+          + '<div class="cp-ai-msg-body">' + renderAiMarkdown(h.content) + '</div>'
+          + '</div>';
+      }
+    }
+    return html;
+  }
+
   function renderAiTab(body, ctx) {
     if (!state.aiConfig) {
       body.innerHTML = '<p class="cp-prose">正在检查 AI 伴读配置…</p>';
@@ -885,13 +1017,15 @@
     }
 
     var k = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
-    var history = state.aiHistory[k] || [];
-    var historyHtml = '';
-    for (var i = 0; i < history.length; i++) {
-      var h = history[i];
-      historyHtml += '<div class="cp-ai-msg ' + (h.role === 'user' ? 'is-user' : 'is-assistant') + '">'
-        + (h.role === 'user' ? esc(h.content || '') : renderAiMarkdown(h.content)) + '</div>';
+    var thread = getAiThread(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    var history = thread && Array.isArray(thread.messages) ? thread.messages : [];
+    if (state.aiModeAnchorKey !== k) {
+      if (thread && thread.mode && AI_MODE_LABELS[thread.mode]) {
+        state.aiMode = thread.mode;
+      }
+      state.aiModeAnchorKey = k;
     }
+    var historyHtml = renderAiMessagesHtml(history);
 
     var modes = [
       { id: 'probe', name: '启发追问', hint: '不给定论，反问一句', title: '不直接给结论或重复翻译，提出 1-2 个贴近现实的追问，帮你自己想透。' },
@@ -916,26 +1050,41 @@
       }).join('')
       + '</div>';
 
+    var skippedAuto = state.aiSkipAutoKey === k;
+    var emptyText = skippedAuto
+      ? '已清空本段对话。输入追问或点击下方「开始伴读」即可重新开始。'
+      : '正在根据当前段落准备伴读引导…';
+    var threadStatusHtml = '<div class="cp-ai-thread-bar">'
+      + '<span id="cpAiThreadInfo">' + (history.length
+        ? '已续接本段对话（共 ' + history.length + ' 条 · 自动保存在本机并随账号同步）'
+        : '本段主对话流会自动保留并随账号同步') + '</span>'
+      + '<button type="button" class="cp-ai-history-link" id="cpAiOpenHistoryBtn">全部伴读记录</button>'
+      + '</div>';
+
     body.innerHTML = ''
       + '<div class="cp-quote">' + esc(ctx.text) + '</div>'
       + '<div class="cp-sec"><div class="cp-sec-h"><span>AI 伴读 · '
       + esc(state.aiConfig.providerName || 'AI') + '</span><span class="cp-ai-quota" id="cpAiQuotaText">'
       + esc(formatAiQuotaLabel() || (state.aiConfig.model || '')) + '</span></div>'
       + '<div class="cp-ai-modes" role="group" aria-label="伴读模式">' + modeHtml + '</div>'
+      + threadStatusHtml
       + '<div class="cp-ai-output" id="cpAiOutput" role="status" aria-live="polite">'
-      + (historyHtml || '<div class="cp-ai-empty">正在根据当前段落准备伴读引导…</div>')
+      + (historyHtml || '<div class="cp-ai-empty">' + emptyText + '</div>')
       + '</div></div>'
       + '<div class="cp-sec"><div class="cp-sec-h"><span>我的追问</span></div>'
       + quickHtml
       + '<textarea class="cp-textarea cp-ai-input" id="cpAiInput" placeholder="例如：这段话在带团队或做取舍时有什么提醒？"></textarea>'
       + '<div class="cp-btn-row">'
-      + '  <button type="button" class="btn" id="cpAiGenerateBtn">开始伴读</button>'
+      + '  <button type="button" class="btn" id="cpAiGenerateBtn">' + (history.length ? '继续追问' : '开始伴读') + '</button>'
       + '  <button type="button" class="btn ghost" id="cpAiStopBtn" disabled>停止</button>'
-      + '  <button type="button" class="btn ghost" id="cpAiSaveBtn">存为笔记</button>'
-      + '  <button type="button" class="btn ghost" id="cpAiClearBtn">清空</button>'
+      + '  <button type="button" class="btn ghost" id="cpAiSaveBtn">归档对话</button>'
+      + '  <button type="button" class="btn ghost" id="cpAiClearBtn">清空对话</button>'
       + '</div></div>';
 
-    if (!history.length && !state.aiAbort) fetchSocratic(ctx, '');
+    var outEl = $('cpAiOutput');
+    if (outEl && history.length) outEl.scrollTop = outEl.scrollHeight;
+
+    if (!history.length && !skippedAuto && !state.aiAbort) fetchSocratic(ctx, '');
   }
 
   function formatAiQuotaLabel() {
@@ -966,10 +1115,14 @@
     if (!out || !input) return;
 
     var asked = String(userMessage || '').trim();
-    var promptMessage = asked || AI_MODE_PROMPTS[state.aiMode] || AI_MODE_PROMPTS.probe;
+    var activeMode = state.aiMode || 'probe';
+    var promptMessage = asked || AI_MODE_PROMPTS[activeMode] || AI_MODE_PROMPTS.probe;
     var k = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
-    var fullHistory = state.aiHistory[k] || [];
-    var history = fullHistory.slice(-8); // 仅给模型做上下文，完整对话仍保留
+    state.aiSkipAutoKey = '';
+    var fullHistory = getAiMessages(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    var history = fullHistory.slice(-8).map(function (item) {
+      return { role: item.role, content: item.content };
+    }); // 仅给模型做上下文，完整对话仍保留
     var related = findRelatedPassages(ctx.bookKey, ctx.chapterN, ctx.paraIndex, '');
     var relatedPassages = [];
     for (var i = 0; i < related.length; i++) {
@@ -983,7 +1136,7 @@
     }
 
     var payload = {
-      mode: state.aiMode,
+      mode: activeMode,
       bookName: ctx.bookName,
       chapterLabel: ctx.chapterLabel,
       paraText: ctx.text,
@@ -999,7 +1152,8 @@
     if (asked) {
       var uMsg = document.createElement('div');
       uMsg.className = 'cp-ai-msg is-user';
-      uMsg.textContent = asked;
+      uMsg.innerHTML = '<div class="cp-ai-msg-head"><span class="cp-ai-role is-user">我</span></div>'
+        + '<div class="cp-ai-msg-body">' + esc(asked) + '</div>';
       out.appendChild(uMsg);
     }
     var aMsg = document.createElement('div');
@@ -1123,7 +1277,7 @@
             } else if (!failed && typeof obj.delta === 'string') {
               if (!gotFirst) { gotFirst = true; removeLoading(); }
               answer += obj.delta;
-              aMsg.innerHTML = renderAiMarkdown(answer);
+              aMsg.innerHTML = '<div class="cp-ai-msg-body">' + renderAiMarkdown(answer) + '</div>';
               out.scrollTop = out.scrollHeight;
             }
           }
@@ -1133,19 +1287,44 @@
       return pump();
     }).then(function () {
       if (failed || !answer.trim()) return;
+      var nowIso = new Date().toISOString();
       var added = asked
         ? [
-            { role: 'user', content: asked },
-            { role: 'assistant', content: answer },
+            { role: 'user', content: asked, mode: activeMode, createdAt: nowIso },
+            { role: 'assistant', content: answer, mode: activeMode, createdAt: nowIso },
           ]
-        : [{ role: 'assistant', content: answer }];
-      state.aiHistory[k] = fullHistory.concat(added).slice(-200);
+        : [{ role: 'assistant', content: answer, mode: activeMode, createdAt: nowIso }];
+      var savedThread = appendAiMessages(ctx, added, activeMode);
+      var curFocus = state.activeFocus;
+      if (savedThread && state.companionOpen && state.activeTab === 'ai' && curFocus
+        && anchorKey(curFocus.bookKey, curFocus.chapterN, curFocus.paraIndex) === k) {
+        var curOut = $('cpAiOutput');
+        if (curOut) {
+          curOut.innerHTML = renderAiMessagesHtml(savedThread.messages || []);
+          curOut.scrollTop = curOut.scrollHeight;
+        }
+        var infoEl = $('cpAiThreadInfo');
+        if (infoEl) {
+          infoEl.textContent = '已续接本段对话（共 ' + savedThread.messages.length + ' 条 · 自动保存在本机并随账号同步）';
+        }
+      }
     }).catch(function (err) {
       failed = true;
       removeLoading();
       if (err && err.name === 'AbortError') {
+        var cleanPartial = cleanAiText(answer);
+        if (cleanPartial) {
+          var stopIso = new Date().toISOString();
+          var partialAdded = asked
+            ? [
+                { role: 'user', content: asked, mode: activeMode, createdAt: stopIso },
+                { role: 'assistant', content: cleanPartial, mode: activeMode, createdAt: stopIso },
+              ]
+            : [{ role: 'assistant', content: cleanPartial, mode: activeMode, createdAt: stopIso }];
+          appendAiMessages(ctx, partialAdded, activeMode);
+        }
         answer += '\n（已停止）';
-        aMsg.innerHTML = renderAiMarkdown(answer);
+        aMsg.innerHTML = '<div class="cp-ai-msg-body">' + renderAiMarkdown(answer) + '</div>';
       } else {
         renderAiError(err && err.userMessage ? err.userMessage : err && err.message, err && err.code, err && err.quota);
       }
@@ -1153,7 +1332,11 @@
       clearInterval(loadingTimer);
       removeLoading();
       if (state.aiAbort === controller) state.aiAbort = null;
-      if (genBtn) { genBtn.disabled = false; genBtn.textContent = '开始伴读'; }
+      var hasMsgs = getAiMessages(ctx.bookKey, ctx.chapterN, ctx.paraIndex).length > 0;
+      if (genBtn) {
+        genBtn.disabled = false;
+        genBtn.textContent = hasMsgs ? '继续追问' : '开始伴读';
+      }
       if (stopBtn) stopBtn.disabled = true;
       if (input) input.value = '';
       updateAiQuotaUi();
@@ -1480,6 +1663,7 @@
 
   function openMyNotes(filterTag) {
     ensureGlobalModals();
+    state.refreshAiHistoryList = null;
     var mask = $('deepModalMask');
     mask.classList.add('open');
     $('dmTitle').textContent = '我的笔记';
@@ -1488,6 +1672,7 @@
 
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
     $('dmHeadActions').innerHTML = ''
+      + '<button type="button" class="btn ghost" id="cbSwitchAiHistoryBtn">伴读记录</button>'
       + '<button type="button" class="btn ghost" id="cbSwitchThemeBtn">主题索引</button>'
       + '<button type="button" class="btn ghost" id="cbExportMdBtn">导出笔记</button>'
       + '<button type="button" class="btn ghost" id="cbExportKbBtn">知识库导出</button>'
@@ -1558,6 +1743,7 @@
     state.refreshNotesList = renderList;
 
     $('dmCloseBtn').onclick = closeGlobalModal;
+    $('cbSwitchAiHistoryBtn').onclick = function () { openAiHistoryModal(); };
     $('cbSwitchThemeBtn').onclick = openThemeIndex;
     $('cbSearchInput').oninput = renderList;
     $('cbBookFilter').onchange = renderList;
@@ -1636,8 +1822,191 @@
     };
   }
 
+  function openAiHistoryModal(initialQuery) {
+    ensureGlobalModals();
+    state.refreshNotesList = null;
+    var mask = $('deepModalMask');
+    mask.classList.add('open');
+    $('dmTitle').textContent = 'AI 伴读记录';
+    if ($('dmSyncBar')) $('dmSyncBar').hidden = false;
+    if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
+
+    if ($('dmKbGate')) $('dmKbGate').hidden = true;
+    $('dmHeadActions').innerHTML = ''
+      + '<button type="button" class="btn ghost" id="ahToNotesBtn">我的笔记</button>'
+      + '<button type="button" class="btn ghost" id="ahToThemeBtn">主题索引</button>'
+      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
+
+    $('dmToolbar').style.display = 'flex';
+    $('dmToolbar').innerHTML = ''
+      + '<input type="search" id="ahSearchInput" placeholder="搜索原句、我的追问或 AI 回答…" value="' + esc(initialQuery || '') + '">'
+      + '<select id="ahBookFilter"><option value="all">全部书目</option></select>';
+
+    fetchBooksList().then(function (books) {
+      var sel = $('ahBookFilter');
+      if (!sel) return;
+      var curVal = sel.value || 'all';
+      sel.innerHTML = '<option value="all">全部书目</option>' + books.map(function (b) {
+        return '<option value="' + esc(b.key) + '">' + esc(b.book) + '</option>';
+      }).join('');
+      sel.value = curVal;
+    });
+
+    function buildTurnPreview(rec) {
+      var msgs = Array.isArray(rec.messages) ? rec.messages : [];
+      var lastUser = null;
+      var lastAssistant = null;
+      for (var i = msgs.length - 1; i >= 0; i--) {
+        if (!lastAssistant && msgs[i].role === 'assistant') lastAssistant = msgs[i];
+        if (!lastUser && msgs[i].role === 'user') lastUser = msgs[i];
+        if (lastAssistant && lastUser) break;
+      }
+      var html = '';
+      if (lastUser && lastUser.content) {
+        var uTxt = String(lastUser.content).replace(/\s+/g, ' ').trim();
+        if (uTxt.length > 90) uTxt = uTxt.slice(0, 90) + '…';
+        html += '<div class="ah-turn is-user"><span class="ah-turn-role">我</span><span>' + esc(uTxt) + '</span></div>';
+      }
+      if (lastAssistant && lastAssistant.content) {
+        var aTxt = cleanAiText(lastAssistant.content).replace(/\s+/g, ' ').trim();
+        if (aTxt.length > 160) aTxt = aTxt.slice(0, 160) + '…';
+        html += '<div class="ah-turn is-assistant"><span class="ah-turn-role">伴读</span><span>' + esc(aTxt) + '</span></div>';
+      }
+      return html;
+    }
+
+    function renderAiHistoryList() {
+      var q = ($('ahSearchInput') && $('ahSearchInput').value || '').trim().toLowerCase();
+      var bf = ($('ahBookFilter') && $('ahBookFilter').value) || 'all';
+      var map = getAiChats();
+      var keys = Object.keys(map);
+      var list = [];
+      for (var i = 0; i < keys.length; i++) {
+        var rec = map[keys[i]];
+        if (!rec || !Array.isArray(rec.messages) || !rec.messages.length) continue;
+        rec._k = keys[i];
+        list.push(rec);
+      }
+      list.sort(function (a, b) {
+        return String(b.updatedAt || '').localeCompare(String(a.updatedAt || ''));
+      });
+
+      var filtered = list.filter(function (rec) {
+        if (bf !== 'all' && rec.bookKey !== bf) return false;
+        if (q) {
+          var msgsText = rec.messages.map(function (m) { return m.content || ''; }).join(' ');
+          var hay = ((rec.bookName || '') + ' ' + (rec.chapterLabel || '') + ' ' + (rec.quote || '') + ' ' + msgsText).toLowerCase();
+          if (hay.indexOf(q) < 0) return false;
+        }
+        return true;
+      });
+
+      var body = $('dmBody');
+      if (!filtered.length) {
+        body.innerHTML = '<p class="cp-prose" style="color:var(--muted);text-align:center;padding:36px 12px">'
+          + (list.length ? '没有符合筛选条件的 AI 伴读记录。' : '还没有 AI 伴读记录。在阅读页打开任意段落的「AI 伴读」后，完整对话会自动归档在这里，便于随时回查与续聊。')
+          + '</p>';
+        return;
+      }
+
+      body.innerHTML = '<div class="cardbox-grid">' + filtered.map(function (rec) {
+        var bName = rec.bookName || bookTitleByKey(rec.bookKey);
+        var chLbl = rec.chapterLabel || ('第' + (rec.chapterN || 1) + '章');
+        var pNum = (rec.paraIndex || 0) + 1;
+        var jumpHref = '/' + esc(rec.bookKey) + '/#ch-' + (rec.chapterN || 1);
+        var modeName = rec.mode && AI_MODE_LABELS[rec.mode] ? AI_MODE_LABELS[rec.mode] : '伴读';
+        var timeLbl = formatShortTime(rec.updatedAt);
+
+        return '<article class="cb-card ah-card">'
+          + '<div class="cb-card-top">'
+          + '  <a href="' + jumpHref + '" class="cb-card-loc" data-ah-jump="' + esc(rec.bookKey) + ':' + (rec.chapterN || 1) + ':' + (rec.paraIndex || 0) + '">《' + esc(bName) + '》· ' + esc(chLbl) + ' · 第' + pNum + '段</a>'
+          + '  <span class="ah-meta">' + esc(modeName) + ' · ' + rec.messages.length + ' 条</span>'
+          + '</div>'
+          + (rec.quote ? '<div class="cb-card-quote">「' + esc(rec.quote) + '」</div>' : '')
+          + '<div class="ah-preview">' + buildTurnPreview(rec) + '</div>'
+          + '<div class="cb-card-foot">'
+          + '  <span class="ah-time">' + esc(timeLbl || '') + '</span>'
+          + '  <div class="ah-acts">'
+          + '    <button type="button" class="ah-act-primary" data-ah-jump="' + esc(rec.bookKey) + ':' + (rec.chapterN || 1) + ':' + (rec.paraIndex || 0) + '">继续伴读</button>'
+          + '    <button type="button" data-ah-excerpt="' + esc(rec._k) + '">摘录末条</button>'
+          + '    <button type="button" data-ah-del="' + esc(rec._k) + '">删除</button>'
+          + '  </div>'
+          + '</div>'
+          + '</article>';
+      }).join('') + '</div>';
+    }
+
+    renderAiHistoryList();
+    state.refreshAiHistoryList = renderAiHistoryList;
+
+    $('dmCloseBtn').onclick = closeGlobalModal;
+    $('ahToNotesBtn').onclick = function () { openMyNotes(); };
+    $('ahToThemeBtn').onclick = openThemeIndex;
+    $('ahSearchInput').oninput = renderAiHistoryList;
+    $('ahBookFilter').onchange = renderAiHistoryList;
+
+    $('dmBody').onclick = function (e) {
+      var t = e.target;
+      var delBtn = t.closest('[data-ah-del]');
+      if (delBtn) {
+        var dk = delBtn.getAttribute('data-ah-del');
+        deleteAiThreadByKey(dk);
+        if (state.activeFocus && anchorKey(state.activeFocus.bookKey, state.activeFocus.chapterN, state.activeFocus.paraIndex) === dk) {
+          state.aiSkipAutoKey = dk;
+          if (state.companionOpen && state.activeTab === 'ai') renderCompanion();
+        }
+        renderAiHistoryList();
+        toast('已删除该段伴读记录');
+        return;
+      }
+      var exBtn = t.closest('[data-ah-excerpt]');
+      if (exBtn) {
+        var ek = exBtn.getAttribute('data-ah-excerpt');
+        var recEx = getAiChats()[ek];
+        if (!recEx || !Array.isArray(recEx.messages)) return;
+        var msgsEx = recEx.messages;
+        var lastAsstIdx = -1;
+        for (var i = msgsEx.length - 1; i >= 0; i--) {
+          if (msgsEx[i].role === 'assistant' && cleanAiText(msgsEx[i].content)) {
+            lastAsstIdx = i;
+            break;
+          }
+        }
+        if (lastAsstIdx < 0) { toast('该对话暂无可摘录的伴读回答'); return; }
+        var asstMsg = msgsEx[lastAsstIdx];
+        var prevUserMsg = (lastAsstIdx > 0 && msgsEx[lastAsstIdx - 1].role === 'user') ? msgsEx[lastAsstIdx - 1] : null;
+        var cleanAns = cleanAiText(asstMsg.content);
+        var noteBody = prevUserMsg && String(prevUserMsg.content || '').trim()
+          ? '我：' + String(prevUserMsg.content).trim() + '\n\n伴读：' + cleanAns
+          : cleanAns;
+        var modeTag = asstMsg.mode && AI_MODE_LABELS[asstMsg.mode] ? AI_MODE_LABELS[asstMsg.mode] : '';
+        addNote({
+          bookKey: recEx.bookKey,
+          bookName: recEx.bookName || bookTitleByKey(recEx.bookKey),
+          chapterN: recEx.chapterN || 1,
+          chapterLabel: recEx.chapterLabel || ('第' + (recEx.chapterN || 1) + '章'),
+          paraIndex: recEx.paraIndex || 0,
+          quote: recEx.quote || '',
+          note: noteBody.slice(0, 50000),
+          tags: modeTag ? ['AI 伴读', modeTag] : ['AI 伴读'],
+        });
+        toast('已摘录到我的笔记');
+        return;
+      }
+      var jmp = t.closest('[data-ah-jump]');
+      if (jmp) {
+        e.preventDefault();
+        var parts = jmp.getAttribute('data-ah-jump').split(':');
+        closeGlobalModal();
+        jumpToBookParagraph(parts[0], Number(parts[1]), Number(parts[2]), { tab: 'ai' });
+      }
+    };
+  }
+
   function openThemeIndex() {
     ensureGlobalModals();
+    state.refreshNotesList = null;
+    state.refreshAiHistoryList = null;
     var mask = $('deepModalMask');
     mask.classList.add('open');
     $('dmTitle').textContent = '全站主题索引 · 触类旁通';
@@ -1645,10 +2014,12 @@
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
     $('dmHeadActions').innerHTML = ''
       + '<button type="button" class="btn ghost" id="tiToNotesBtn">我的笔记</button>'
+      + '<button type="button" class="btn ghost" id="tiToAiHistoryBtn">伴读记录</button>'
       + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
     $('dmToolbar').style.display = 'none';
     $('dmCloseBtn').onclick = closeGlobalModal;
     $('tiToNotesBtn').onclick = function () { openMyNotes(); };
+    $('tiToAiHistoryBtn').onclick = function () { openAiHistoryModal(); };
     $('dmBody').innerHTML = '<p class="cp-prose">正在梳理站内全部书籍的共有主题…</p>';
 
     fetchCrossIndex().then(function (idx) {
@@ -1734,17 +2105,25 @@
     });
   }
 
-  function jumpToBookParagraph(bookKey, chN, paraIdx) {
+  function jumpToBookParagraph(bookKey, chN, paraIdx, opts) {
+    opts = opts || {};
     var reader = window.GuoxueReader;
     if (reader && reader.getBookKey() === bookKey) {
       reader.showChapter(chN, { flash: true });
       setTimeout(function () {
-        focusParagraph(bookKey, chN, paraIdx || 0, { scroll: true, open: true });
+        var fOpts = { scroll: true, open: true };
+        if (opts.tab) fOpts.tab = opts.tab;
+        focusParagraph(bookKey, chN, paraIdx || 0, fOpts);
       }, 60);
       return;
     }
     try {
-      sessionStorage.setItem(LS_JUMP, JSON.stringify({ bookKey: bookKey, chapterN: chN, paraIndex: paraIdx || 0 }));
+      sessionStorage.setItem(LS_JUMP, JSON.stringify({
+        bookKey: bookKey,
+        chapterN: chN,
+        paraIndex: paraIdx || 0,
+        tab: opts.tab || '',
+      }));
     } catch (e) {}
     window.location.href = '/' + bookKey + '/#ch-' + chN;
   }
@@ -2046,43 +2425,94 @@
           stopAi();
           return;
         }
+        if (t.id === 'cpAiOpenHistoryBtn') {
+          openAiHistoryModal();
+          return;
+        }
+        var aiExcerptBtn = t.closest('[data-ai-excerpt]');
+        if (aiExcerptBtn) {
+          var ctxEx = getFocusedContext();
+          if (!ctxEx) return;
+          var msgIdx = Number(aiExcerptBtn.getAttribute('data-ai-excerpt'));
+          var msgsEx = getAiMessages(ctxEx.bookKey, ctxEx.chapterN, ctxEx.paraIndex);
+          var asstEx = msgsEx[msgIdx];
+          if (!asstEx || asstEx.role !== 'assistant') return;
+          var cleanEx = cleanAiText(asstEx.content);
+          if (!cleanEx) { toast('该条回复暂无可摘录内容'); return; }
+          var prevUserEx = (msgIdx > 0 && msgsEx[msgIdx - 1].role === 'user') ? msgsEx[msgIdx - 1] : null;
+          var excerptText = prevUserEx && String(prevUserEx.content || '').trim()
+            ? '我：' + String(prevUserEx.content).trim() + '\n\n伴读：' + cleanEx
+            : cleanEx;
+          var exModeTag = asstEx.mode && AI_MODE_LABELS[asstEx.mode] ? AI_MODE_LABELS[asstEx.mode] : '';
+          addNote({
+            bookKey: ctxEx.bookKey,
+            bookName: ctxEx.bookName,
+            chapterN: ctxEx.chapterN,
+            chapterLabel: ctxEx.chapterLabel,
+            paraIndex: ctxEx.paraIndex,
+            quote: ctxEx.text,
+            note: excerptText.slice(0, 50000),
+            tags: exModeTag ? ['AI 伴读', exModeTag] : ['AI 伴读'],
+          });
+          aiExcerptBtn.textContent = '已摘录 ✓';
+          aiExcerptBtn.classList.add('is-saved');
+          clearTimeout(aiExcerptBtn._savedTm);
+          aiExcerptBtn._savedTm = setTimeout(function () {
+            aiExcerptBtn.textContent = '摘录为笔记';
+            aiExcerptBtn.classList.remove('is-saved');
+          }, 1800);
+          toast('已摘录到我的笔记');
+          return;
+        }
         if (t.id === 'cpAiClearBtn') {
+          var clearBtn = $('cpAiClearBtn');
+          if (!clearBtn) return;
+          if (!clearBtn.getAttribute('data-armed')) {
+            clearBtn.setAttribute('data-armed', '1');
+            clearBtn.textContent = '确认清空？';
+            clearTimeout(clearBtn._armTm);
+            clearBtn._armTm = setTimeout(function () {
+              if (!clearBtn) return;
+              clearBtn.removeAttribute('data-armed');
+              clearBtn.textContent = '清空对话';
+            }, 4000);
+            return;
+          }
+          clearTimeout(clearBtn._armTm);
+          clearBtn.removeAttribute('data-armed');
           stopAi();
           var fAi = state.activeFocus;
-          if (fAi) delete state.aiHistory[anchorKey(fAi.bookKey, fAi.chapterN, fAi.paraIndex)];
+          if (fAi) {
+            var dkAi = anchorKey(fAi.bookKey, fAi.chapterN, fAi.paraIndex);
+            state.aiSkipAutoKey = dkAi;
+            deleteAiThreadByKey(dkAi);
+          }
           renderCompanion();
+          toast('已清空本段伴读对话');
           return;
         }
         if (t.id === 'cpAiSaveBtn') {
           var ctxAiSave = getFocusedContext();
           if (!ctxAiSave) return;
-          var kSave = anchorKey(ctxAiSave.bookKey, ctxAiSave.chapterN, ctxAiSave.paraIndex);
-          var histSave = state.aiHistory[kSave] || [];
-          function cleanSavedNote(s) {
-            return String(s || '').trim()
-              .replace(/\n?AI 服务响应异常[\s\S]*$/, '')
-              .replace(/\n?AI 伴读失败[\s\S]*$/, '')
-              .replace(/\n?（已停止）[\s\S]*$/, '')
-              .trim();
-          }
+          var histSave = getAiMessages(ctxAiSave.bookKey, ctxAiSave.chapterN, ctxAiSave.paraIndex);
           var partsSave = [];
           var lastAnswerSave = '';
           for (var hi = 0; hi < histSave.length; hi++) {
             var hSave = histSave[hi];
-            var txtSave = cleanSavedNote(hSave.content);
+            var txtSave = cleanAiText(hSave.content);
             if (!txtSave) continue;
             partsSave.push((hSave.role === 'user' ? '我：' : '伴读：') + txtSave);
             if (hSave.role === 'assistant') lastAnswerSave = txtSave;
           }
           var outAi = $('cpAiOutput');
-          var liveMsgsSave = outAi ? outAi.querySelectorAll('.cp-ai-msg.is-assistant') : [];
+          var liveMsgsSave = outAi ? outAi.querySelectorAll('.cp-ai-msg.is-assistant .cp-ai-msg-body') : [];
           var liveMsgSave = liveMsgsSave.length ? liveMsgsSave[liveMsgsSave.length - 1] : null;
-          var liveTextSave = liveMsgSave ? cleanSavedNote(liveMsgSave.textContent) : '';
+          var liveTextSave = liveMsgSave ? cleanAiText(liveMsgSave.textContent) : '';
           if (liveTextSave && (!lastAnswerSave || liveTextSave.indexOf(lastAnswerSave) !== 0)) {
             partsSave.push('伴读：' + liveTextSave);
           }
           if (!partsSave.length) {
-            toast(state.aiAbort ? 'AI 伴读还在生成中，请稍后再存' : '还没有可保存的伴读内容');
+            toast(state.aiAbort ? 'AI 伴读还在生成中，请稍后再存' : '还没有可归档的伴读对话');
             return;
           }
           var noteTextSave = partsSave.join('\n\n').slice(0, 50000);
@@ -2093,7 +2523,8 @@
             if (oneNote.bookKey === ctxAiSave.bookKey
               && oneNote.chapterN === ctxAiSave.chapterN
               && oneNote.paraIndex === ctxAiSave.paraIndex
-              && oneNote.tags && oneNote.tags.indexOf('AI 伴读') >= 0) {
+              && oneNote.tags && oneNote.tags.indexOf('AI 伴读') >= 0
+              && oneNote.tags.indexOf('对话归档') >= 0) {
               aiNoteFound = oneNote;
               break;
             }
@@ -2108,20 +2539,20 @@
               bookKey: ctxAiSave.bookKey, bookName: ctxAiSave.bookName,
               chapterN: ctxAiSave.chapterN, chapterLabel: ctxAiSave.chapterLabel,
               paraIndex: ctxAiSave.paraIndex, quote: ctxAiSave.text,
-              note: noteTextSave, tags: ['AI 伴读'],
+              note: noteTextSave, tags: ['AI 伴读', '对话归档'],
             });
           }
           var saveBtnAi = $('cpAiSaveBtn');
           if (saveBtnAi) {
-            saveBtnAi.textContent = '已保存 ✓';
+            saveBtnAi.textContent = '已归档 ✓';
             saveBtnAi.classList.add('is-saved');
             clearTimeout(saveBtnAi._savedTm);
             saveBtnAi._savedTm = setTimeout(function () {
-              saveBtnAi.textContent = '存为笔记';
+              saveBtnAi.textContent = '归档对话';
               saveBtnAi.classList.remove('is-saved');
             }, 1800);
           }
-          toast('已存入我的笔记');
+          toast('整段对话已归档到我的笔记');
           return;
         }
         if (t.id === 'cpSaveReflectBtn' || t.id === 'cpReflectToCardBtn') {
@@ -2366,7 +2797,7 @@
         paraIndex: Number(anchor.getAttribute('data-para-idx')),
         quote: text,
       };
-      selPop.style.left = Math.max(12, Math.min(window.innerWidth - 220, rect.left + rect.width / 2 - 100)) + 'px';
+      selPop.style.left = Math.max(12, Math.min(window.innerWidth - 280, rect.left + rect.width / 2 - 130)) + 'px';
       selPop.style.top = Math.max(12, rect.top - 44) + 'px';
       selPop.classList.add('open');
     }
@@ -2382,6 +2813,8 @@
         selPop.classList.remove('open');
         if (act === 'note') {
           openNoteWithQuote(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, pendingSel.quote);
+        } else if (act === 'ai') {
+          focusParagraph(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, { tab: 'ai', open: true });
         } else if (act === 'echo') {
           state.echoQuery = '';
           focusParagraph(pendingSel.bookKey, pendingSel.chapterN, pendingSel.paraIndex, { tab: 'echo', open: true });
@@ -2478,7 +2911,9 @@
         var pNum = Number(pWrap.getAttribute('data-para-idx'));
         var act = actBtn.getAttribute('data-act');
 
-        if (act === 'probe') {
+        if (act === 'ai') {
+          focusParagraph(bk, chNum, pNum, { tab: 'ai', open: true });
+        } else if (act === 'probe') {
           focusParagraph(bk, chNum, pNum, { tab: 'probe', open: true });
         } else if (act === 'echo') {
           state.echoQuery = '';
@@ -2598,12 +3033,21 @@
   }
 
   // ----------------------------------------- 初始化生命周期 -------------
-  // 云端同步应用后：刷新段落工具条状态、笔记计数；弹窗打开时重渲染列表
+  // 云端同步应用后：刷新段落工具条状态、笔记计数；弹窗或伴读打开时重渲染
   document.addEventListener('guoxue:sync-applied', function () {
     updateNoteCountBadges();
     refreshVisibleParagraphs();
-    if (state.refreshNotesList && $('deepModalMask') && $('deepModalMask').classList.contains('open')) {
-      try { state.refreshNotesList(); } catch (e) {}
+    if (state.companionOpen && state.activeTab === 'ai' && !state.aiAbort) {
+      try { renderCompanion(); } catch (e) {}
+    }
+    var maskEl = $('deepModalMask');
+    if (maskEl && maskEl.classList.contains('open')) {
+      if (state.refreshNotesList) {
+        try { state.refreshNotesList(); } catch (e) {}
+      }
+      if (state.refreshAiHistoryList) {
+        try { state.refreshAiHistoryList(); } catch (e) {}
+      }
     }
   });
 
@@ -2626,7 +3070,9 @@
             if (!document.getElementById('ch-' + jmp.chapterN) && window.GuoxueReader.showChapter) {
               window.GuoxueReader.showChapter(jmp.chapterN, { flash: true });
             }
-            focusParagraph(jmp.bookKey, jmp.chapterN, jmp.paraIndex || 0, { scroll: true, open: !isMobile() });
+            var jOpts = { scroll: true, open: jmp.tab ? true : !isMobile() };
+            if (jmp.tab) jOpts.tab = jmp.tab;
+            focusParagraph(jmp.bookKey, jmp.chapterN, jmp.paraIndex || 0, jOpts);
           }, 150);
         }
       }

@@ -211,6 +211,7 @@ Dashboard → Authentication → Sign In / Providers → Email → 关闭 **Conf
 | kind | item_key | 来源 |
 |---|---|---|
 | `note` | 笔记 `id` | `guoxue_cards_v1` |
+| `ai_chat` | `book:chapterN:paraIndex` | `guoxue_ai_chats_v1` |
 | `reflect` | `book:chapterN:paraIndex` | `guoxue_reflect_v1` |
 | `sheng` | `book:chapterN` | `<book>_sheng_v1` |
 | `progress` | `book:last` / `book:start` / `book:read:<n>` | `<book>_last_v1` / `_start_v1` / `_read_v1` |
