@@ -25,7 +25,8 @@
   var LS_AI_CHATS = 'guoxue_ai_chats_v1';
   var LS_TS = 'guoxue_sync_ts_v1';     // 时间戳边车（无 updatedAt 的键）
   var LS_TOMB = 'guoxue_sync_tomb_v1'; // 待上传墓碑
-  var LS_SNAP = 'guoxue_sync_snap_v1'; // 上次上行键快照（用于识别删除）
+  var LS_SNAP = 'guoxue_sync_snap_v1'; // 仅旧类型：AI 对话不从键消失推断删除
+  var AI_DELETE_INTENT = 'explicit-ai-delete-v1';
 
   var STATIC_KEYS = { guoxue_cards_v1: 1, guoxue_reflect_v1: 1, guoxue_ai_chats_v1: 1, guoxue_theme: 1, guoxue_pal: 1 };
   var BOOK_SUFFIX = ['_sheng_v1', '_last_v1', '_start_v1', '_read_v1'];
@@ -109,6 +110,8 @@
 
   function rkey(kind, itemKey) { return kind + '::' + itemKey; }
   function rkeyOf(r) { return rkey(r.kind, r.item_key); }
+  function isAiKey(k) { return k.indexOf('ai_chat::') === 0; }
+  function isExplicitAiDelete(payload) { return payload && payload.deleteIntent === AI_DELETE_INTENT; }
 
   // -------------------------------------------------- 时间戳边车 / 墓碑 ---
   function tsMap() { var m = lsGetJson(LS_TS, {}); return m && typeof m === 'object' ? m : {}; }
@@ -235,6 +238,7 @@
     var noteIdx = {}; notes.forEach(function (n, i) { if (n && n.id) noteIdx[n.id] = i; });
     var refl = lsGetJson(LS_REFLECT, {}); if (!refl || typeof refl !== 'object') refl = {};
     var aiChats = lsGetJson(LS_AI_CHATS, {}); if (!aiChats || typeof aiChats !== 'object') aiChats = {};
+    var remoteAi = Object.create(null);
     var shengBooks = {};
     var kinds = {};
     var applied = false;
@@ -265,14 +269,23 @@
         refl[row.item_key] = row.payload; kinds.reflect = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
       }
       if (row.kind === 'ai_chat') {
+        // 历史无标记墓碑可能来自旧标签页，不能据此清除本机内容。
+        // 同时记住其时间，避免无意重发已在云端删除的旧内容。
+        if (remoteTs) remoteAi[rk] = remoteTs;
+        if (!remoteTs) return;
+        var current = aiChats[row.item_key];
+        var currentTs = normTs(current && current.updatedAt);
         if (row.deleted) {
-          if (remoteWins && aiChats[row.item_key] != null) {
-            delete aiChats[row.item_key]; kinds.ai_chat = 1; applied = true; remoteDeletedKeys[rk] = 1;
-          }
-          return;
+          if (!isExplicitAiDelete(row.payload) || (currentTs && remoteTs < currentTs)) return;
+          if (isExplicitAiDelete(current) && currentTs === remoteTs) return;
+          aiChats[row.item_key] = { deleteIntent: AI_DELETE_INTENT, updatedAt: remoteTs };
+        } else {
+          if ((currentTs && remoteTs <= currentTs) || !row.payload ||
+              !Array.isArray(row.payload.messages) || !row.payload.messages.length) return;
+          aiChats[row.item_key] = Object.assign({}, row.payload, { updatedAt: remoteTs });
         }
-        if (!remoteWins || !row.payload) return;
-        aiChats[row.item_key] = row.payload; kinds.ai_chat = 1; applied = true; tsSet(rk, remoteTs || nowIso()); return;
+        kinds.ai_chat = 1; applied = true;
+        return;
       }
       if (row.kind === 'sheng') {
         var parts = String(row.item_key).split(':');
@@ -310,6 +323,7 @@
     if (applied) {
       document.dispatchEvent(new CustomEvent('guoxue:sync-applied', { detail: { kinds: Object.keys(kinds) } }));
     }
+    return remoteAi;
   }
 
   // ------------------------------------------------------------- 上行 ---
@@ -318,14 +332,20 @@
       .then(function (res) { if (res && res.error) throw res.error; });
   }
 
-  function pushLocal() {
+  function pushLocal(remoteAi) {
     var cur = collectRecords();
     var byKey = {};
-    cur.forEach(function (r) { byKey[rkeyOf(r)] = r; });
+    cur.forEach(function (r) { if (r.kind !== 'ai_chat') byKey[rkeyOf(r)] = r; });
 
     var snap = lsGetJson(LS_SNAP, null);
     var tomb = lsGetJson(LS_TOMB, {}) || {};
     var iso = nowIso();
+    // 清理 v12 曾写进旧版共享快照/队列的 AI 键；新记录只由显式操作产生墓碑。
+    Object.keys(tomb).forEach(function (k) { if (isAiKey(k)) delete tomb[k]; });
+    if (Array.isArray(snap) && snap.some(isAiKey)) {
+      snap = snap.filter(function (k) { return !isAiKey(k); });
+      lsSetJson(LS_SNAP, snap);
+    }
 
     if (snap && snap.length) {
       snap.forEach(function (k) {
@@ -335,8 +355,18 @@
     lsSetJson(LS_TOMB, tomb);
 
     var userId = state.user.id;
-    var rows = cur.map(function (r) {
+    var rows = cur.filter(function (r) {
+      return r.kind !== 'ai_chat' || !remoteAi[rkeyOf(r)] || normTs(r.updated_at) > remoteAi[rkeyOf(r)];
+    }).map(function (r) {
       return { user_id: userId, kind: r.kind, item_key: r.item_key, payload: r.payload, updated_at: normTs(r.updated_at) || iso, deleted: false };
+    });
+    var ai = lsGetJson(LS_AI_CHATS, {}) || {};
+    Object.keys(ai).forEach(function (key) {
+      var value = ai[key];
+      var ts = normTs(value && value.updatedAt);
+      if (!isExplicitAiDelete(value) || !ts || ts <= (remoteAi[rkey('ai_chat', key)] || '')) return;
+      rows.push({ user_id: userId, kind: 'ai_chat', item_key: key,
+        payload: { deleteIntent: AI_DELETE_INTENT }, updated_at: ts, deleted: true });
     });
     for (var k in tomb) {
       if (!Object.prototype.hasOwnProperty.call(tomb, k)) continue;
@@ -365,8 +395,7 @@
     state.syncing = true;
     renderStatus();
     return pullRemote()
-      .then(function (rows) { applyRemote(rows); })
-      .then(function () { return pushLocal(); })
+      .then(function (rows) { return pushLocal(applyRemote(rows)); })
       .then(function () {
         state.syncing = false;
         state.lastSyncAt = Date.now();

@@ -10,6 +10,7 @@
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
   var LS_AI_CHATS = 'guoxue_ai_chats_v1';
+  var AI_DELETE_INTENT = 'explicit-ai-delete-v1';
   var LS_JUMP = 'guoxue_jump_target_v1';
   var LS_COMPARE_SWAP = 'guoxue_compare_swap_v1';
   var LS_CP_W = 'guoxue_companion_w_v1';
@@ -188,12 +189,16 @@
       .replace(/\n?（已停止）[\s\S]*$/, '')
       .trim();
   }
+  function nextAiTimestamp(record) {
+    var previous = Date.parse(record && record.updatedAt);
+    return new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0)).toISOString();
+  }
   function appendAiMessages(ctx, addedMsgs, mode) {
     if (!ctx || !addedMsgs || !addedMsgs.length) return null;
     var map = getAiChats();
     var k = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
-    var now = new Date().toISOString();
     var existing = map[k] && typeof map[k] === 'object' ? map[k] : null;
+    var now = nextAiTimestamp(existing);
     var curMsgs = existing && Array.isArray(existing.messages) ? existing.messages.slice() : [];
     var usedMode = mode || state.aiMode || 'probe';
     for (var i = 0; i < addedMsgs.length; i++) {
@@ -226,12 +231,14 @@
     return map[k];
   }
   function deleteAiThreadByKey(k) {
-    if (!k) return;
+    if (!k) return false;
     var map = getAiChats();
-    if (!Object.prototype.hasOwnProperty.call(map, k)) return;
-    delete map[k];
-    saveAiChats(map);
+    var current = map[k];
+    if (!current || !Array.isArray(current.messages) || !current.messages.length) return false;
+    map[k] = { deleteIntent: AI_DELETE_INTENT, updatedAt: nextAiTimestamp(current) };
+    if (!lsSetJson(LS_AI_CHATS, map)) return false;
     refreshVisibleParagraphs();
+    return true;
   }
   function formatShortTime(iso) {
     if (!iso) return '';
@@ -1950,13 +1957,13 @@
       var delBtn = t.closest('[data-ah-del]');
       if (delBtn) {
         var dk = delBtn.getAttribute('data-ah-del');
-        deleteAiThreadByKey(dk);
+        if (!deleteAiThreadByKey(dk)) { toast('未能删除本机伴读记录'); return; }
         if (state.activeFocus && anchorKey(state.activeFocus.bookKey, state.activeFocus.chapterN, state.activeFocus.paraIndex) === dk) {
           state.aiSkipAutoKey = dk;
           if (state.companionOpen && state.activeTab === 'ai') renderCompanion();
         }
         renderAiHistoryList();
-        toast('已删除该段伴读记录');
+        toast('已删除本机伴读记录');
         return;
       }
       var exBtn = t.closest('[data-ah-excerpt]');
@@ -2485,10 +2492,13 @@
           if (fAi) {
             var dkAi = anchorKey(fAi.bookKey, fAi.chapterN, fAi.paraIndex);
             state.aiSkipAutoKey = dkAi;
-            deleteAiThreadByKey(dkAi);
+            if (getAiMessages(fAi.bookKey, fAi.chapterN, fAi.paraIndex).length && !deleteAiThreadByKey(dkAi)) {
+              toast('未能清空本机伴读对话');
+              return;
+            }
           }
           renderCompanion();
-          toast('已清空本段伴读对话');
+          toast('已清空本机伴读对话');
           return;
         }
         if (t.id === 'cpAiSaveBtn') {
