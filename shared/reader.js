@@ -173,13 +173,14 @@
       + '    </div>'
       + '  </div></header>'
       + '  <div class="readbar" id="readbar"></div>'
+      + '  <div class="mobile-ctx-bar" id="mobileCtxBar" aria-live="polite"><span class="mobile-ctx-book">' + esc(m.book) + '</span><span class="mobile-ctx-ch" id="mobileCtxCh">封面</span></div>'
       + '  <nav class="bottom-nav" id="bottomNav">'
-      + '    <button class="bn-item" id="bnSiteHome">首页</button>'
-      + '    <button class="bn-item" id="bnToc">目录</button>'
-      + '    <button class="bn-item" id="bnHome">封面</button>'
-      + '    <button class="bn-item" id="bnStudy">研读</button>'
-      + '    <button class="bn-item" id="bnToday">今日</button>'
-      + '    <button class="bn-item" id="bnTools">工具</button>'
+      + '    <button class="bn-item" id="bnSiteHome"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg><span class="bn-lbl">首页</span></button>'
+      + '    <button class="bn-item" id="bnToc"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg><span class="bn-lbl">目录</span></button>'
+      + '    <button class="bn-item" id="bnHome"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg><span class="bn-lbl">封面</span></button>'
+      + '    <button class="bn-item" id="bnStudy"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><span class="bn-lbl">研读</span></button>'
+      + '    <button class="bn-item" id="bnToday"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg><span class="bn-lbl">今日</span></button>'
+      + '    <button class="bn-item" id="bnTools"><svg class="bn-ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.2" fill="var(--paper)"/><circle cx="15" cy="17" r="2.2" fill="var(--paper)"/></svg><span class="bn-lbl">工具</span></button>'
       + '  </nav>'
       + '  <button class="nav-handle" id="navHandle" type="button" aria-label="显示底部导航" aria-controls="bottomNav"><span></span></button>'
       + '  <nav class="flow-nav" id="flowNav" aria-label="沉浸阅读顺序导航" title="拖动可停靠到左侧或右侧">'
@@ -210,6 +211,7 @@
       + '  <div class="tp-sec"><div class="tp-sec-t">思考与笔记</div>'
       + '    <div class="tp-deep-grid">'
       + '      <button class="btn ghost" id="tpCompanionBtn" type="button">思考与笔记</button>'
+      + '      <button class="btn ghost" id="tpAiHistoryBtn" type="button">伴读记录</button>'
       + '      <button class="btn ghost" id="tpConceptBtn" type="button">主题索引</button>'
       + '      <button class="btn ghost" id="tpCardBoxBtn" type="button">我的笔记</button>'
       + '    </div>'
@@ -678,10 +680,12 @@
     n = Math.min(Math.max(n, 1), TOTAL);
     currentChapter = n;
     lsSet(LS_LAST, String(n));
+    try { localStorage.setItem(BOOK + '_last_at', new Date().toISOString()); } catch (e) {}
     markRead(n);
     ensureChapter(n);
     syncNav('ch');
     showNav();
+    updateMobileCtxBar();
     var el = $('ch-' + n);
     if (bodyClass('paged')) {
       setActiveView(el);
@@ -697,11 +701,19 @@
     }));
   }
 
+  function updateMobileCtxBar() {
+    var el = $('mobileCtxCh');
+    if (!el || !data || !data.chapters) return;
+    var ch = data.chapters[currentChapter - 1];
+    el.textContent = ch ? ('第' + cnNum(currentChapter) + '章 · ' + (ch.label || '')) : '';
+  }
+
   function updatePager() {
     var info = $('pagerInfo');
     if (info) info.textContent = '第' + cnNum(currentChapter) + '章 · ' + data.chapters[currentChapter - 1].label;
     $('pPrev').disabled = currentChapter <= 1;
     $('pNext').disabled = currentChapter >= TOTAL;
+    updateMobileCtxBar();
   }
 
   // 沉浸底部顺序链接：封面 → 研读 → 第一章 → …… → 末章
@@ -943,9 +955,11 @@
       if (best !== currentChapter) {
         currentChapter = best;
         lsSet(LS_LAST, String(best));
+        try { localStorage.setItem(BOOK + '_last_at', new Date().toISOString()); } catch (e) {}
         markRead(best);
         syncTocMarks();
         updateFlowNav();
+        updateMobileCtxBar();
         scrollSidebarTo(best);
       }
     });

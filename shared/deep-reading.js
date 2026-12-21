@@ -478,6 +478,22 @@
       var aiRec = aiChats[anchorKey(bookKey, chData.n, idx)];
       var aiCount = aiRec && Array.isArray(aiRec.messages) ? aiRec.messages.length : 0;
       pEl.classList.toggle('has-ai-chat', aiCount > 0);
+      pEl.classList.toggle('has-note', pNotes.length > 0);
+      var markEl = pEl.querySelector('.para-mark-badge');
+      var markParts = [];
+      if (aiCount > 0) markParts.push('伴读 ' + aiCount);
+      if (pNotes.length > 0) markParts.push('笔记 ' + pNotes.length);
+      if (markParts.length) {
+        if (!markEl) {
+          markEl = document.createElement('span');
+          markEl.className = 'para-mark-badge';
+          markEl.setAttribute('aria-hidden', 'true');
+          pEl.insertBefore(markEl, pEl.firstChild);
+        }
+        markEl.textContent = markParts.join(' · ');
+      } else if (markEl) {
+        markEl.remove();
+      }
       var relatedCount = state.crossIndex ? findRelatedPassages(bookKey, chData.n, idx).length : 0;
 
       // 移除旧版常驻 footer（若存在）
@@ -972,7 +988,7 @@
     var genBtn = $('cpAiGenerateBtn');
     var stopBtn = $('cpAiStopBtn');
     if (genBtn) genBtn.disabled = false;
-    if (stopBtn) stopBtn.disabled = true;
+    if (stopBtn) { stopBtn.disabled = true; stopBtn.hidden = true; }
   }
 
   function renderAiMessagesHtml(history) {
@@ -1082,14 +1098,14 @@
       + quickHtml
       + '<textarea class="cp-textarea cp-ai-input" id="cpAiInput" placeholder="例如：这段话在带团队或做取舍时有什么提醒？"></textarea>'
       + '<div class="cp-btn-row">'
-      + '  <button type="button" class="btn" id="cpAiGenerateBtn">' + (history.length ? '继续追问' : '开始伴读') + '</button>'
-      + '  <button type="button" class="btn ghost" id="cpAiStopBtn" disabled>停止</button>'
-      + '  <button type="button" class="btn ghost" id="cpAiSaveBtn">归档对话</button>'
-      + '  <button type="button" class="btn ghost" id="cpAiClearBtn">清空对话</button>'
-      + '</div></div>';
+      + '  <button type="button" class="btn cp-btn-primary" id="cpAiGenerateBtn">' + (history.length ? '继续追问' : '开始伴读') + '</button>'
+      + '  <button type="button" class="btn ghost" id="cpAiStopBtn" hidden disabled>停止</button>'
+      + '  <button type="button" class="btn ghost" id="cpAiSaveBtn">归档</button>'
+      + '  <button type="button" class="btn ghost" id="cpAiClearBtn">清空</button>'
+      + '</div>'
+      + '<div class="cp-ai-hint">Ctrl / Cmd + Enter 快捷发送</div></div>';
 
-    var outEl = $('cpAiOutput');
-    if (outEl && history.length) outEl.scrollTop = outEl.scrollHeight;
+    if (history.length && body) body.scrollTop = body.scrollHeight;
 
     if (!history.length && !skippedAuto && !state.aiAbort) fetchSocratic(ctx, '');
   }
@@ -1196,7 +1212,7 @@
     var controller = new AbortController();
     state.aiAbort = controller;
     if (genBtn) { genBtn.disabled = true; genBtn.textContent = '伴读中…'; }
-    if (stopBtn) stopBtn.disabled = false;
+    if (stopBtn) { stopBtn.hidden = false; stopBtn.disabled = false; }
     var answer = '';
     var failed = false;
 
@@ -1344,7 +1360,7 @@
         genBtn.disabled = false;
         genBtn.textContent = hasMsgs ? '继续追问' : '开始伴读';
       }
-      if (stopBtn) stopBtn.disabled = true;
+      if (stopBtn) { stopBtn.disabled = true; stopBtn.hidden = true; }
       if (input) input.value = '';
       updateAiQuotaUi();
     });
@@ -1637,20 +1653,50 @@
     });
   }
 
-  // -------------------------------------- 全站弹窗：我的笔记 & 主题索引 ----
+  // -------------------------------------- 全站弹窗：我的笔记 & 伴读 & 主题 ----
+  function setModalActiveTab(tabId) {
+    var tabs = document.querySelectorAll('#dmTabs .dm-tab');
+    for (var i = 0; i < tabs.length; i++) {
+      var active = tabs[i].getAttribute('data-dm-tab') === tabId;
+      tabs[i].classList.toggle('active', active);
+      tabs[i].setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+  }
+
+  function closeDmMoreMenu() {
+    var d = $('dmMoreMenu');
+    if (d && d.open) d.removeAttribute('open');
+  }
+
   function ensureGlobalModals() {
     if ($('deepModalMask')) return;
     var mask = document.createElement('div');
     mask.className = 'deep-modal-mask';
     mask.id = 'deepModalMask';
-    mask.innerHTML = '<div class="deep-modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">'
+    mask.innerHTML = '<div class="deep-modal" role="dialog" aria-modal="true" aria-label="笔记与研读记录">'
       + '<div class="dm-head">'
       + '  <div class="dm-head-main">'
-      + '    <div class="dm-title" id="dmTitle">我的笔记</div>'
-      + '    <div class="dm-sync dm-sync--compact" id="dmSyncBar"></div>'
+      + '    <div class="dm-tabs" id="dmTabs" role="tablist">'
+      + '      <button type="button" class="dm-tab active" data-dm-tab="notes" role="tab" aria-selected="true">我的笔记</button>'
+      + '      <button type="button" class="dm-tab" data-dm-tab="ai" role="tab" aria-selected="false">伴读记录</button>'
+      + '      <button type="button" class="dm-tab" data-dm-tab="themes" role="tab" aria-selected="false">主题索引</button>'
+      + '    </div>'
       + '  </div>'
-      + '  <div class="dm-actions" id="dmHeadActions"></div>'
+      + '  <div class="dm-actions" id="dmHeadActions">'
+      + '    <details class="dm-more" id="dmMoreMenu">'
+      + '      <summary class="btn ghost" id="dmExportSummary">导出 ▾</summary>'
+      + '      <div class="dm-more-menu" role="menu">'
+      + '        <button type="button" class="dm-menu-item" id="cbExportMdBtn" role="menuitem">导出 Markdown</button>'
+      + '        <button type="button" class="dm-menu-item" id="cbExportKbBtn" role="menuitem">双链知识库导出</button>'
+      + '        <div class="dm-menu-sep" aria-hidden="true"></div>'
+      + '        <button type="button" class="dm-menu-item" id="cbExportJsonBtn" role="menuitem">备份 JSON</button>'
+      + '        <label class="dm-menu-item" role="menuitem">导入备份…<input type="file" id="cbImportInput" accept=".json,application/json" hidden></label>'
+      + '      </div>'
+      + '    </details>'
+      + '    <button type="button" class="dm-close-btn" id="dmCloseBtn" aria-label="关闭">×</button>'
+      + '  </div>'
       + '</div>'
+      + '<div class="dm-sync-strip" id="dmSyncStrip" hidden><div class="dm-sync dm-sync--compact" id="dmSyncBar"></div></div>'
       + '<div class="dm-toolbar" id="dmToolbar"></div>'
       + '<div class="dm-kb-gate" id="dmKbGate" hidden></div>'
       + '<div class="dm-body" id="dmBody"></div>'
@@ -1658,11 +1704,24 @@
     document.body.appendChild(mask);
 
     mask.addEventListener('click', function (e) {
-      if (e.target === mask) closeGlobalModal();
+      if (e.target === mask) { closeDmMoreMenu(); closeGlobalModal(); return; }
+      var more = $('dmMoreMenu');
+      if (more && more.open && !more.contains(e.target)) closeDmMoreMenu();
     });
+    $('dmTabs').addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-dm-tab]');
+      if (!tab) return;
+      closeDmMoreMenu();
+      var tid = tab.getAttribute('data-dm-tab');
+      if (tid === 'notes') openMyNotes();
+      else if (tid === 'ai') openAiHistoryModal();
+      else if (tid === 'themes') openThemeIndex();
+    });
+    $('dmCloseBtn').addEventListener('click', closeGlobalModal);
   }
 
   function closeGlobalModal() {
+    closeDmMoreMenu();
     var mask = $('deepModalMask');
     if (mask) mask.classList.remove('open');
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
@@ -1673,19 +1732,13 @@
     state.refreshAiHistoryList = null;
     var mask = $('deepModalMask');
     mask.classList.add('open');
-    $('dmTitle').textContent = '我的笔记';
-    if ($('dmSyncBar')) $('dmSyncBar').hidden = false;
-    if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
+    setModalActiveTab('notes');
+    if ($('dmMoreMenu')) $('dmMoreMenu').hidden = false;
+    closeDmMoreMenu();
+    if ($('dmSyncStrip')) $('dmSyncStrip').hidden = false;
+    if (window.GuoxueAccount && $('dmSyncBar')) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
 
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
-    $('dmHeadActions').innerHTML = ''
-      + '<button type="button" class="btn ghost" id="cbSwitchAiHistoryBtn">伴读记录</button>'
-      + '<button type="button" class="btn ghost" id="cbSwitchThemeBtn">主题索引</button>'
-      + '<button type="button" class="btn ghost" id="cbExportMdBtn">导出笔记</button>'
-      + '<button type="button" class="btn ghost" id="cbExportKbBtn">知识库导出</button>'
-      + '<button type="button" class="btn ghost" id="cbExportJsonBtn">备份</button>'
-      + '<label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">导入<input type="file" id="cbImportInput" accept=".json,application/json" hidden></label>'
-      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
 
     $('dmToolbar').style.display = 'flex';
     $('dmToolbar').innerHTML = ''
@@ -1749,13 +1802,11 @@
     renderList();
     state.refreshNotesList = renderList;
 
-    $('dmCloseBtn').onclick = closeGlobalModal;
-    $('cbSwitchAiHistoryBtn').onclick = function () { openAiHistoryModal(); };
-    $('cbSwitchThemeBtn').onclick = openThemeIndex;
     $('cbSearchInput').oninput = renderList;
     $('cbBookFilter').onchange = renderList;
-    $('cbExportMdBtn').onclick = exportAllMarkdown;
+    $('cbExportMdBtn').onclick = function () { closeDmMoreMenu(); exportAllMarkdown(); };
     $('cbExportKbBtn').onclick = function () {
+      closeDmMoreMenu();
       var acc = window.GuoxueAccount;
       var ent = acc && acc.getEntitlements ? acc.getEntitlements() : null;
       if (ent && ent.canUseProFeatures) {
@@ -1782,7 +1833,7 @@
         gate.hidden = true;
       };
     };
-    $('cbExportJsonBtn').onclick = exportAllJson;
+    $('cbExportJsonBtn').onclick = function () { closeDmMoreMenu(); exportAllJson(); };
     $('cbImportInput').onchange = function (e) {
       var file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -1834,15 +1885,13 @@
     state.refreshNotesList = null;
     var mask = $('deepModalMask');
     mask.classList.add('open');
-    $('dmTitle').textContent = 'AI 伴读记录';
-    if ($('dmSyncBar')) $('dmSyncBar').hidden = false;
-    if (window.GuoxueAccount) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
+    setModalActiveTab('ai');
+    if ($('dmMoreMenu')) $('dmMoreMenu').hidden = true;
+    closeDmMoreMenu();
+    if ($('dmSyncStrip')) $('dmSyncStrip').hidden = false;
+    if (window.GuoxueAccount && $('dmSyncBar')) window.GuoxueAccount.mountSyncBar($('dmSyncBar'));
 
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
-    $('dmHeadActions').innerHTML = ''
-      + '<button type="button" class="btn ghost" id="ahToNotesBtn">我的笔记</button>'
-      + '<button type="button" class="btn ghost" id="ahToThemeBtn">主题索引</button>'
-      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
 
     $('dmToolbar').style.display = 'flex';
     $('dmToolbar').innerHTML = ''
@@ -1946,9 +1995,6 @@
     renderAiHistoryList();
     state.refreshAiHistoryList = renderAiHistoryList;
 
-    $('dmCloseBtn').onclick = closeGlobalModal;
-    $('ahToNotesBtn').onclick = function () { openMyNotes(); };
-    $('ahToThemeBtn').onclick = openThemeIndex;
     $('ahSearchInput').oninput = renderAiHistoryList;
     $('ahBookFilter').onchange = renderAiHistoryList;
 
@@ -2016,17 +2062,12 @@
     state.refreshAiHistoryList = null;
     var mask = $('deepModalMask');
     mask.classList.add('open');
-    $('dmTitle').textContent = '全站主题索引 · 触类旁通';
-    if ($('dmSyncBar')) $('dmSyncBar').hidden = true;
+    setModalActiveTab('themes');
+    if ($('dmMoreMenu')) $('dmMoreMenu').hidden = true;
+    closeDmMoreMenu();
+    if ($('dmSyncStrip')) $('dmSyncStrip').hidden = true;
     if ($('dmKbGate')) $('dmKbGate').hidden = true;
-    $('dmHeadActions').innerHTML = ''
-      + '<button type="button" class="btn ghost" id="tiToNotesBtn">我的笔记</button>'
-      + '<button type="button" class="btn ghost" id="tiToAiHistoryBtn">伴读记录</button>'
-      + '<button type="button" class="btn" id="dmCloseBtn">关闭</button>';
     $('dmToolbar').style.display = 'none';
-    $('dmCloseBtn').onclick = closeGlobalModal;
-    $('tiToNotesBtn').onclick = function () { openMyNotes(); };
-    $('tiToAiHistoryBtn').onclick = function () { openAiHistoryModal(); };
     $('dmBody').innerHTML = '<p class="cp-prose">正在梳理站内全部书籍的共有主题…</p>';
 
     fetchCrossIndex().then(function (idx) {
@@ -2481,7 +2522,7 @@
             clearBtn._armTm = setTimeout(function () {
               if (!clearBtn) return;
               clearBtn.removeAttribute('data-armed');
-              clearBtn.textContent = '清空对话';
+              clearBtn.textContent = '清空';
             }, 4000);
             return;
           }
@@ -2558,7 +2599,7 @@
             saveBtnAi.classList.add('is-saved');
             clearTimeout(saveBtnAi._savedTm);
             saveBtnAi._savedTm = setTimeout(function () {
-              saveBtnAi.textContent = '归档对话';
+              saveBtnAi.textContent = '归档';
               saveBtnAi.classList.remove('is-saved');
             }, 1800);
           }
@@ -2672,6 +2713,14 @@
               try { inp.setSelectionRange(pos, pos); } catch (err) {}
             }
           }, 180);
+        }
+      });
+
+      cpPanel.addEventListener('keydown', function (e) {
+        if (e.target && e.target.id === 'cpAiInput' && (e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          var genBtn = $('cpAiGenerateBtn');
+          if (genBtn && !genBtn.disabled) genBtn.click();
         }
       });
     }
@@ -2852,6 +2901,14 @@
         openMyNotes();
         return;
       }
+      if (t.id === 'tpAiHistoryBtn') {
+        if (window.GuoxueReader) {
+          window.GuoxueReader.openTools(false);
+          window.GuoxueReader.openToc(false);
+        }
+        openAiHistoryModal();
+        return;
+      }
       if (t.id === 'tpConceptBtn') {
         if (window.GuoxueReader) {
           window.GuoxueReader.openTools(false);
@@ -2989,6 +3046,12 @@
       }
       var mask = $('deepModalMask');
       if (mask && mask.classList.contains('open')) {
+        var dmMore = $('dmMoreMenu');
+        if (dmMore && dmMore.open) {
+          closeDmMoreMenu();
+          e.preventDefault();
+          return;
+        }
         closeGlobalModal();
         e.preventDefault();
         return;
@@ -3026,7 +3089,7 @@
     });
   }
 
-  // ----------------------------------------- 首页入口（仅低调挂入「我的笔记」） ---
+  // ----------------------------------------- 首页入口（我的笔记 / 伴读记录） ---
   function mountHomeFeatures() {
     var navRight = document.querySelector('.nav .nav-right');
     if (navRight && !$('homeCardBoxBtn')) {
@@ -3038,8 +3101,27 @@
       cardBtn.addEventListener('click', function () { openMyNotes(); });
       navRight.insertBefore(cardBtn, navRight.firstChild);
     }
+    if (navRight && !$('homeAiHistoryBtn')) {
+      var aiBtn = document.createElement('button');
+      aiBtn.className = 'icon-btn';
+      aiBtn.id = 'homeAiHistoryBtn';
+      aiBtn.type = 'button';
+      aiBtn.textContent = '伴读记录';
+      aiBtn.addEventListener('click', function () { openAiHistoryModal(); });
+      var afterNode = $('homeCardBoxBtn');
+      if (afterNode && afterNode.nextSibling) navRight.insertBefore(aiBtn, afterNode.nextSibling);
+      else navRight.insertBefore(aiBtn, navRight.firstChild);
+    }
+    try { document.dispatchEvent(new CustomEvent('guoxue:home-nav-ready')); } catch (e) {}
     updateNoteCountBadges();
     fetchCrossIndex();
+    try {
+      var sp = new URLSearchParams(location.search);
+      var openParam = sp.get('open');
+      if (openParam === 'notes') openMyNotes();
+      else if (openParam === 'ai-history') openAiHistoryModal();
+      else if (openParam === 'themes') openThemeIndex();
+    } catch (e) {}
   }
 
   // ----------------------------------------- 初始化生命周期 -------------
@@ -3137,6 +3219,12 @@
       document.dispatchEvent(new CustomEvent('guoxue:readerready'));
     }
   }
+
+  window.GuoxueDeepReading = {
+    openMyNotes: openMyNotes,
+    openAiHistoryModal: openAiHistoryModal,
+    openThemeIndex: openThemeIndex,
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

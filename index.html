@@ -15,13 +15,13 @@
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="国学经典共读：注音 · 逐句译文 · 多视角解读——让古籍不再难读">
 <title>国学经典共读</title>
-<link rel="stylesheet" href="/shared/palette.css?v=6">
-<link rel="stylesheet" href="/shared/tokens.css?v=1">
+<link rel="stylesheet" href="/shared/palette.css?v=7">
+<link rel="stylesheet" href="/shared/tokens.css?v=2">
 <link rel="stylesheet" href="/shared/book-cover.css?v=8">
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=20">
-<link rel="stylesheet" href="/shared/account.css?v=8">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=21">
+<link rel="stylesheet" href="/shared/account.css?v=9">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
@@ -54,17 +54,18 @@ a{color:inherit}
 .brand-txt{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
 .nav-brand small{font-family:inherit;font-size:10.5px;letter-spacing:2px;color:var(--muted)}
 .nav-right{display:flex;align-items:center;gap:8px}
-.icon-btn{font-family:inherit;font-size:13px;line-height:1.4;height:32px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;padding:0 13px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:999px;cursor:pointer;transition:.18s;letter-spacing:.5px}
-.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.icon-btn{font-family:inherit;font-size:13px;line-height:1.4;height:32px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:8px;cursor:pointer;transition:.18s;letter-spacing:.5px}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
 .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ── 封面区 ── */
-.hero{width:100%;text-align:center;padding:72px 24px 40px;position:relative}
+.hero{width:100%;text-align:center;padding:64px 24px 36px;position:relative}
 .hero h1{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:clamp(34px,5.6vw,52px);font-weight:600;letter-spacing:.16em;text-indent:.16em;line-height:1.3}
 .hero .sub{margin-top:14px;font-size:15px;color:var(--soft);letter-spacing:.12em}
-.hero .rule{width:52px;height:1px;background:var(--accent);opacity:.5;margin:22px auto 0}
-.hero .stats{margin-top:20px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
-.stat{font-size:12px;letter-spacing:1px;color:var(--muted);border:1px solid var(--line);background:var(--card);padding:3px 12px;border-radius:999px}
+.hero .rule{width:52px;height:1px;background:var(--accent);opacity:.5;margin:20px auto 0}
+.hero .stats{margin-top:18px;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 0}
+.stat{font-size:12.5px;letter-spacing:.06em;color:var(--muted);padding:2px 14px;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px}
+.stat+.stat{border-left:1px solid var(--line-strong)}
 .stat b{color:var(--accent-deep);font-weight:600}
 
 /* ── 继续共读 ── */
@@ -72,17 +73,23 @@ a{color:inherit}
 .resume[hidden]{display:none}
 .resume-title{font-size:12px;letter-spacing:3px;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:10px}
 .resume-title:after{content:"";flex:1;height:1px;background:var(--line)}
-.resume-list{display:flex;flex-wrap:wrap;gap:12px}
-.resume-card{flex:1 1 250px;display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;text-decoration:none;transition:.18s;box-shadow:var(--shadow)}
+.resume-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
+.resume-card{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 16px;text-decoration:none;transition:border-color .18s,transform .18s,box-shadow .18s;box-shadow:var(--shadow)}
 .resume-card:hover{border-color:var(--accent);transform:translateY(-1px)}
-.resume-card .rk{font-family:"STKaiti","KaiTi",serif;font-size:20px;letter-spacing:2px;flex:none}
-.resume-card .rp{font-size:11.5px;color:var(--muted);letter-spacing:.5px}
-.resume-card .go{margin-left:auto;font-size:12px;color:var(--accent-deep);white-space:nowrap}
+.resume-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.resume-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.resume-card .rk{font-family:"STKaiti","KaiTi",serif;font-size:20px;letter-spacing:2px;color:var(--ink)}
+.resume-card .rt{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.resume-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.resume-meta .go{color:var(--accent-deep);white-space:nowrap;transition:transform .16s}
+.resume-card:hover .resume-meta .go{transform:translateX(2px)}
+.rp-bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden}
+.rp-bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .25s ease}
 
 /* ── 筛选 ── */
 .filter-bar{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:26px 24px 30px}
 .filter-bar[hidden]{display:none}
-.filter-bar button{font-family:inherit;padding:5px 18px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-size:13.5px;color:var(--soft);cursor:pointer;transition:.18s;letter-spacing:.08em}
+.filter-bar button{font-family:inherit;padding:5px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13.5px;color:var(--soft);cursor:pointer;transition:.18s;letter-spacing:.08em}
 .filter-bar button:hover{border-color:var(--accent);color:var(--accent)}
 .filter-bar button.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
 .filter-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -113,14 +120,14 @@ a{color:inherit}
 .sk-line{height:11px;border-radius:999px}
 .sk-line.meta{width:38%;height:11px}
 .sk-go{width:68px;height:13px}
-.sk-pill{width:62px;height:31px;border-radius:999px}
-.sk-stat{width:104px;height:14px;margin:4px 0;border-radius:999px}
+.sk-pill{width:62px;height:31px;border-radius:8px}
+.sk-stat{width:104px;height:14px;margin:4px 0;border-radius:6px}
 @media (prefers-reduced-motion:reduce){.sk::after{animation:none}}
 
 /* ── 书目载入失败 ── */
 .state{grid-column:1/-1;text-align:center;padding:48px 24px;border:1px dashed var(--line-strong);border-radius:16px;background:var(--card);color:var(--soft);font-size:13.5px;letter-spacing:.06em}
 .state-sub{color:var(--muted);font-size:12.5px;margin-top:6px}
-.state button{margin-top:18px;font-family:inherit;font-size:13px;letter-spacing:.08em;padding:7px 20px;border:1px solid var(--accent);border-radius:999px;background:transparent;color:var(--accent-deep);cursor:pointer;transition:.18s}
+.state button{margin-top:18px;font-family:inherit;font-size:13px;letter-spacing:.08em;padding:7px 20px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent-deep);cursor:pointer;transition:.18s}
 .state button:hover{background:var(--accent);color:var(--on-accent)}
 .state button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -205,20 +212,20 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
   .hero{padding:40px 14px 24px}
   .hero h1{font-size:clamp(28px,9vw,36px);letter-spacing:.14em;text-indent:.14em}
   .hero .sub{font-size:13.5px;letter-spacing:.06em}
-  .hero .stats{gap:6px}
+  .hero .stats{gap:4px 0}
+  .stat{font-size:12px;padding:2px 10px}
   /* 顶栏元素过多：窄屏只留「我的笔记 / 登录 / 更多」，其余收进「更多」菜单（单行不溢出） */
   .nav-inner{height:54px;padding:0 12px;gap:10px}
   .nav-brand{font-size:19px;letter-spacing:2.5px}
-  .brand-txt small{display:none}
   .nav-right{gap:6px}
   .icon-btn{font-size:12.5px;height:30px;padding:0 10px;letter-spacing:.3px}
   .nav-more{display:block}
   .nav-more-menu{min-width:208px;padding:8px}
   .nav-more-menu .nav-more-label{display:block;font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 10px 6px}
-  /* 菜单行：把顶栏胶囊按钮改写成整行条目 */
+  /* 菜单行：把顶栏按钮改写成整行条目 */
   .nav-more-menu > .icon-btn{display:flex;width:100%;height:auto;justify-content:flex-start;gap:9px;padding:9px 10px;border:0;border-radius:8px;font-size:13.5px;letter-spacing:1px;text-align:left}
   .nav-more-menu > .icon-btn:hover{background:var(--accent-bg);color:var(--accent-deep)}
-  /* 配色：收起胶囊、把色板摊平成列表 */
+  /* 配色：收起下拉、把色板摊平成列表 */
   .nav-more-menu #palPick{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
   .nav-more-menu #palPick > summary{display:none}
   .nav-more-menu #palMenu{position:static;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
@@ -260,7 +267,7 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
 
 <header class="nav">
   <div class="nav-inner">
-    <a class="nav-brand" href="/"><span class="brand-txt">国学共读<small>GUOXUE</small></span></a>
+    <a class="nav-brand" href="/"><span class="brand-txt">国学共读</span></a>
     <div class="nav-right">
       <button class="icon-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
       <details class="pal-pick" id="palPick">
@@ -332,24 +339,24 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
 
 <section class="tracks" aria-label="职场与管理研读专题">
   <h2>职 场 与 管 理 研 读 专 题</h2>
-  <p class="tracks-sub">带队识人、审势权变与定静修身——从现实问题直接切入对应经典</p>
+  <p class="tracks-sub">带队识人、审势权变与定静修身——从现实问题直接切入对应经典，随句开启 AI 伴读追问</p>
   <div class="tracks-grid">
     <a class="track-card" href="/bingjian/#ch-1">
       <div class="track-kicker">识人用人 · 冰鉴 × 长短经</div>
       <div class="track-title">知人识微，任贤察德</div>
-      <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，减少招聘合作与用人判断的盲区。</p>
+      <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，结合 AI 伴读剖析招聘合作与用人盲区。</p>
       <span class="track-go">切入《冰鉴》首章<span class="ar">→</span></span>
     </a>
     <a class="track-card" href="/sushu/#ch-1">
       <div class="track-kicker">审势权变 · 素书 × 长短经</div>
       <div class="track-title">审势知机，经权相济</div>
-      <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间做出清醒取舍。</p>
+      <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间借助随句追问厘清取舍。</p>
       <span class="track-go">切入《素书》原始章<span class="ar">→</span></span>
     </a>
     <a class="track-card" href="/daxue/#ch-1">
       <div class="track-kicker">修身定静 · 大学 × 止学</div>
       <div class="track-title">知止而后定，反求诸己</div>
-      <p class="track-desc">复杂局面下先定心神、辨本末、明止境，守住长期主义的边界与内在定力。</p>
+      <p class="track-desc">复杂局面下先定心神、辨本末、明止境，用逐句省察守住长期主义的边界与定力。</p>
       <span class="track-go">切入《大学》经一章<span class="ar">→</span></span>
     </a>
   </div>
@@ -358,12 +365,12 @@ html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,trans
 <section class="benefits">
   <h2>每 部 经 典 都 配 齐</h2>
   <div class="benefits-inner">
-    <div class="bf-item"><span class="bf-ico">译</span><div><strong>逐句译文</strong><span>原文与现代汉语逐句对照，不再望文生义</span></div></div>
-    <div class="bf-item"><span class="bf-ico">音</span><div><strong>生僻字注音</strong><span>通假字、异读字逐一标注，点按即看说明</span></div></div>
-    <div class="bf-item"><span class="bf-ico">索</span><div><strong>站内搜索</strong><span>经文、译文、注解全文检索，直达所在章节</span></div></div>
-    <div class="bf-item"><span class="bf-ico">研</span><div><strong>研读专区</strong><span>结构脉络、概念词典、名句摘录一目了然</span></div></div>
-    <div class="bf-item"><span class="bf-ico">夜</span><div><strong>夜览模式</strong><span>夜间护眼，分页 / 连续双模式随心切换</span></div></div>
-    <div class="bf-item"><span class="bf-ico">省</span><div><strong>章尾省察</strong><span>每章配提问式自省，把古人智慧用在自己身上</span></div></div>
+    <div class="bf-item"><span class="bf-ico">译</span><div><strong>逐句译文与注音</strong><span>原文与现代汉语逐句对照，通假字、异读字点按即看</span></div></div>
+    <div class="bf-item"><span class="bf-ico">伴</span><div><strong>AI 伴读与续聊</strong><span>随句多轮追问，同一句保留连续主对话流随时回看</span></div></div>
+    <div class="bf-item"><span class="bf-ico">对</span><div><strong>跨书同屏对照</strong><span>关联经文与主题索引一键联动，典籍脉络一目了然</span></div></div>
+    <div class="bf-item"><span class="bf-ico">记</span><div><strong>笔记与双链导出</strong><span>支持 Markdown、双链知识库与 JSON 完整备份导出</span></div></div>
+    <div class="bf-item"><span class="bf-ico">色</span><div><strong>夜览与五套配色</strong><span>纸墨、朱砂、黛青、竹绿、赭红，昼夜护眼随心切换</span></div></div>
+    <div class="bf-item"><span class="bf-ico">云</span><div><strong>多端云端同步</strong><span>本地优先离线可读，登录后进度、笔记与对话自动同步</span></div></div>
   </div>
 </section>
 
@@ -434,21 +441,38 @@ function syncMoreLayout() {
   var right = document.querySelector('.nav .nav-right');
   if (!more || !right) return;
   var narrow = !!(NAV_MORE_MQ && NAV_MORE_MQ.matches);
-  var nodes = [
-    document.querySelector('.nav [data-pwa-install]'),
-    document.getElementById('palPick'),
-    document.getElementById('themeBtn')
-  ];
+  var aiBtn = document.getElementById('homeAiHistoryBtn');
+  var installBtn = document.querySelector('.nav [data-pwa-install]');
+  var palPick = document.getElementById('palPick');
+  var themeBtn = document.getElementById('themeBtn');
+  var navMore = document.getElementById('navMore');
+  var nodes = [aiBtn, installBtn, palPick, themeBtn];
   for (var i = 0; i < nodes.length; i++) {
     if (!nodes[i]) continue;
-    if (narrow) more.appendChild(nodes[i]); else right.appendChild(nodes[i]);
+    if (narrow) {
+      more.appendChild(nodes[i]);
+    } else if (nodes[i] === aiBtn) {
+      var cardBtn = document.getElementById('homeCardBoxBtn');
+      if (cardBtn && cardBtn.nextSibling) right.insertBefore(aiBtn, cardBtn.nextSibling);
+      else right.insertBefore(aiBtn, installBtn || palPick || themeBtn || navMore);
+    } else {
+      right.insertBefore(nodes[i], navMore || null);
+    }
   }
   // 菜单里的配色要常显：<details> 折叠态不会渲染内容，用 open 撑开
-  var pick = document.getElementById('palPick');
-  if (pick) { if (narrow) pick.setAttribute('open', ''); else pick.removeAttribute('open'); }
-  var bar = document.getElementById('navMore');
-  if (bar && !narrow) bar.removeAttribute('open');
+  if (palPick) { if (narrow) palPick.setAttribute('open', ''); else palPick.removeAttribute('open'); }
+  if (navMore && !narrow) navMore.removeAttribute('open');
 }
+var moreMenuEl = document.getElementById('navMoreMenu');
+if (moreMenuEl) {
+  moreMenuEl.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#homeAiHistoryBtn')) {
+      var bar = document.getElementById('navMore');
+      if (bar) bar.removeAttribute('open');
+    }
+  });
+}
+document.addEventListener('guoxue:home-nav-ready', syncMoreLayout);
 if (NAV_MORE_MQ) {
   var onMoreMq = function () { syncMoreLayout(); };
   if (NAV_MORE_MQ.addEventListener) NAV_MORE_MQ.addEventListener('change', onMoreMq);
@@ -490,9 +514,38 @@ document.addEventListener('click', function (e) {
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 syncMoreLayout();
 
-/* 本地进度：阅读器写入 `<key>_last_v1` */
+/* 本地进度：阅读器写入 `<key>_last_v1` 与 `<key>_last_at`；兼容同步边车 `guoxue_sync_ts_v1` */
 function lastRead(key) {
   try { return parseInt(localStorage.getItem(key + '_last_v1') || '0', 10) || 0; } catch (e) { return 0; }
+}
+function lastReadAt(key) {
+  try {
+    var direct = localStorage.getItem(key + '_last_at');
+    if (direct) {
+      var td = Date.parse(direct);
+      if (isFinite(td)) return td;
+    }
+    var raw = localStorage.getItem('guoxue_sync_ts_v1');
+    if (raw) {
+      var map = JSON.parse(raw);
+      var iso = map && map['progress::' + key + ':last'];
+      if (iso) {
+        var ts = Date.parse(iso);
+        if (isFinite(ts)) return ts;
+      }
+    }
+  } catch (e) {}
+  return 0;
+}
+function fmtRelTime(ms) {
+  if (!ms) return '';
+  var diff = Date.now() - ms;
+  if (diff < 60000) return '刚刚';
+  if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+  if (diff < 7 * 86400000) return Math.floor(diff / 86400000) + ' 天前';
+  var d = new Date(ms);
+  return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
 fetch('/books.json').then(function (r) {
@@ -545,16 +598,25 @@ function buildFilter() {
 function renderResume() {
   var list = BOOKS.map(function (b) {
     var n = lastRead(b.key);
-    return n > 0 ? { b: b, n: n } : null;
-  }).filter(Boolean).sort(function (x, y) { return y.n - x.n; }).slice(0, 3);
+    return n > 0 ? { b: b, n: n, ts: lastReadAt(b.key), ratio: b.total > 0 ? n / b.total : 0 } : null;
+  }).filter(Boolean).sort(function (x, y) {
+    if (x.ts !== y.ts) return y.ts - x.ts;
+    if (x.ratio !== y.ratio) return y.ratio - x.ratio;
+    return y.n - x.n;
+  }).slice(0, 3);
 
   var host = document.getElementById('resume');
   if (!list.length) { host.hidden = true; return; }
   document.getElementById('resumeList').innerHTML = list.map(function (it) {
-    return '<a class="resume-card" href="/' + it.b.key + '/#ch-' + it.n + '">'
-      + '<span class="rk">' + it.b.book + '</span>'
-      + '<span class="rp">读到第 ' + it.n + ' / ' + it.b.total + ' 章</span>'
-      + '<span class="go">继续 →</span></a>';
+    var total = it.b.total || 1;
+    var pct = Math.max(0, Math.min(100, Math.round(it.n / total * 100)));
+    var rel = fmtRelTime(it.ts);
+    return '<a class="resume-card" href="/' + esc(it.b.key) + '/#ch-' + it.n + '">'
+      + '<div class="resume-top"><span class="rk">' + esc(it.b.book) + '</span>'
+      + (rel ? '<span class="rt">' + esc(rel) + '</span>' : '') + '</div>'
+      + '<div class="rp-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="resume-meta"><span>第 ' + it.n + ' / ' + total + ' 章 · ' + pct + '%</span>'
+      + '<span class="go">继续 →</span></div></a>';
   }).join('');
   host.hidden = false;
 }
