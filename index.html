@@ -58,7 +58,7 @@ button{font-family:inherit}
 }
 .nav-inner{
   max-width:1120px;margin:0 auto;padding:0 28px;height:60px;
-  display:flex;align-items:center;justify-content:space-between;gap:28px;
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
 }
 .nav-brand{
   font-family:var(--font-display);font-size:23px;font-weight:600;
@@ -66,7 +66,7 @@ button{font-family:inherit}
   white-space:nowrap;flex:none;line-height:1;
 }
 .nav-links{
-  display:flex;align-items:center;gap:26px;flex:1;justify-content:center;min-width:0;
+  display:flex;align-items:center;gap:24px;flex:1;justify-content:flex-end;min-width:0;
 }
 .nav-link{
   font-family:var(--font-ui);font-size:14px;font-weight:400;line-height:1;
@@ -82,7 +82,13 @@ button{font-family:inherit}
 .nav-link:hover{color:var(--ink)}
 .nav-link:hover::after{transform:scaleX(1)}
 .nav-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
-.nav-right{display:flex;align-items:center;gap:10px;flex:none}
+.nav-sep{
+  width:1px;height:14px;background:var(--line-strong);flex:none;
+}
+.nav-right{display:flex;align-items:center;gap:14px;flex:none}
+.nav-right .nav-account-center{order:1}
+.nav-right #acctNavBtn{order:2}
+.nav-right .nav-more{order:3}
 .nav-right .icon-btn{
   font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1;
   height:34px;padding:0 14px;border:1px solid var(--line-strong);
@@ -417,7 +423,7 @@ button{font-family:inherit}
 @media (max-width:640px){
   .nav-inner{height:54px;padding:0 16px;gap:12px}
   .nav-brand{font-size:20px}
-  .nav-links{display:none}
+  .nav-links,.nav-sep,.nav-account-center{display:none}
   .nav-more{display:block}
   .nav-right{gap:8px}
   .band{padding-left:16px;padding-right:16px}
@@ -439,7 +445,9 @@ button{font-family:inherit}
       <a class="nav-link" href="#shelf">书架</a>
       <a class="nav-link" href="#tracks">专题</a>
     </nav>
+    <span class="nav-sep" aria-hidden="true"></span>
     <div class="nav-right">
+      <a class="nav-link nav-account-center" id="navAccountCenter" href="/account">我的账号</a>
       <details class="nav-more" id="navMore">
         <summary class="nav-more-btn" aria-label="更多菜单">目录</summary>
         <div class="nav-more-menu" id="navMoreMenu">
@@ -447,6 +455,7 @@ button{font-family:inherit}
           <a href="#tracks">研读专题</a>
           <button type="button" id="moreNotesBtn">我的笔记</button>
           <button type="button" id="moreAiBtn">伴读记录</button>
+          <a href="/account">我的账号</a>
         </div>
       </details>
     </div>
