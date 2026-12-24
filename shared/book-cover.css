@@ -310,116 +310,190 @@
 }
 .bc-back-inner{
   position:absolute;
-  inset:24px 21px 22px;
+  inset:20px 18px 18px;
   z-index:3;
-  display:flex;
-  flex-direction:column;
-  gap:10px;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto auto;
+  gap:8px;
+  overflow:hidden;
 }
 .bc-back-head{
   display:flex;
   align-items:baseline;
   justify-content:space-between;
-  gap:8px;
-  padding-bottom:8px;
+  gap:6px;
+  padding-bottom:6px;
   border-bottom:1px solid color-mix(in srgb,var(--bc-line) 65%,transparent);
+  min-width:0;
 }
 .bc-back-title{
   font-family:var(--font-display,"STKaiti","KaiTi",serif);
-  font-size:18px;
+  font-size:17px;
   font-weight:600;
-  letter-spacing:.12em;
+  letter-spacing:.1em;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  min-width:0;
 }
 .bc-back-cat{
   font-family:var(--font-ui,system-ui,sans-serif);
   font-size:10px;
-  letter-spacing:.1em;
-  opacity:.76;
+  letter-spacing:.08em;
+  opacity:.78;
+  white-space:nowrap;
+  flex:none;
 }
 .bc-back-intro{
   font-family:var(--font-reading,"Noto Serif SC",serif);
   font-size:11.5px;
-  line-height:1.72;
+  line-height:1.62;
   opacity:.92;
   margin:0;
-  flex:1;
+  min-height:0;
+  align-self:start;
   overflow:hidden;
   display:-webkit-box;
   -webkit-line-clamp:6;
   -webkit-box-orient:vertical;
+  word-break:break-word;
 }
-.bc-back-meta{display:flex;flex-direction:column;gap:5px}
-.bc-back-bar{height:2px;background:rgba(255,247,232,.22);overflow:hidden}
+.bc-back-meta{display:flex;flex-direction:column;gap:4px;padding-top:4px}
+.bc-back-bar{height:2px;background:rgba(255,247,232,.22);overflow:hidden;border-radius:1px}
 .bc-back-bar i{display:block;height:100%;background:var(--bc-ink)}
 .bc-back-stats{
   font-family:var(--font-ui,system-ui,sans-serif);
   font-size:10px;
-  letter-spacing:.03em;
-  opacity:.82;
+  letter-spacing:.02em;
+  opacity:.84;
   font-variant-numeric:tabular-nums;
+  white-space:nowrap;
 }
 .bc-back-actions{
   display:flex;
   align-items:center;
   justify-content:space-between;
-  gap:8px;
+  gap:6px;
   padding-top:2px;
 }
 .bc-back-go{
   display:inline-flex;
   align-items:center;
   justify-content:center;
+  flex:1 1 auto;
+  min-width:0;
   height:28px;
-  padding:0 11px;
+  padding:0 8px;
   border-radius:3px;
   background:rgba(251,244,230,.94);
   color:#231b15;
   font-family:var(--font-ui,system-ui,sans-serif);
-  font-size:11px;
+  font-size:10.5px;
   font-weight:600;
   text-decoration:none;
   white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
   transition:transform .16s ease,background .16s ease;
 }
 .bc-back-go:hover{background:#fff;transform:translateY(-1px)}
 .bc-flip-back{
+  flex:none;
   background:transparent;
   border:1px solid color-mix(in srgb,var(--bc-line) 85%,transparent);
   border-radius:3px;
   height:28px;
-  padding:0 10px;
+  padding:0 8px;
   color:var(--bc-ink);
   font-family:var(--font-ui,system-ui,sans-serif);
-  font-size:11px;
+  font-size:10.5px;
   cursor:pointer;
   white-space:nowrap;
   transition:background .16s ease,border-color .16s ease;
 }
 .bc-flip-back:hover{background:rgba(255,248,236,.12);border-color:var(--bc-ink)}
 
-/* ── 迷你尺寸（侧栏 / 工具箱 / 研读页） ── */
-.bc--mini .bc-back,.bc--mini .bc-frame,.bc--mini .bc-kicker,.bc--mini .bc-latin,.bc--mini .bc-sub,.bc--mini .bc-imprint{display:none}
+/* ── 迷你尺寸（侧栏 / 工具箱 / 研读页 · 细双线烫金框 + 压淡暗纹 + 竖排楷体） ── */
+.bc--mini .bc-back,.bc--mini .bc-kicker,.bc--mini .bc-latin,.bc--mini .bc-sub,.bc--mini .bc-imprint,.bc--mini .bc-corner{display:none}
 .bc--mini .bc-book{
   border-radius:2px 4px 4px 2px;
-  box-shadow:0 2px 6px rgba(24,18,12,.22);
+  box-shadow:
+    0 1px 2px rgba(24,18,12,.16),
+    0 4px 10px -4px rgba(24,18,12,.28),
+    inset 0 1px 0 rgba(255,255,255,.18);
 }
-.bc--mini .bc-spine{width:11%;border-radius:2px 0 0 2px}
+.bc--mini .bc-spine{
+  width:11.5%;
+  border-radius:2px 0 0 2px;
+  background:
+    linear-gradient(90deg,
+      rgba(0,0,0,.36) 0%,
+      rgba(255,255,255,.18) 32%,
+      rgba(0,0,0,.06) 62%,
+      rgba(0,0,0,.44) 100%),
+    var(--bc-color);
+}
 .bc--mini .bc-spine i{display:none}
-.bc--mini .bc-face{left:11%;right:7%;border-radius:0 3px 3px 0}
-.bc--mini .bc-pages{width:7%;border-radius:0 3px 3px 0}
-.bc--mini .bc-content{inset:8% 6%;justify-content:center}
+.bc--mini .bc-face{
+  left:11.5%;
+  right:5.5%;
+  border-radius:0 3px 3px 0;
+  background:
+    radial-gradient(110% 80% at 24% 12%, rgba(255,250,236,.14) 0%, transparent 58%),
+    linear-gradient(160deg,
+      color-mix(in srgb,var(--bc-color) 96%,#fff) 0%,
+      var(--bc-color) 55%,
+      color-mix(in srgb,var(--bc-color) 82%,#120c08) 100%);
+  box-shadow:inset 1.5px 0 3px rgba(0,0,0,.22),inset -1px 0 2px rgba(0,0,0,.12);
+}
+.bc--mini .bc-pages{
+  width:5.5%;
+  top:1.8%;
+  bottom:1.8%;
+  border-radius:0 3px 3px 0;
+  background:
+    linear-gradient(180deg,rgba(0,0,0,.10),transparent 12%,transparent 88%,rgba(0,0,0,.14)),
+    repeating-linear-gradient(90deg,
+      color-mix(in srgb,var(--paper,#f5f1e8) 86%,#b8a586) 0 1px,
+      color-mix(in srgb,var(--paper,#f5f1e8) 98%,#fff) 1px 2px);
+}
+.bc--mini .bc-pattern{
+  opacity:.055 !important;
+  filter:saturate(.6);
+}
+.bc--mini .bc-frame{
+  display:block;
+  inset:3.5px 3.5px 3.5px 3px;
+  border:0.75px solid color-mix(in srgb,#e8c88c 68%,transparent);
+  border-radius:1.5px;
+}
+.bc--mini .bc-frame::after{
+  inset:1.5px;
+  border:0.5px solid color-mix(in srgb,#e8c88c 42%,transparent);
+  border-radius:1px;
+}
+.bc--mini .bc-content{
+  inset:13% 12%;
+  justify-content:center;
+}
 .bc--mini .bc-hero{margin:0}
 .bc--mini .bc-title,
 .bc--mini .bc-title.bc-title--long{
-  font-size:clamp(9px,1.2vw,11.5px);
-  letter-spacing:.12em;
+  font-family:var(--font-display,"STKaiti","KaiTi","Kaiti SC",serif);
+  font-size:12.5px;
+  font-weight:600;
+  letter-spacing:.18em;
   text-indent:0;
   writing-mode:vertical-rl;
   text-orientation:upright;
-  line-height:1.05;
+  line-height:1.08;
   white-space:normal;
-  text-shadow:none;
+  color:#fbf2df;
+  text-shadow:0 1px 1.5px rgba(0,0,0,.32);
 }
+.bc--mini.bc--ink .bc-frame{border-color:rgba(222,188,126,.68)}
+.bc--mini.bc--ink .bc-frame::after{border-color:rgba(222,188,126,.40)}
+.bc--mini.bc--ink .bc-title{color:#f4e3c0}
 
 /* ── 暗色模式光学适配 ── */
 [data-theme="dark"] .bc-face,[data-theme="dark"] .bc-spine,[data-theme="dark"] .bc-back{
@@ -452,10 +526,30 @@
 @media (max-width:640px){
   .cover .cover-hero .bc{max-width:180px}
   .cover .cover-hero .cover-copy h1{font-size:34px;letter-spacing:5px;text-indent:5px}
-  .bc-content{inset:20px 16px 19px 15px}
-  .bc-corner{width:22px;height:16px}
-  .bc-sub{font-size:8.2px;margin-bottom:8px}
+  .bc-frame{inset:7px 7px 7px 6px}
+  .bc-content{inset:18px 14px 17px 13px}
+  .bc-corner{width:20px;height:15px}
+  .bc-sub{font-size:8px;margin-bottom:6px}
   .bc-imprint-text{font-size:6.5px;letter-spacing:.12em}
+  /* 窄屏双列书架背面严格收紧，绝不溢出或压住进度条 */
+  .bc-back .bc-frame{inset:6px}
+  .bc-back-inner{inset:14px 12px 12px;gap:5px}
+  .bc-back-head{padding-bottom:4px}
+  .bc-back-title{font-size:14px;letter-spacing:.06em}
+  .bc-back-cat{font-size:9px}
+  .bc-back-intro{font-size:10px;line-height:1.48;-webkit-line-clamp:3}
+  .bc-back-meta{gap:3px;padding-top:2px}
+  .bc-back-stats{font-size:9px}
+  .bc-back-actions{gap:4px;padding-top:1px}
+  .bc-back-go,.bc-flip-back{height:24px;padding:0 6px;font-size:9.5px}
+  /* 窄屏迷你书封微调字号，保证双字/三字都舒展不挤框 */
+  .bc--mini .bc-title,
+  .bc--mini .bc-title.bc-title--long{font-size:11.5px;letter-spacing:.12em}
+}
+@media (max-width:380px){
+  .bc-back-inner{inset:12px 10px 10px;gap:4px}
+  .bc-back-intro{font-size:9.5px;line-height:1.42;-webkit-line-clamp:2}
+  .bc-back-go,.bc-flip-back{height:23px;padding:0 5px;font-size:9px}
 }
 
 /* 侧栏 mini 书封 */

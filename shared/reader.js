@@ -670,23 +670,26 @@
       bodyHtml = tmp.innerHTML;
     }
     c._glossMap = gloss.map;
-    var metaParts = [
-      '约 ' + readMin + ' 分钟',
-      charCnt + ' 字',
-      (c.paras ? c.paras.length : 0) + ' 段'
-    ];
-    if (glossHits > 0) metaParts.push('含 ' + glossHits + ' 处词释（点按查看）');
+    var pCnt = c.paras ? c.paras.length : 0;
+    var rhythm = c.rhythm || (function (pc, cc) {
+      var n = Math.max(1, pc);
+      var lbl = n === 2 ? '两' : (n <= 10 ? ('零一二三四五六七八九十'.charAt(n)) : (n < 20 ? '十' + (n > 10 ? '零一二三四五六七八九十'.charAt(n - 10) : '') : String(n)));
+      if (n <= 2 && cc < 160) return '宜静读 · 细品' + lbl + '段';
+      if (n <= 5 && cc < 420) return '宜慢读 · 细品' + lbl + '段';
+      return '宜分节深读 · 共' + lbl + '段';
+    })(pCnt, charCnt);
+    var metaParts = [rhythm, charCnt + ' 字'];
+    if (glossHits > 0) metaParts.push('含 ' + glossHits + ' 处词释');
 
     var h = '<article class="chapter view" data-view="ch" id="ch-' + c.n + '" data-chapter="' + c.n + '">'
       + '<div class="ch-head">'
       + '<span class="seal seal-lg">' + esc(c.seal || cnNum(c.n)) + '</span>'
-      + '<div class="ch-title"><h2>' + esc(c.label || c.title || ('第' + c.n + '章')) + '</h2>'
-      + '<div class="ch-meta-line">' + esc(metaParts.join(' · ')) + '</div></div>'
-      + '<span class="spacer"></span>'
+      + '<h2 class="ch-heading">' + esc(c.label || c.title || ('第' + c.n + '章')) + '</h2>'
       + '<div class="ch-head-acts">'
       + '<button class="btn ghost listen-btn" type="button" data-n="' + c.n + '">听读</button>'
       + '<button class="btn ghost share-btn" type="button" data-n="' + c.n + '">分享</button>'
       + '</div>'
+      + '<div class="ch-meta-line">' + esc(metaParts.join(' · ')) + (glossHits > 0 ? '<span class="ch-meta-hint">（点按虚线字词查看释义）</span>' : '') + '</div>'
       + '</div>'
       + '<div class="ch-map-slot" data-ch-map="' + c.n + '"></div>'
       + bodyHtml;

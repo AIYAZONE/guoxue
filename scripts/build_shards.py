@@ -52,10 +52,35 @@ def chapter_char_count(ch: dict) -> int:
 
 
 def estimate_read_minutes(char_count: int) -> int:
-    # 古文精读语速约 180 字/分钟（含停顿与思索）
+    # 沉浸深读节奏估算（保留内部数值供兼容使用，前端展示改用中文节奏标注）
     if char_count <= 0:
-        return 1
-    return max(1, int(math.ceil(char_count / 180.0)))
+        return 5
+    return max(5, int(math.ceil(char_count / 65.0)))
+
+
+CN_DIGITS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十']
+
+
+def cn_count(n: int) -> str:
+    if n == 2:
+        return '两'
+    if 0 <= n <= 10:
+        return CN_DIGITS[n]
+    if n < 20:
+        return '十' + (CN_DIGITS[n - 10] if n > 10 else '')
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return CN_DIGITS[tens] + '十' + (CN_DIGITS[ones] if ones else '')
+    return str(n)
+
+
+def reading_rhythm(para_count: int, char_count: int) -> str:
+    p = max(1, int(para_count or 0))
+    if p <= 2 and char_count < 160:
+        return f'宜静读 · 细品{cn_count(p)}段'
+    if p <= 5 and char_count < 420:
+        return f'宜慢读 · 细品{cn_count(p)}段'
+    return f'宜分节深读 · 共{cn_count(p)}段'
 
 
 def main():
@@ -127,6 +152,7 @@ def main():
                     'translation': tr_txt,
                     'insight': ins_txt,
                     'readMinutes': estimate_read_minutes(chapter_char_count(ch)),
+                    'rhythm': reading_rhythm(len(paras), chapter_char_count(ch)),
                 })
         daily_groups.append(group)
 
@@ -168,6 +194,7 @@ def main():
                 'panels': {},
                 'charCount': chars,
                 'readMinutes': estimate_read_minutes(chars),
+                'rhythm': reading_rhythm(len(ch.get('paras') or []), chars),
                 'guideOneLine': guide_line,
                 'hasZhu': bool((ch.get('panels') or {}).get('zhu')),
                 'paraCount': len(ch.get('paras') or []),

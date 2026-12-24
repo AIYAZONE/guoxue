@@ -12,7 +12,7 @@
       id: 'beginner',
       title: '七日立身入门',
       tag: '零基础推荐',
-      est: '约 12 分钟 · 7 站',
+      est: '共 7 站 · 宜逐日细读',
       desc: '从三纲领、日日新到修身立本，用七篇短章搭起国学最稳妥的心法底盘。',
       steps: [
         { bookKey: 'daxue', bookName: '大学', n: 1, label: '经一章', tip: '总纲：明明德、亲民、止于至善' },
@@ -28,7 +28,7 @@
       id: 'zhiren',
       title: '观人识微格局',
       tag: '识人用人',
-      est: '约 18 分钟 · 6 站',
+      est: '共 6 站 · 宜静心对照',
       desc: '由外而内、由静而动，结合《冰鉴》与《长短经》察神骨、辨刚柔、听余韵。',
       steps: [
         { bookKey: 'bingjian', bookName: '冰鉴', n: 1, label: '神骨', tip: '观人先观神藏于目、骨显于面' },
@@ -43,7 +43,7 @@
       id: 'strategy',
       title: '审势权变处世',
       tag: '处世谋略',
-      est: '约 16 分钟 · 7 站',
+      est: '共 7 站 · 宜慢读悟势',
       desc: '在原则与变通之间守住分寸，借《素书》《止学》《长短经》读懂大势与知止。',
       steps: [
         { bookKey: 'sushu', bookName: '素书', n: 1, label: '原始章第一', tip: '潜居抱道，以待其时' },
@@ -59,7 +59,7 @@
       id: 'inner',
       title: '修心定静安顿',
       tag: '情绪心境',
-      est: '约 16 分钟 · 7 站',
+      est: '共 7 站 · 宜晨昏静品',
       desc: '面对浮躁、委屈与起伏，用儒道两家的定静智慧把心安回当下。',
       steps: [
         { bookKey: 'zhongyong', bookName: '中庸', n: 2, label: '君子中庸', tip: '不偏不倚，随时守中' },

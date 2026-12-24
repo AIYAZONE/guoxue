@@ -1013,6 +1013,11 @@
   .acct-plan-stats .acct-stat{border-right:0;border-bottom:1px solid var(--border)}
   .acct-plan-stats .acct-stat:last-child{border-bottom:0}
   .acct-redeem-row{flex-direction:column;align-items:stretch}
+  .acct-hero-sync{width:100%}
+  .acct-hero-btns{width:100%}
+  .acct-hero-btns .acct-btn{flex:1 1 auto;justify-content:center}
+  .acct-hero-email{font-size:16px}
+  .acct-stat-lbl{white-space:normal}
 }
 
 /* ── 东方典雅书局风 · 个人中心精修层 ── */

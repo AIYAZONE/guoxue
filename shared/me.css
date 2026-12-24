@@ -699,39 +699,137 @@
     gap:20px;
   }
   .me-rail{
-    gap:16px;
+    gap:14px;
   }
   .me-profile{
     flex-direction:row;
     align-items:center;
     justify-content:space-between;
-    padding-bottom:16px;
+    flex-wrap:wrap;
+    gap:10px 14px;
+    padding-bottom:14px;
+  }
+  .me-profile-row{
+    flex:1 1 180px;
+    min-width:0;
+  }
+  .me-profile-act{
+    align-self:center;
+    flex:none;
+    height:34px;
+    padding:0 12px;
+    border:1px solid var(--border-strong);
+    border-radius:var(--r-sm,5px);
+    font-size:12.5px;
+    color:var(--ink);
   }
   .me-nav{
-    flex-direction:row;
-    gap:4px;
-    overflow-x:auto;
-    padding-bottom:8px;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:0;
+    padding-bottom:0;
     border-bottom:1px solid var(--border);
-    scrollbar-width:none;
   }
-  .me-nav::-webkit-scrollbar{display:none}
   .me-nav-item{
-    width:auto;
-    flex:none;
-    height:36px;
-    padding:0 12px;
-    font-size:13.5px;
-    gap:6px;
+    position:relative;
+    width:100%;
+    height:44px;
+    padding:0 4px;
+    border-radius:0;
+    justify-content:center;
+    gap:3px;
+    font-size:13px;
+    letter-spacing:0;
+    color:var(--soft);
+    background:transparent;
   }
-  .me-content{max-width:none}
+  .me-nav-item:hover{
+    background:transparent;
+    color:var(--ink);
+  }
+  .me-nav-item.is-active{
+    background:transparent;
+    color:var(--accent-deep);
+    font-weight:600;
+  }
+  .me-nav-item.is-active::after{
+    content:"";
+    position:absolute;
+    left:16%;
+    right:16%;
+    bottom:-1px;
+    height:2px;
+    background:var(--accent);
+  }
+  .me-nav-count{
+    font-size:10.5px;
+    line-height:1;
+    opacity:.78;
+  }
+  .me-content{max-width:none;min-width:0}
+  .me-acct-embed .acct-stat{padding:14px 12px}
+  .me-acct-embed .acct-stat:first-child{padding-left:12px}
 }
 @media (max-width:560px){
+  .me-nav-item{font-size:12.5px;height:42px}
+  .me-nav-count{display:none}
+  .me-sec-head{padding-bottom:10px;gap:4px 10px}
+  .me-sec-title{font-size:20px;letter-spacing:.04em}
+  .me-ritual-strip{
+    flex-direction:column;
+    align-items:stretch;
+    gap:14px;
+    padding:16px 0 18px;
+    margin-bottom:26px;
+  }
+  .me-ritual-stats{
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:8px;
+  }
+  .me-ritual-item{
+    flex-direction:column;
+    align-items:center;
+    gap:4px;
+    padding:4px 0;
+  }
+  .me-ritual-num{font-size:22px}
+  .me-ritual-lbl{font-size:11.5px;white-space:nowrap}
+  .me-checkin-btn{width:100%;height:42px;font-size:13.5px}
+  .me-routes-sec{margin-bottom:30px}
+  .me-route{padding:14px 0}
+  .me-route-title{font-size:16px}
+  .me-step{grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:10px 2px}
+  .me-step-name{font-size:13.5px;line-height:1.4}
+  .me-step-tip{font-size:12px}
   .me-prog-row{
     grid-template-columns:1fr;
     gap:10px;
+    padding:16px 0;
   }
-  .me-toolbar{gap:8px}
-  .me-search{flex:1 1 100%}
-  .me-select{flex:1 1 auto}
+  .me-toolbar{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:8px;
+    padding:12px 0;
+  }
+  .me-search{grid-column:1 / -1;width:100%;height:40px;font-size:14px}
+  .me-select{width:100%;height:40px;font-size:13.5px}
+  .me-export > summary{height:40px;padding:0 12px;font-size:13px}
+  .me-entry{padding:18px 0}
+  .me-entry-quote{font-size:15px;line-height:1.72}
+  .me-entry-acts{gap:14px;flex-wrap:wrap}
+  .me-acct-embed .acct-hero,.me-acct-embed .acct-sec{padding:18px 0}
+  .me-acct-embed .acct-hero{padding-top:4px}
+  .me-acct-embed .acct-hero-btns{width:100%;gap:10px}
+  .me-acct-embed .acct-hero-btns .acct-btn{flex:1 1 auto;min-height:40px}
+  .me-acct-embed .acct-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .me-acct-embed .acct-stat{padding:12px 10px;align-items:center;text-align:center}
+  .me-acct-embed .acct-stat:first-child{padding-left:10px}
+  .me-acct-embed .acct-stat-val{font-size:21px}
+  .me-acct-embed .acct-plan-stats .acct-stat{align-items:flex-start;text-align:left;padding:12px 4px}
+  .me-acct-embed .acct-redeem-row .acct-btn{width:100%;min-height:42px}
+  .me-kb-gate{flex-direction:column;align-items:stretch;gap:12px}
+  .me-kb-gate-acts{width:100%}
+  .me-kb-gate-acts .ws-btn{flex:1 1 auto;height:40px}
 }

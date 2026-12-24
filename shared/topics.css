@@ -292,6 +292,7 @@
   }
   .tp-item-sub,.tp-item-count{display:none}
   .tp-item-name{font-size:13.5px}
-  .topics-content{max-width:none}
-  .tp-p-text{font-size:17px}
+  .topics-content{max-width:none;min-width:0}
+  .tp-p-text{font-size:16.5px;line-height:1.9}
+  .tp-item{min-height:38px;display:inline-flex;align-items:center}
 }
