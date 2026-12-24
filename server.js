@@ -1,6 +1,7 @@
 import express from 'express';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import {
   assertAdminRequestAllowed,
@@ -94,6 +95,159 @@ const HOST = String(process.env.HOST || '0.0.0.0').trim();
 const LOCAL_ONLY = ['127.0.0.1', 'localhost', '::1'].includes(HOST);
 const MAX_PORT_ATTEMPTS = 21;
 
+const COMPRESSIBLE_RE = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|xml|manifest\+json)|image\/svg\+xml)/i;
+
+function pickEncoding(acceptEncoding) {
+  const ae = String(acceptEncoding || '').toLowerCase();
+  if (/\bbr\b/.test(ae)) return 'br';
+  if (/\bgzip\b/.test(ae)) return 'gzip';
+  return '';
+}
+
+function appendVary(res, value) {
+  const cur = res.getHeader('Vary');
+  if (!cur) {
+    res.setHeader('Vary', value);
+    return;
+  }
+  const list = String(cur).split(',').map((s) => s.trim().toLowerCase());
+  if (!list.includes(value.toLowerCase())) {
+    res.setHeader('Vary', `${cur}, ${value}`);
+  }
+}
+
+// 零依赖响应压缩（Brotli 优先，其次 Gzip），跳过 SSE 与反向代理
+function compressionMiddleware(req, res, next) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  if (req.path === '/api/socratic' || req.path.startsWith('/api/sb')) return next();
+  if (req.headers.range) return next();
+
+  const encoding = pickEncoding(req.headers['accept-encoding']);
+  if (!encoding) return next();
+
+  appendVary(res, 'Accept-Encoding');
+
+  let decided = false;
+  let compressor = null;
+  let ended = false;
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  const origWriteHead = res.writeHead.bind(res);
+
+  function shouldCompress() {
+    if (res.statusCode === 204 || res.statusCode === 304 || res.statusCode < 200) return false;
+    if (res.getHeader('Content-Encoding')) return false;
+    const ct = String(res.getHeader('Content-Type') || '');
+    if (!COMPRESSIBLE_RE.test(ct)) return false;
+    const cl = res.getHeader('Content-Length');
+    if (cl !== undefined && Number(cl) < 512) return false;
+    return true;
+  }
+
+  function initCompressor() {
+    if (decided) return compressor;
+    decided = true;
+    if (!shouldCompress()) return null;
+
+    res.removeHeader('Content-Length');
+    res.setHeader('Content-Encoding', encoding);
+    appendVary(res, 'Accept-Encoding');
+
+    compressor = encoding === 'br'
+      ? zlib.createBrotliCompress({
+          params: {
+            [zlib.constants.BROTLI_PARAM_QUALITY]: 4,
+          },
+        })
+      : zlib.createGzip({ level: 6 });
+
+    compressor.on('data', (chunk) => {
+      if (res.destroyed) return;
+      const ok = origWrite(chunk);
+      if (!ok) {
+        compressor.pause();
+        res.once('drain', () => {
+          if (compressor && !compressor.destroyed) compressor.resume();
+        });
+      }
+    });
+    compressor.on('drain', () => {
+      if (!res.destroyed) res.emit('drain');
+    });
+    compressor.on('end', () => {
+      if (!res.destroyed && !ended) {
+        ended = true;
+        origEnd();
+      }
+    });
+    compressor.on('error', () => {
+      if (!res.destroyed && !ended) {
+        ended = true;
+        origEnd();
+      }
+    });
+    res.once('close', () => {
+      if (compressor && !compressor.destroyed) compressor.destroy();
+    });
+    return compressor;
+  }
+
+  res.writeHead = function (statusCode, ...args) {
+    if (typeof statusCode === 'number') res.statusCode = statusCode;
+    const maybeHeaders = args.length === 1 && typeof args[0] === 'object'
+      ? args[0]
+      : (args.length === 2 && typeof args[1] === 'object' ? args[1] : null);
+    if (maybeHeaders) {
+      Object.keys(maybeHeaders).forEach((k) => {
+        if (maybeHeaders[k] !== undefined) res.setHeader(k, maybeHeaders[k]);
+      });
+    }
+    initCompressor();
+    if (args.length === 1 && typeof args[0] === 'string') {
+      return origWriteHead(res.statusCode, args[0]);
+    }
+    return origWriteHead(res.statusCode);
+  };
+
+  res.write = function (chunk, enc, cb) {
+    if (typeof enc === 'function') {
+      cb = enc;
+      enc = undefined;
+    }
+    const stream = initCompressor();
+    if (!stream) return origWrite(chunk, enc, cb);
+    return enc !== undefined ? stream.write(chunk, enc, cb) : stream.write(chunk, cb);
+  };
+
+  res.end = function (chunk, enc, cb) {
+    if (req.method === 'HEAD') {
+      return origEnd(chunk, enc, cb);
+    }
+    if (typeof chunk === 'function') {
+      cb = chunk;
+      chunk = undefined;
+      enc = undefined;
+    } else if (typeof enc === 'function') {
+      cb = enc;
+      enc = undefined;
+    }
+    const stream = initCompressor();
+    if (!stream) return origEnd(chunk, enc, cb);
+    if (cb) res.once('finish', cb);
+    if (chunk !== undefined) {
+      if (enc !== undefined) stream.end(chunk, enc);
+      else stream.end(chunk);
+    } else {
+      stream.end();
+    }
+    return res;
+  };
+
+  next();
+}
+
+app.use(compressionMiddleware);
+
 // Supabase 反代需保留原始请求体；先于 json() 注册，body-parser 会置 req._body，
 // 后续 json() 自动跳过，避免请求流被消费两次。
 app.use('/api/sb', express.raw({ type: '*/*', limit: '2mb' }));
@@ -125,11 +279,43 @@ app.use((req, res, next) => {
   next();
 });
 
+let crossIndexCache = null;
+function getCrossIndexPayload() {
+  if (crossIndexCache) return crossIndexCache;
+  const raw = Buffer.from(JSON.stringify(getCrossIndex()), 'utf8');
+  crossIndexCache = {
+    raw,
+    br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }),
+    gzip: zlib.gzipSync(raw, { level: 6 }),
+    etag: `"ci-${raw.length.toString(36)}"`,
+  };
+  return crossIndexCache;
+}
+
 app.get('/api/cross-index', (req, res) => {
   try {
-    const index = getCrossIndex();
-    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
-    res.json(index);
+    const payload = getCrossIndexPayload();
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+    res.setHeader('ETag', payload.etag);
+    appendVary(res, 'Accept-Encoding');
+    if (req.headers['if-none-match'] === payload.etag) {
+      res.status(304).end();
+      return;
+    }
+    const enc = pickEncoding(req.headers['accept-encoding']);
+    if (enc === 'br') {
+      res.setHeader('Content-Encoding', 'br');
+      res.setHeader('Content-Length', payload.br.length);
+      res.end(payload.br);
+    } else if (enc === 'gzip') {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Content-Length', payload.gzip.length);
+      res.end(payload.gzip);
+    } else {
+      res.setHeader('Content-Length', payload.raw.length);
+      res.end(payload.raw);
+    }
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to build cross-book index' });
   }
@@ -362,13 +548,28 @@ app.get('/manifest.webmanifest', (req, res, next) => {
   next();
 });
 
-app.use('/icons', (req, res, next) => {
-  res.setHeader('Cache-Control', 'public, max-age=604800');
+app.use(['/icons', '/assets'], (req, res, next) => {
+  res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
   next();
 });
 
 app.use('/shared', (req, res, next) => {
-  res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  if (req.query && req.query.v) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  } else {
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+  }
+  next();
+});
+
+app.use((req, res, next) => {
+  if (
+    req.path === '/daily-pool.json' ||
+    req.path === '/books.json' ||
+    /^\/[^/]+\/(?:manifest\.json|chapters\/ch-\d+\.json)$/.test(req.path)
+  ) {
+    res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+  }
   next();
 });
 

@@ -41,7 +41,7 @@ SHELL = '''<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/shared/reader.css?v=48">
+<link rel="stylesheet" href="/shared/reader.css?v=49">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
 <link rel="stylesheet" href="/shared/book-cover.css?v=13">
@@ -51,7 +51,7 @@ SHELL = '''<!DOCTYPE html>
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/reader.js?v=37" defer></script>
+<script src="/shared/reader.js?v=38" defer></script>
 <script src="/shared/deep-reading.js?v=19" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>

@@ -1,6 +1,6 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v74';
+var VERSION = 'guoxue-v75';
 
 var SHELL = [
   '/',
@@ -8,25 +8,26 @@ var SHELL = [
   '/account',
   '/favicon.svg',
   '/manifest.webmanifest',
-  '/shared/reader.css',
-  '/shared/palette.css',
-  '/shared/tokens.css',
-  '/shared/site-shell.css',
-  '/shared/topics.css',
-  '/shared/topics.js',
-  '/shared/me.css',
-  '/shared/me.js',
-  '/shared/book-cover.css',
-  '/shared/book-cover.js',
-  '/shared/book-open.css',
-  '/shared/book-open.js',
+  '/daily-pool.json',
+  '/shared/reader.css?v=49',
+  '/shared/palette.css?v=8',
+  '/shared/tokens.css?v=3',
+  '/shared/site-shell.css?v=1',
+  '/shared/topics.css?v=1',
+  '/shared/topics.js?v=1',
+  '/shared/me.css?v=1',
+  '/shared/me.js?v=1',
+  '/shared/book-cover.css?v=13',
+  '/shared/book-cover.js?v=8',
+  '/shared/book-open.css?v=14',
+  '/shared/book-open.js?v=12',
   '/shared/appearance.js',
   '/shared/pwa.css',
   '/shared/pwa.js',
-  '/shared/reader.js',
-  '/shared/deep-reading.css',
+  '/shared/reader.js?v=38',
+  '/shared/deep-reading.css?v=22',
   '/shared/deep-reading.js?v=19',
-  '/shared/account.css',
+  '/shared/account.css?v=11',
   '/shared/account.js?v=13',
   '/shared/vendor/supabase-js@2.js',
   '/assets/cover-textures/wave.svg',
@@ -58,7 +59,7 @@ self.addEventListener('install', function (e) {
           .then(function (books) {
             var urls = [];
             books.forEach(function (b) {
-              urls.push('/' + b.key + '/', '/' + b.key + '/data.json', '/' + b.key + '/study.html');
+              urls.push('/' + b.key + '/', '/' + b.key + '/manifest.json', '/' + b.key + '/chapters/ch-1.json', '/' + b.key + '/study.html');
             });
             return precache(c, urls);
           })
@@ -120,15 +121,25 @@ self.addEventListener('fetch', function (e) {
     return;
   }
 
-  // 数据与研读页：网络优先，保证勘误 / 新增章节即时可见
+  // 轻量分片与金句池：缓存优先 + 后台更新，兼顾秒开与新鲜度
+  if (/^\/[^/]+\/chapters\/ch-\d+\.json$/.test(url.pathname) || url.pathname === '/daily-pool.json') {
+    e.respondWith(staleWhileRevalidate(req));
+    return;
+  }
+
+  // 数据清单与研读页：网络优先，保证勘误 / 新增章节即时可见
   if (/\.json$/.test(url.pathname) || /study\.html$/.test(url.pathname)) {
     e.respondWith(netFirst(req));
     return;
   }
 
-  // 样式与脚本：网络优先（避免改版后旧 CSS 与新 DOM 错配），断网回退缓存
+  // 带版本戳样式与脚本：缓存优先 + 后台更新（瞬时秒开）；无版本戳保持网络优先
   if (/^\/shared\//.test(url.pathname)) {
-    e.respondWith(netFirst(new Request(req, { cache: 'reload' })));
+    if (url.searchParams.get('v')) {
+      e.respondWith(staleWhileRevalidate(req));
+    } else {
+      e.respondWith(netFirst(new Request(req, { cache: 'reload' })));
+    }
     return;
   }
 

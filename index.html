@@ -775,61 +775,73 @@ function renderDaily(entry) {
       + '<div class="daily-art-cap">' + esc(entry.bookObj.cat || '经典') + ' · 共 ' + entry.bookObj.total + ' 章</div>';
   }
 }
-function loadDailyPool(books) {
-  var doy = dayOfYear();
-  var tasks = books.map(function (b, bIdx) {
-    return fetch('/' + b.key + '/data.json')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (data) {
-        if (!data) return [];
-        if (data.meta && data.meta.intro) {
-          var introTxt = shortIntro(data.meta.intro);
-          if (introTxt) {
-            BOOK_INTROS[b.key] = introTxt;
-            var nodes = document.querySelectorAll('[data-intro-for="' + b.key + '"]');
-            for (var n = 0; n < nodes.length; n++) nodes[n].textContent = introTxt;
-          }
-        }
-        if (!Array.isArray(data.chapters) || !data.chapters.length) return [];
-        var items = [];
-        var anshen = Array.isArray(data.anshen) ? data.anshen : [];
-        var picks = Math.min(3, data.chapters.length);
-        for (var i = 0; i < picks; i++) {
-          var ci = (doy + bIdx * 3 + i * 2) % data.chapters.length;
-          var ch = data.chapters[ci];
-          var para = (ch && Array.isArray(ch.paras) && ch.paras.length) ? ch.paras[0] : '';
-          var q = firstSentence(para);
-          if (!q) continue;
-          items.push({
-            bookObj: b,
-            bookKey: b.key,
-            bookName: b.book,
-            favchar: b.favchar,
-            seal: ch.seal || b.favchar,
-            chapterN: ch.n || (ci + 1),
-            chapterLabel: ch.label || ch.title || ('第 ' + (ci + 1) + ' 章'),
-            paraIndex: 0,
-            quote: q,
-            note: anshen[ci] || anshen[i] || '',
-          });
-        }
-        return items;
-      }).catch(function () { return []; });
+var PREFETCHED_BOOKS = {};
+function prefetchBook(key) {
+  if (!key || PREFETCHED_BOOKS[key]) return;
+  PREFETCHED_BOOKS[key] = true;
+  var ch = lastRead(key);
+  if (ch < 1) ch = 1;
+  var opts = { priority: 'low' };
+  try {
+    fetch('/' + key + '/manifest.json', opts).catch(function () {});
+    fetch('/' + key + '/chapters/ch-' + ch + '.json', opts).catch(function () {});
+  } catch (e) {
+    fetch('/' + key + '/manifest.json').catch(function () {});
+    fetch('/' + key + '/chapters/ch-' + ch + '.json').catch(function () {});
+  }
+}
+
+function applyDailyPoolPayload(payload, books) {
+  if (!payload || typeof payload !== 'object') return false;
+  var intros = payload.intros || {};
+  Object.keys(intros).forEach(function (k) {
+    if (!intros[k]) return;
+    BOOK_INTROS[k] = intros[k];
+    var nodes = document.querySelectorAll('[data-intro-for="' + k + '"]');
+    for (var n = 0; n < nodes.length; n++) nodes[n].textContent = intros[k];
   });
-  Promise.all(tasks).then(function (groups) {
-    var pool = [];
-    var maxLen = 0;
-    groups.forEach(function (g) { if (g.length > maxLen) maxLen = g.length; });
-    for (var i = 0; i < maxLen; i++) {
-      for (var g = 0; g < groups.length; g++) {
-        if (groups[g][i]) pool.push(groups[g][i]);
-      }
-    }
-    if (pool.length) {
-      DAILY_POOL = pool;
-      dailyIdx = doy % pool.length;
-      renderDaily(DAILY_POOL[dailyIdx]);
-    }
+  var bookMap = {};
+  (books || []).forEach(function (b) { bookMap[b.key] = b; });
+  var raw = Array.isArray(payload.entries) ? payload.entries : [];
+  var pool = raw.map(function (it) {
+    if (!it || !it.bookKey || !it.quote) return null;
+    return {
+      bookObj: bookMap[it.bookKey] || null,
+      bookKey: it.bookKey,
+      bookName: it.bookName || (bookMap[it.bookKey] ? bookMap[it.bookKey].book : it.bookKey),
+      favchar: it.favchar || (bookMap[it.bookKey] ? bookMap[it.bookKey].favchar : ''),
+      seal: it.seal || it.favchar || '',
+      chapterN: it.chapterN || 1,
+      chapterLabel: it.chapterLabel || ('第 ' + (it.chapterN || 1) + ' 章'),
+      paraIndex: it.paraIndex || 0,
+      quote: it.quote,
+      note: it.note || ''
+    };
+  }).filter(Boolean);
+  if (!pool.length) return false;
+  DAILY_POOL = pool;
+  dailyIdx = dayOfYear() % pool.length;
+  renderDaily(DAILY_POOL[dailyIdx]);
+  return true;
+}
+
+function loadDailyPool(books, poolPromise) {
+  var p = poolPromise || fetch('/daily-pool.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+  p.then(function (payload) {
+    if (applyDailyPoolPayload(payload, books)) return;
+    // 兼容回退：若轻量索引缺失，再按旧方式读取各书清单简介
+    (books || []).forEach(function (b) {
+      fetch('/' + b.key + '/manifest.json')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (m) {
+          if (!m || !m.meta || !m.meta.intro) return;
+          var introTxt = shortIntro(m.meta.intro);
+          if (!introTxt) return;
+          BOOK_INTROS[b.key] = introTxt;
+          var nodes = document.querySelectorAll('[data-intro-for="' + b.key + '"]');
+          for (var n = 0; n < nodes.length; n++) nodes[n].textContent = introTxt;
+        }).catch(function () {});
+    });
   });
 }
 
@@ -855,7 +867,11 @@ document.getElementById('dailyAiBtn').addEventListener('click', function () {
   location.href = '/' + bk + '/#ch-' + ch;
 });
 
-/* 加载书目 */
+/* 加载书目与轻量每日金句池（并行拉取，总体积 < 15KB） */
+var dailyPoolPromise = fetch('/daily-pool.json')
+  .then(function (r) { return r.ok ? r.json() : null; })
+  .catch(function () { return null; });
+
 fetch('/books.json').then(function (r) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -867,7 +883,7 @@ fetch('/books.json').then(function (r) {
   var grid = document.getElementById('bookGrid');
   grid.setAttribute('aria-busy', 'false');
   grid.classList.add('is-ready');
-  // 立即用首本书封兜底刊头右侧，再异步填充当日轮换
+  // 立即用首本书封兜底刊头右侧，再由轻量 daily-pool.json 切换当日轮换
   if (BOOKS.length) {
     renderDaily({
       bookObj: BOOKS[0], bookKey: BOOKS[0].key, bookName: BOOKS[0].book,
@@ -877,7 +893,7 @@ fetch('/books.json').then(function (r) {
       note: '在最高远的目标面前，从最近的自己开始。'
     });
   }
-  loadDailyPool(BOOKS);
+  loadDailyPool(BOOKS, dailyPoolPromise);
 }).catch(showLoadError);
 
 function showLoadError() {
@@ -1030,6 +1046,35 @@ bookGridEl.addEventListener('click', function (e) {
   var willFlip = !(card && card.classList.contains('is-card-flipped'));
   setCardFlipped(key, willFlip);
 });
+/* 悬停 / 触控 / 聚焦书封或继续共读时，静默预取清单与目标章分片 */
+function bindPrefetchIntent(container, getKey) {
+  if (!container) return;
+  function trigger(e) {
+    var key = getKey(e.target);
+    if (key) prefetchBook(key);
+  }
+  container.addEventListener('pointerenter', trigger, true);
+  container.addEventListener('touchstart', trigger, { passive: true, capture: true });
+  container.addEventListener('focusin', trigger, true);
+}
+bindPrefetchIntent(bookGridEl, function (t) {
+  var card = t && t.closest ? t.closest('.shelf-card[data-card-key]') : null;
+  return card ? card.getAttribute('data-card-key') : '';
+});
+bindPrefetchIntent(document.getElementById('resumeList'), function (t) {
+  var a = t && t.closest ? t.closest('a.resume-item[href]') : null;
+  if (!a) return '';
+  var m = String(a.getAttribute('href') || '').match(/^\/([^/]+)\//);
+  return m ? m[1] : '';
+});
+bindPrefetchIntent(document.getElementById('dailyGrid'), function (t) {
+  var a = t && t.closest ? t.closest('#dailyReadBtn, #dailyAiBtn, #dailyArt a') : null;
+  if (!a) return '';
+  if (a.dataset && a.dataset.book) return a.dataset.book;
+  var m = String(a.getAttribute('href') || '').match(/^\/([^/]+)\//);
+  return m ? m[1] : '';
+});
+
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') setCardFlipped('', false);
 });

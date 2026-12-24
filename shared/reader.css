@@ -1095,6 +1095,168 @@ body.immersive .deep-dive{margin-top:72px}
 @media (max-width:640px){
   .chapter{padding:24px 4px 20px}
   .ch-text{font-size:18px;line-height:2.02}
-  .wrap{padding:0 16px}
+  .wrap{padding:0 18px}
 }
 
+/* ================================================================
+   深读增强 · 阅读时长 / 句内词释 / 断点续读 / 移动端四键底栏与底抽屉
+   ================================================================ */
+.ch-title{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.ch-meta-line{
+  font-family:var(--font-ui);font-size:12px;line-height:1.45;
+  color:var(--muted);letter-spacing:.02em;font-variant-numeric:tabular-nums;
+}
+
+/* 句内难词点查：克制细虚线，不破坏宣纸宁静感 */
+.gx-term{
+  display:inline;padding:0;margin:0;border:0;background:none;
+  font:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;
+  border-bottom:1px dotted color-mix(in srgb,var(--accent) 52%,var(--line-strong));
+  cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:color .14s ease,border-color .14s ease,background .14s ease;
+}
+.gx-term:hover,.gx-term.is-open{
+  color:var(--accent-deep);
+  border-bottom-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+}
+.gx-term:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+body.no-gloss .gx-term{border-bottom:0;pointer-events:none;cursor:text;background:none;color:inherit}
+
+/* 词释浮层 */
+.gloss-pop{
+  position:fixed;z-index:260;max-width:min(320px,calc(100vw - 24px));
+  background:var(--card);border:1px solid var(--line-strong);border-radius:10px;
+  box-shadow:var(--shadow-popover);padding:12px 14px 10px;
+  font-family:var(--font-ui);color:var(--ink);
+  animation:gpIn .15s ease-out;
+}
+.gloss-pop[hidden]{display:none}
+@keyframes gpIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.gp-head{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding-bottom:6px;border-bottom:1px solid var(--line);margin-bottom:8px;
+}
+.gp-head b{font-family:var(--font-reading);font-size:16px;font-weight:600;color:var(--accent-deep)}
+.gp-close{
+  width:28px;height:28px;border:0;background:none;color:var(--muted);
+  font-size:19px;line-height:1;cursor:pointer;border-radius:50%;flex:none;
+}
+.gp-close:hover{background:var(--panel);color:var(--ink)}
+.gp-body{font-size:13.5px;line-height:1.72;color:var(--soft)}
+.gp-foot{margin-top:8px;padding-top:6px;border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.gp-more{
+  border:0;background:none;padding:2px 0;font-family:var(--font-ui);
+  font-size:12px;font-weight:500;color:var(--accent-deep);cursor:pointer;
+}
+.gp-more:hover{text-decoration:underline}
+
+/* 断点续读轻提示条 */
+.resume-bar{
+  position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%);z-index:85;
+  display:flex;align-items:center;gap:10px;
+  max-width:calc(100vw - 24px);padding:8px 10px 8px 14px;
+  background:var(--card);border:1px solid var(--line-strong);border-radius:8px;
+  box-shadow:var(--shadow-popover);font-family:var(--font-ui);font-size:12.5px;color:var(--ink);
+  white-space:nowrap;
+}
+.resume-bar[hidden]{display:none}
+.rb-btn{
+  border:0;background:none;padding:2px 4px;font:inherit;font-weight:600;
+  color:var(--accent-deep);cursor:pointer;
+}
+.rb-x{
+  border:0;background:none;padding:0 4px;font-size:16px;line-height:1;
+  color:var(--muted);cursor:pointer;
+}
+@media (min-width:1024px){
+  .resume-bar{bottom:24px}
+}
+
+/* 侧栏快捷导航（手机端收纳原本挤在底栏的 首页 / 封面 / 研读 / 今日 / 设置） */
+.sb-quick-nav{
+  display:none;align-items:center;justify-content:space-between;gap:2px;
+  padding:8px 14px;border-bottom:1px solid var(--line);background:var(--panel);
+}
+.sb-qn-btn{
+  flex:1;min-height:36px;display:inline-flex;align-items:center;justify-content:center;
+  border:0;background:none;border-radius:6px;padding:0 4px;
+  font-family:var(--font-ui);font-size:12.5px;font-weight:500;color:var(--soft);
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+}
+.sb-qn-btn:hover,.sb-qn-btn:active{background:var(--accent-bg);color:var(--accent-deep)}
+@media (max-width:1023px){
+  .sb-quick-nav{display:flex}
+}
+
+/* 底部抽屉通用把手与遮罩 */
+.sheet-grab{display:none;justify-content:center;padding:8px 0 2px;flex:none}
+.sheet-grab span{display:block;width:36px;height:4px;border-radius:999px;background:var(--line-strong)}
+.sheet-mask{
+  position:fixed;inset:0;background:rgba(36,28,18,.38);z-index:295;
+  opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s;
+}
+.sheet-mask.open{opacity:1;visibility:visible;transition:opacity .2s ease,visibility 0s}
+
+/* 进度底部抽屉 */
+.progress-sheet{
+  position:fixed;left:0;right:0;bottom:0;z-index:305;
+  max-width:520px;margin:0 auto;
+  background:var(--card);border-top:1px solid var(--line-strong);
+  border-radius:16px 16px 0 0;box-shadow:0 -8px 28px rgba(0,0,0,.16);
+  padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));
+  font-family:var(--font-ui);
+  transform:translateY(104%);visibility:hidden;
+  transition:transform .24s cubic-bezier(.22,1,.36,1),visibility 0s linear .24s;
+}
+.progress-sheet.open{
+  transform:translateY(0);visibility:visible;
+  transition:transform .24s cubic-bezier(.22,1,.36,1),visibility 0s;
+}
+.progress-sheet .sheet-grab{display:flex}
+.ps-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:6px 0 10px;border-bottom:1px solid var(--line);
+}
+.ps-title{font-family:var(--font-reading);font-size:16px;font-weight:600;color:var(--ink)}
+.ps-meta{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:14px 0 8px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums;
+}
+.ps-meta #psPctLbl{color:var(--accent-deep);font-weight:600}
+.ps-range{
+  width:100%;height:32px;accent-color:var(--accent);cursor:pointer;
+}
+.ps-nav{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;
+}
+.ps-nav .btn{min-height:42px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;font-size:13px}
+.ps-nav .btn:disabled{opacity:.4;cursor:not-allowed}
+.ps-actions{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+  margin-top:14px;padding-top:12px;border-top:1px solid var(--line);
+}
+.ps-act{
+  min-height:42px;display:inline-flex;align-items:center;justify-content:center;
+  border:0;border-radius:8px;background:var(--panel);color:var(--ink);
+  font-family:var(--font-ui);font-size:12.5px;font-weight:500;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+}
+.ps-act:active,.ps-act:hover{background:var(--accent-bg);color:var(--accent-deep)}
+
+@media (max-width:1023px){
+  .tools-panel .sheet-grab{display:flex}
+  .tools-panel{
+    border-radius:16px 16px 0 0;border-left:0;border-right:0;border-bottom:0;
+    padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));
+  }
+  .bottom-nav{padding:4px 10px calc(4px + env(safe-area-inset-bottom,0px));gap:4px}
+  .bn-item{min-height:48px;font-size:11.5px;gap:3px}
+  .bn-item .bn-ico{width:19px;height:19px}
+  .content{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .progress-sheet,.sheet-mask,.gloss-pop{animation:none!important;transition:none!important}
+}
