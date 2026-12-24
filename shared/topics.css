@@ -265,19 +265,23 @@
 
 /* ── 移动端适配：左侧目录转为顶部紧凑横滑条 ── */
 @media (max-width:860px){
+  /* 目录是横向滚动的胶囊行：栅格列必须允许收缩，
+     否则 nowrap 的胶囊会把整列撑到比屏幕还宽，右侧正文被 overflow-x:clip 裁掉 */
   .topics-split{
-    grid-template-columns:1fr;
+    grid-template-columns:minmax(0,1fr);
     gap:20px;
   }
+  .topics-rail,.ws-rail,.topics-nav,.tp-group{min-width:0;max-width:100%}
   .topics-nav{
     gap:14px;
   }
   .tp-group-list{
     display:flex;
     flex-direction:row;
-    gap:6px;
+    gap:8px;
     overflow-x:auto;
-    padding-bottom:6px;
+    max-width:100%;
+    padding:1px 0 6px;
     scrollbar-width:none;
     -webkit-overflow-scrolling:touch;
   }
@@ -289,10 +293,20 @@
     white-space:nowrap;
     border-radius:var(--r-sm,5px);
     background:var(--surface-2);
+    border:1px solid var(--border);
+  }
+  .tp-item.is-active{
+    border-color:color-mix(in srgb,var(--accent) 42%,var(--border));
   }
   .tp-item-sub,.tp-item-count{display:none}
   .tp-item-name{font-size:13.5px}
-  .topics-content{max-width:none;min-width:0}
+  .topics-content{max-width:none;min-width:0;width:100%}
   .tp-p-text{font-size:16.5px;line-height:1.9}
   .tp-item{min-height:38px;display:inline-flex;align-items:center}
+}
+
+@media (max-width:640px){
+  .tp-p-meta{flex-wrap:wrap;gap:2px 10px}
+  .tp-title{font-size:24px}
+  .tp-p-actions{gap:16px}
 }
