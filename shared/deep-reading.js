@@ -3309,6 +3309,10 @@
     if (d.view === 'ch' && d.chapter) {
       if (!state.activeFocus || state.activeFocus.chapterN !== d.chapter) {
         stopAi();
+        // 切章时清掉上一章遗留的段落选中态与结构卡片高亮，避免跨章残留
+        clearParagraphFocus();
+        var leftoverMap = document.querySelectorAll('.ch-map-node.active');
+        for (var mi = 0; mi < leftoverMap.length; mi++) leftoverMap[mi].classList.remove('active');
         state.activeFocus = {
           bookKey: d.book,
           bookName: window.GuoxueReader.getData().meta.book,
@@ -3324,9 +3328,13 @@
         if (cpPref !== 'closed') setCompanionOpen(true);
       }
       if (state.companionOpen) renderCompanion();
-    } else if (d.view === 'cover' && state.companionOpen && !isMobile()) {
-      // 封面保持开阔仪式感，不覆盖右侧边批
-      setCompanionOpen(false);
+    } else {
+      // 离开章节（封面 / 研读）时同样不保留正文段落选中态
+      clearParagraphFocus();
+      if (d.view === 'cover' && state.companionOpen && !isMobile()) {
+        // 封面保持开阔仪式感，不覆盖右侧边批
+        setCompanionOpen(false);
+      }
     }
   });
 

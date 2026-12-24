@@ -470,6 +470,21 @@
     for (var i = 0; i < notes.length; i++) notes[i].hidden = !show;
   }
 
+  // 底部「译注」按钮始终与当前章正文里译注的实际展开状态保持一致
+  function syncGlossBtn() {
+    var bng = $('bnGloss');
+    if (!bng) return;
+    var on = false;
+    var art = currentView() === 'ch' ? $('ch-' + currentChapter) : null;
+    if (art) {
+      var rt = art.querySelector('.reading-toggle');
+      var det = art.querySelector('details.det');
+      on = (rt && rt.getAttribute('aria-expanded') === 'true') || !!(det && det.open);
+    }
+    bng.classList.toggle('active', on);
+    bng.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+
   function readingTextHtml(c) {
     var rr = normalizeReading(c), ids = [], body = '';
     for (var i = 0; i < c.paras.length; i++) {
@@ -906,6 +921,7 @@
     }
     if (location.hash && location.hash !== '#cover') history.replaceState(null, '', '#cover');
     refreshCover();
+    syncGlossBtn();
     document.dispatchEvent(new CustomEvent('guoxue:viewchange', { detail: { view: 'cover', book: BOOK } }));
   }
 
@@ -921,6 +937,7 @@
       var y = $('study').getBoundingClientRect().top + window.scrollY - offset;
       window.scrollTo(0, Math.max(0, y));
     }
+    syncGlossBtn();
     document.dispatchEvent(new CustomEvent('guoxue:viewchange', { detail: { view: 'study', book: BOOK } }));
   }
 
@@ -992,6 +1009,10 @@
     updateProgressUi();
     var el = $('ch-' + n);
     if (!el) return;
+    if (opts.gloss) {
+      var rt0 = el.querySelector('.reading-toggle');
+      if (rt0 && rt0.getAttribute('aria-expanded') !== 'true') rt0.click();
+    }
     if (bodyClass('paged')) {
       setActiveView(el);
       updatePager();
@@ -1048,6 +1069,7 @@
     }
     syncTocMarks();
     updateFlowNav();
+    syncGlossBtn();
     document.dispatchEvent(new CustomEvent('guoxue:viewchange', {
       detail: { view: 'ch', book: BOOK, chapter: n, chapterData: data.chapters[n - 1] }
     }));
@@ -1945,8 +1967,7 @@
         setChapterNotes(art, show);
         toggle.setAttribute('aria-expanded', show ? 'true' : 'false');
         toggle.textContent = show ? '收起译注' : '显示译注';
-        var bng = $('bnGloss');
-        if (bng) { bng.classList.toggle('active', show); bng.setAttribute('aria-pressed', show ? 'true' : 'false'); }
+        syncGlossBtn();
         return;
       }
 
@@ -1993,7 +2014,7 @@
 
     var toggleCurrentGloss = function () {
       if (currentView() !== 'ch') {
-        showChapter(currentChapter);
+        showChapter(currentChapter, { gloss: true });
         location.hash = '#ch-' + currentChapter;
         return;
       }
@@ -2008,8 +2029,7 @@
       if (det) {
         det.open = !det.open;
         if (det.open) det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        var bng = $('bnGloss');
-        if (bng) { bng.classList.toggle('active', det.open); bng.setAttribute('aria-pressed', det.open ? 'true' : 'false'); }
+        syncGlossBtn();
       }
     };
 
