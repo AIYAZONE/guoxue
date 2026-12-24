@@ -1,0 +1,186 @@
+/* 国学经典共读 · 素雅金句书签图弹窗样式 */
+
+.bm-mask{
+  position:fixed;
+  inset:0;
+  z-index:1300;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px;
+  background:rgba(18,15,12,.52);
+  backdrop-filter:blur(4px);
+  -webkit-backdrop-filter:blur(4px);
+  opacity:0;
+  pointer-events:none;
+  transition:opacity .2s ease;
+}
+.bm-mask.is-open{
+  opacity:1;
+  pointer-events:auto;
+}
+.bm-dialog{
+  width:min(400px,100%);
+  max-height:calc(100vh - 36px);
+  overflow-y:auto;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+  padding:18px 20px 20px;
+  background:var(--card,var(--paper));
+  border:1px solid var(--line-strong,var(--border-strong));
+  border-radius:12px;
+  box-shadow:0 20px 56px rgba(0,0,0,.28);
+  color:var(--ink);
+}
+.bm-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.bm-title{
+  font-family:var(--font-reading,"Noto Serif SC",serif);
+  font-size:17px;
+  font-weight:600;
+  letter-spacing:.04em;
+}
+.bm-x{
+  width:32px;
+  height:32px;
+  border:0;
+  border-radius:7px;
+  background:transparent;
+  color:var(--muted);
+  font-size:20px;
+  line-height:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+}
+.bm-x:hover{
+  background:color-mix(in srgb,var(--ink) 7%,transparent);
+  color:var(--ink);
+}
+.bm-stage{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:10px;
+  background:color-mix(in srgb,var(--ink) 4%,transparent);
+  border-radius:8px;
+}
+.bm-canvas{
+  width:auto;
+  height:auto;
+  max-width:100%;
+  max-height:46vh;
+  border-radius:4px;
+  box-shadow:0 10px 28px rgba(0,0,0,.18);
+  display:block;
+}
+.bm-opts{
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.bm-opt-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+.bm-lbl{
+  font-size:12.5px;
+  color:var(--muted);
+  flex:none;
+}
+.bm-swatches{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.bm-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  height:32px;
+  padding:0 11px;
+  border:1px solid var(--line-strong,var(--border));
+  border-radius:6px;
+  background:transparent;
+  color:var(--soft);
+  font-family:var(--font-ui,system-ui,sans-serif);
+  font-size:12.5px;
+  line-height:1;
+  cursor:pointer;
+  transition:border-color .15s ease,color .15s ease,background .15s ease;
+}
+.bm-chip i{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);
+}
+.bm-chip.is-active{
+  border-color:var(--accent);
+  background:var(--accent-bg);
+  color:var(--accent-deep,var(--accent));
+  font-weight:500;
+}
+.bm-acts{
+  display:grid;
+  grid-template-columns:1fr 1.5fr;
+  gap:10px;
+  padding-top:4px;
+}
+.bm-btn{
+  height:42px;
+  padding:0 16px;
+  border-radius:7px;
+  font-family:var(--font-ui,system-ui,sans-serif);
+  font-size:14px;
+  font-weight:500;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  transition:background .15s ease,border-color .15s ease,color .15s ease;
+}
+.bm-btn.ghost{
+  background:transparent;
+  border:1px solid var(--line-strong,var(--border-strong));
+  color:var(--ink);
+}
+.bm-btn.ghost:hover{
+  border-color:var(--accent);
+  color:var(--accent-deep,var(--accent));
+}
+.bm-btn.primary{
+  background:var(--accent);
+  border:1px solid var(--accent);
+  color:var(--on-accent,#fbf6ec);
+}
+.bm-btn.primary:hover{
+  background:var(--accent-deep,var(--accent));
+  border-color:var(--accent-deep,var(--accent));
+}
+
+@media (max-width:560px){
+  .bm-mask{
+    align-items:flex-end;
+    padding:0;
+  }
+  .bm-dialog{
+    width:100%;
+    max-height:92vh;
+    border-radius:16px 16px 0 0;
+    padding:16px 18px calc(18px + env(safe-area-inset-bottom,0px));
+  }
+  .bm-canvas{
+    max-height:42vh;
+  }
+}

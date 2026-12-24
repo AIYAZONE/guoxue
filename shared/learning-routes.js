@@ -1,0 +1,205 @@
+/* 国学经典共读 · 温和熏陶打卡与进阶学习路线
+ * - 本机记录累计熏陶天数（guoxue_daily_checkin_v1）：无红点、无断签惩罚
+ * - 精选 4 条跨书进阶路线，章节全部来自真实馆藏并自动读取既有已读进度
+ */
+(function () {
+  'use strict';
+
+  var LS_CHECKIN = 'guoxue_daily_checkin_v1';
+
+  var ROUTES = [
+    {
+      id: 'beginner',
+      title: '七日立身入门',
+      tag: '零基础推荐',
+      est: '约 12 分钟 · 7 站',
+      desc: '从三纲领、日日新到修身立本，用七篇短章搭起国学最稳妥的心法底盘。',
+      steps: [
+        { bookKey: 'daxue', bookName: '大学', n: 1, label: '经一章', tip: '总纲：明明德、亲民、止于至善' },
+        { bookKey: 'daxue', bookName: '大学', n: 3, label: '传之二章·释新民', tip: '苟日新，日日新，又日新' },
+        { bookKey: 'daxue', bookName: '大学', n: 4, label: '传之三章·释止于至善', tip: '知止而后有定，切磋琢磨' },
+        { bookKey: 'daxue', bookName: '大学', n: 7, label: '传之六章·释诚意', tip: '毋自欺与慎独功夫' },
+        { bookKey: 'zhongyong', bookName: '中庸', n: 1, label: '天命之谓性', tip: '喜怒哀乐发而皆中节谓之和' },
+        { bookKey: 'zhongyong', bookName: '中庸', n: 14, label: '素其位而行', tip: '安于当下位置，反求诸己' },
+        { bookKey: 'zhixue', bookName: '止学', n: 10, label: '修身卷十', tip: '服人者德也，万法归于修身' }
+      ]
+    },
+    {
+      id: 'zhiren',
+      title: '观人识微格局',
+      tag: '识人用人',
+      est: '约 18 分钟 · 6 站',
+      desc: '由外而内、由静而动，结合《冰鉴》与《长短经》察神骨、辨刚柔、听余韵。',
+      steps: [
+        { bookKey: 'bingjian', bookName: '冰鉴', n: 1, label: '神骨', tip: '观人先观神藏于目、骨显于面' },
+        { bookKey: 'bingjian', bookName: '冰鉴', n: 2, label: '刚柔', tip: '刚柔先天种子：不足补之，有余泄之' },
+        { bookKey: 'bingjian', bookName: '冰鉴', n: 4, label: '情态', tip: '弱而不媚，狂而不哗，贵在有度' },
+        { bookKey: 'bingjian', bookName: '冰鉴', n: 6, label: '声音', tip: '闻声相思，分辨底气与余韵' },
+        { bookKey: 'changduanjing', bookName: '长短经', n: 5, label: '知人第五', tip: '识人之难在于察微与防伪' },
+        { bookKey: 'changduanjing', bookName: '长短经', n: 11, label: '德表第十一', tip: '以德行为表，慎看迁染与习惯' }
+      ]
+    },
+    {
+      id: 'strategy',
+      title: '审势权变处世',
+      tag: '处世谋略',
+      est: '约 16 分钟 · 7 站',
+      desc: '在原则与变通之间守住分寸，借《素书》《止学》《长短经》读懂大势与知止。',
+      steps: [
+        { bookKey: 'sushu', bookName: '素书', n: 1, label: '原始章第一', tip: '潜居抱道，以待其时' },
+        { bookKey: 'sushu', bookName: '素书', n: 2, label: '正道章第二', tip: '德信义才明，以德为先' },
+        { bookKey: 'zhixue', bookName: '止学', n: 1, label: '智卷一', tip: '智极则愚，懂得何时收锋' },
+        { bookKey: 'zhixue', bookName: '止学', n: 2, label: '用势卷二', tip: '势无常也，借势而不恃势' },
+        { bookKey: 'zhixue', bookName: '止学', n: 3, label: '利卷三', tip: '众见其利者非利，利无独据' },
+        { bookKey: 'sushu', bookName: '素书', n: 5, label: '遵义章第五', tip: '治己为先，警惕略己责人' },
+        { bookKey: 'changduanjing', bookName: '长短经', n: 1, label: '大体第一', tip: '先立大体与格局，不困琐碎' }
+      ]
+    },
+    {
+      id: 'inner',
+      title: '修心定静安顿',
+      tag: '情绪心境',
+      est: '约 16 分钟 · 7 站',
+      desc: '面对浮躁、委屈与起伏，用儒道两家的定静智慧把心安回当下。',
+      steps: [
+        { bookKey: 'zhongyong', bookName: '中庸', n: 2, label: '君子中庸', tip: '不偏不倚，随时守中' },
+        { bookKey: 'daxue', bookName: '大学', n: 8, label: '传之七章·释正心修身', tip: '察觉四个「有所」，不被情绪牵走' },
+        { bookKey: 'zhixue', bookName: '止学', n: 6, label: '情卷六', tip: '情滥无行，其色如一的自律' },
+        { bookKey: 'zhixue', bookName: '止学', n: 7, label: '蹇卷七', tip: '困厄之中，先稳内心不慌乱' },
+        { bookKey: 'zhixue', bookName: '止学', n: 8, label: '释怨卷八', tip: '不念旧恶，释怨是放过自己' },
+        { bookKey: 'zhixue', bookName: '止学', n: 9, label: '心卷九', tip: '苦乐荣辱皆成于心' },
+        { bookKey: 'zhongyong', bookName: '中庸', n: 26, label: '至诚无息', tip: '厚积薄发，日久自见悠远' }
+      ]
+    }
+  ];
+
+  function todayKey() {
+    var d = new Date();
+    return d.getFullYear() + '-'
+      + String(d.getMonth() + 1).padStart(2, '0') + '-'
+      + String(d.getDate()).padStart(2, '0');
+  }
+
+  function loadCheckinRaw() {
+    try {
+      var raw = localStorage.getItem(LS_CHECKIN);
+      if (!raw) return { days: [] };
+      var obj = JSON.parse(raw);
+      if (!obj || !Array.isArray(obj.days)) return { days: [] };
+      return obj;
+    } catch (e) {
+      return { days: [] };
+    }
+  }
+
+  function saveCheckinRaw(obj) {
+    try { localStorage.setItem(LS_CHECKIN, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  function getCheckin() {
+    var obj = loadCheckinRaw();
+    var uniq = [];
+    var seen = {};
+    for (var i = 0; i < obj.days.length; i++) {
+      var k = String(obj.days[i] || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !seen[k]) {
+        seen[k] = true;
+        uniq.push(k);
+      }
+    }
+    uniq.sort();
+    var tk = todayKey();
+    return {
+      todayKey: tk,
+      todayDone: !!seen[tk],
+      totalDays: uniq.length,
+      days: uniq,
+      lastQuote: obj.lastQuote || ''
+    };
+  }
+
+  function markToday(meta) {
+    var obj = loadCheckinRaw();
+    var tk = todayKey();
+    var days = Array.isArray(obj.days) ? obj.days.slice() : [];
+    if (days.indexOf(tk) < 0) days.push(tk);
+    // 仅保留最近 3650 天记录，极轻量
+    if (days.length > 3650) days = days.slice(days.length - 3650);
+    var next = {
+      days: days,
+      lastQuote: (meta && meta.quote) ? String(meta.quote).slice(0, 80) : (obj.lastQuote || ''),
+      lastAt: new Date().toISOString()
+    };
+    saveCheckinRaw(next);
+    var info = getCheckin();
+    try {
+      document.dispatchEvent(new CustomEvent('guoxue:checkin-change', { detail: info }));
+    } catch (e) {}
+    return info;
+  }
+
+  function getReadMap(bookKey) {
+    try {
+      var raw = localStorage.getItem(bookKey + '_read_v1');
+      if (raw) {
+        var obj = JSON.parse(raw);
+        if (obj && typeof obj === 'object') return obj;
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  function isStepRead(step) {
+    var rm = getReadMap(step.bookKey);
+    if (rm[step.n] || rm[String(step.n)]) return true;
+    return false;
+  }
+
+  function getRouteProgress(route) {
+    var steps = (route && route.steps ? route.steps : []).map(function (st) {
+      return {
+        bookKey: st.bookKey,
+        bookName: st.bookName,
+        n: st.n,
+        label: st.label,
+        tip: st.tip,
+        done: isStepRead(st)
+      };
+    });
+    var done = 0;
+    var nextStep = null;
+    for (var i = 0; i < steps.length; i++) {
+      if (steps[i].done) done++;
+      else if (!nextStep) nextStep = steps[i];
+    }
+    var total = steps.length;
+    var pct = total > 0 ? Math.round((done / total) * 100) : 0;
+    return {
+      done: done,
+      total: total,
+      pct: pct,
+      nextStep: nextStep || steps[0] || null,
+      steps: steps
+    };
+  }
+
+  function getTotalChaptersRead(books) {
+    var sum = 0;
+    var list = Array.isArray(books) ? books : [];
+    for (var i = 0; i < list.length; i++) {
+      var rm = getReadMap(list[i].key);
+      sum += Object.keys(rm).filter(function (k) { return !!rm[k]; }).length;
+    }
+    return sum;
+  }
+
+  window.GuoxueLearning = {
+    LS_CHECKIN: LS_CHECKIN,
+    ROUTES: ROUTES,
+    getCheckin: getCheckin,
+    markToday: markToday,
+    getRouteProgress: getRouteProgress,
+    getTotalChaptersRead: getTotalChaptersRead,
+    isStepRead: isStepRead
+  };
+})();

@@ -456,6 +456,174 @@
   margin-top:40px;
 }
 
+/* ── 温和熏陶指标条 ── */
+.me-ritual-strip{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:16px 28px;
+  padding:20px 0 22px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:32px;
+}
+.me-ritual-stats{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:14px 32px;
+}
+.me-ritual-item{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+}
+.me-ritual-num{
+  font-family:var(--font-reading,"Noto Serif SC",serif);
+  font-size:26px;
+  font-weight:600;
+  line-height:1;
+  color:var(--ink);
+  font-variant-numeric:tabular-nums;
+}
+.me-ritual-lbl{
+  font-size:12.5px;
+  color:var(--muted);
+}
+.me-checkin-btn{
+  height:36px;
+  padding:0 16px;
+  border:1px solid var(--accent);
+  border-radius:var(--r-sm,5px);
+  background:transparent;
+  color:var(--accent-deep);
+  font-family:inherit;
+  font-size:13px;
+  font-weight:500;
+  cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.me-checkin-btn:hover{background:var(--accent-bg)}
+.me-checkin-btn.is-done{
+  border-color:var(--border);
+  background:color-mix(in srgb,var(--accent) 8%,transparent);
+  color:var(--accent-deep);
+  cursor:default;
+}
+
+/* ── 进阶学习路线 ── */
+.me-routes-sec{
+  margin-bottom:40px;
+}
+.me-route-list{
+  display:flex;
+  flex-direction:column;
+}
+.me-route{
+  border-bottom:1px solid var(--border);
+  padding:18px 0;
+}
+.me-route:last-child{border-bottom:0}
+.me-route > summary{
+  list-style:none;
+  cursor:pointer;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+}
+.me-route > summary::-webkit-details-marker{display:none}
+.me-route-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  flex-wrap:wrap;
+}
+.me-route-title-wrap{
+  display:flex;
+  align-items:baseline;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.me-route-title{
+  font-family:var(--font-reading,"Noto Serif SC",serif);
+  font-size:17.5px;
+  font-weight:600;
+  color:var(--ink);
+}
+.me-route-tag{
+  font-size:12px;
+  color:var(--accent-deep);
+}
+.me-route-meta{
+  font-size:12.5px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.me-route-desc{
+  font-size:13.5px;
+  line-height:1.7;
+  color:var(--soft);
+  max-width:62ch;
+}
+.me-route-steps{
+  margin-top:14px;
+  padding-top:10px;
+  border-top:1px dashed var(--border);
+  display:flex;
+  flex-direction:column;
+}
+.me-step{
+  display:grid;
+  grid-template-columns:22px minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  padding:10px 4px;
+  border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);
+  text-decoration:none;
+  transition:background .14s ease;
+}
+.me-step:last-child{border-bottom:0}
+.me-step:hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.me-step-mark{
+  font-size:13px;
+  color:var(--muted);
+  text-align:center;
+}
+.me-step.is-done .me-step-mark{
+  color:var(--accent-deep);
+  font-weight:600;
+}
+.me-step-main{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+}
+.me-step-name{
+  font-size:14px;
+  color:var(--ink);
+  font-weight:500;
+}
+.me-step.is-done .me-step-name{color:var(--soft)}
+.me-step-tip{
+  font-size:12.5px;
+  color:var(--muted);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.me-step-go{
+  font-size:12.5px;
+  color:var(--accent-deep);
+  white-space:nowrap;
+}
+.me-rail-days{
+  font-size:12px;
+  color:var(--accent-deep);
+  font-variant-numeric:tabular-nums;
+}
+
 /* ── 空态 ── */
 .me-empty{
   padding:48px 16px;

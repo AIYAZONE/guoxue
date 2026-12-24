@@ -270,6 +270,8 @@
       + '    <button type="button" class="btn ghost" id="psNext">下一章 →</button>'
       + '  </div>'
       + '  <div class="ps-actions">'
+      + '    <button type="button" class="ps-act" id="psListen">听读本章</button>'
+      + '    <button type="button" class="ps-act" id="psBookmark">金句书签</button>'
       + '    <button type="button" class="ps-act" id="psFocus">沉浸专注</button>'
       + '    <button type="button" class="ps-act" id="psStudy">研读专区</button>'
       + '    <button type="button" class="ps-act" id="psTools">阅读设置</button>'
@@ -681,7 +683,10 @@
       + '<div class="ch-title"><h2>' + esc(c.label || c.title || ('第' + c.n + '章')) + '</h2>'
       + '<div class="ch-meta-line">' + esc(metaParts.join(' · ')) + '</div></div>'
       + '<span class="spacer"></span>'
-      + '<button class="btn ghost share-btn" data-n="' + c.n + '">分享本章</button>'
+      + '<div class="ch-head-acts">'
+      + '<button class="btn ghost listen-btn" type="button" data-n="' + c.n + '">听读</button>'
+      + '<button class="btn ghost share-btn" type="button" data-n="' + c.n + '">分享</button>'
+      + '</div>'
       + '</div>'
       + '<div class="ch-map-slot" data-ch-map="' + c.n + '"></div>'
       + bodyHtml;
@@ -1021,6 +1026,9 @@
 
   function showChapter(n, opts) {
     opts = opts || {};
+    if (!opts.fromAudio && window.GuoxueAudio && window.GuoxueAudio.isActive && window.GuoxueAudio.isActive()) {
+      window.GuoxueAudio.stop();
+    }
     n = Math.min(Math.max(n, 1), TOTAL);
     currentChapter = n;
     lsSet(LS_LAST, String(n));
@@ -1172,6 +1180,49 @@
     var url = location.origin + location.pathname + '#ch-' + n;
     copyText('《' + data.meta.book + '》' + cnNum(n) + '·' + c.label + '\n「' + snip + '……」\n' + url,
       '已复制本章分享链接');
+  }
+
+  function startChapterAudio(n) {
+    if (!window.GuoxueAudio) { toast('听读模块尚未载入'); return; }
+    var c = data.chapters[n - 1];
+    if (!c) return;
+    var art = $('ch-' + n);
+    if (!art) return;
+    var label = c.label || c.title || ('第' + n + '章');
+    window.GuoxueAudio.startChapter({
+      title: '《' + data.meta.book + '》· ' + label,
+      containerEl: art,
+      onChapterEnd: function () {
+        if (n < TOTAL) {
+          toast('正在连播下一章…', 1400);
+          showChapter(n + 1, { fromAudio: true });
+          location.hash = '#ch-' + (n + 1);
+          setTimeout(function () { startChapterAudio(n + 1); }, 360);
+        } else {
+          window.GuoxueAudio.stop();
+          toast('全书已听读完毕');
+        }
+      }
+    });
+  }
+
+  function openChapterBookmark(n) {
+    if (!window.GuoxueBookmark) { toast('书签模块尚未载入'); return; }
+    var c = data.chapters[n - 1];
+    if (!c) return;
+    var raw = stripTags((c.paras && c.paras[0]) || '');
+    var m = raw.match(/^.{10,62}?[。！？；]/);
+    var quote = m ? m[0] : raw.slice(0, 56);
+    var r = c.reading || {};
+    var guideLine = (r.guide && r.guide.oneLine) ? stripTags(r.guide.oneLine) : '';
+    var ans = (data.anshen && data.anshen[n - 1]) ? stripTags(data.anshen[n - 1]) : '';
+    window.GuoxueBookmark.open({
+      quote: quote,
+      bookName: data.meta.book,
+      chapterLabel: c.label || c.title || ('第' + n + '章'),
+      seal: c.seal || data.meta.favchar || '',
+      note: ans || guideLine || ''
+    });
   }
 
   // --------------------------------------------------------- search ------
@@ -1870,6 +1921,8 @@
       var rj = t.closest ? t.closest('ruby.tj') : null;
       if (rj && rj.getAttribute('title')) { toast(rj.getAttribute('title'), 4200); return; }
       // 分享本章
+      var lb = t.closest ? t.closest('.listen-btn') : null;
+      if (lb) { startChapterAudio(parseInt(lb.getAttribute('data-n'), 10)); return; }
       var sb = t.closest ? t.closest('.share-btn') : null;
       if (sb) { shareChapter(parseInt(sb.getAttribute('data-n'), 10)); return; }
       // 目录 / 路由锚点：仅接管阅读器自身的路由
@@ -1932,6 +1985,8 @@
       psPrev: function () { openProgress(false); showChapter(currentChapter - 1); location.hash = '#ch-' + currentChapter; },
       psNext: function () { openProgress(false); showChapter(currentChapter + 1); location.hash = '#ch-' + currentChapter; },
       psToday: function () { openProgress(false); showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
+      psListen: function () { openProgress(false); startChapterAudio(currentChapter); },
+      psBookmark: function () { openProgress(false); openChapterBookmark(currentChapter); },
       psFocus: function () { openProgress(false); toggleFocus({ requestFullscreen: true }); },
       psStudy: function () { openProgress(false); location.hash = '#study'; },
       psTools: function () { openProgress(false); openTools(true); },

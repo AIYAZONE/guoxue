@@ -26,9 +26,14 @@
 <link rel="stylesheet" href="/shared/pwa.css">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=23">
 <link rel="stylesheet" href="/shared/account.css?v=11">
+<link rel="stylesheet" href="/shared/audio-player.css?v=1">
+<link rel="stylesheet" href="/shared/bookmark-card.css?v=1">
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
+<script src="/shared/learning-routes.js?v=1" defer></script>
+<script src="/shared/audio-player.js?v=1" defer></script>
+<script src="/shared/bookmark-card.js?v=1" defer></script>
 <script src="/shared/deep-reading.js?v=19" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
@@ -160,15 +165,56 @@ button{font-family:inherit}
   max-width:24em;
 }
 .daily-note{
-  margin-top:18px;
+  margin-top:16px;
   font-family:var(--font-reading);
   font-size:15.5px;line-height:1.8;color:var(--soft);
   max-width:34em;
-  padding-top:16px;
+  padding-top:14px;
   border-top:1px solid var(--line);
 }
+.daily-kicker-days{
+  margin-left:auto;
+  font-size:12px;
+  color:var(--accent-deep);
+  letter-spacing:.03em;
+  font-variant-numeric:tabular-nums;
+}
+.daily-lesson-bar{
+  margin-top:14px;
+  display:flex;align-items:center;flex-wrap:wrap;gap:18px;
+}
+.daily-tab{
+  font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1.4;
+  color:var(--muted);background:none;border:0;border-bottom:1.5px solid transparent;
+  padding:4px 0;cursor:pointer;white-space:nowrap;
+  transition:color var(--dur-fast),border-color var(--dur-fast);
+}
+.daily-tab:hover{color:var(--ink)}
+.daily-tab[aria-expanded="true"]{color:var(--accent-deep);border-bottom-color:var(--accent)}
+.daily-checkin-btn{
+  margin-left:4px;
+  font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1.4;
+  color:var(--soft);background:none;border:0;padding:4px 0;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  transition:color var(--dur-fast);
+}
+.daily-checkin-btn:hover{color:var(--accent-deep)}
+.daily-checkin-btn.is-done{color:var(--accent-deep);cursor:default}
+.daily-drawer{
+  margin-top:12px;
+  padding:14px 16px;
+  border-left:2px solid var(--accent);
+  background:color-mix(in srgb,var(--panel) 65%,transparent);
+  font-family:var(--font-reading);
+  font-size:14.5px;line-height:1.85;color:var(--soft);
+  max-width:40em;
+  border-radius:0 6px 6px 0;
+  animation:dailyReveal .22s ease;
+}
+.daily-drawer[hidden]{display:none}
+@keyframes dailyReveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .daily-actions{
-  margin-top:26px;display:flex;align-items:center;flex-wrap:wrap;gap:18px;
+  margin-top:24px;display:flex;align-items:center;flex-wrap:wrap;gap:14px 20px;
 }
 .btn-primary{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -514,12 +560,21 @@ button{font-family:inherit}
             <span class="daily-kicker-label">今日一读</span>
             <span aria-hidden="true">·</span>
             <span id="dailySource">正在展卷…</span>
+            <span class="daily-kicker-days" id="dailyDays" hidden></span>
           </div>
           <blockquote class="daily-quote" id="dailyQuote">知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。</blockquote>
           <p class="daily-note" id="dailyNote">在最高远的目标面前，从最近的自己开始。</p>
+          <div class="daily-lesson-bar" id="dailyLessonBar">
+            <button type="button" class="daily-tab" data-daily-tab="tr" aria-expanded="false">白话译解</button>
+            <button type="button" class="daily-tab" data-daily-tab="ins" aria-expanded="false">今日启发</button>
+            <button type="button" class="daily-checkin-btn" id="dailyCheckinBtn">记今日一读</button>
+          </div>
+          <div class="daily-drawer" id="dailyDrawer" hidden></div>
           <div class="daily-actions">
             <a class="btn-primary" id="dailyReadBtn" href="/daxue/#ch-1">展卷精读 →</a>
-            <button type="button" class="action-link" id="dailyAiBtn">AI 伴读此句</button>
+            <button type="button" class="action-link" id="dailyListenBtn">听读此句</button>
+            <button type="button" class="action-link" id="dailyCardBtn">书签图</button>
+            <button type="button" class="action-link" id="dailyAiBtn">AI 伴读</button>
             <button type="button" class="action-link" id="dailyShuffleBtn">换一则</button>
           </div>
         </div>
@@ -569,7 +624,10 @@ button{font-family:inherit}
           <a href="/topics?topic=zhizhi">知止与分寸</a>
         </nav>
       </div>
-      <a class="topics-strip-all" href="/topics">浏览全部专题 →</a>
+      <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+        <a class="topics-strip-all" href="/account?tab=progress">进阶学习路线 →</a>
+        <a class="topics-strip-all" href="/topics">浏览全部专题 →</a>
+      </div>
     </div>
   </section>
 </main>
@@ -741,8 +799,51 @@ function dayOfYear() {
   var start = new Date(now.getFullYear(), 0, 0);
   return Math.floor((now - start) / 86400000);
 }
+var CURRENT_DAILY = null;
+var dailyActiveTab = '';
+
+function syncDailyCheckinUi() {
+  var btn = document.getElementById('dailyCheckinBtn');
+  var daysEl = document.getElementById('dailyDays');
+  var info = window.GuoxueLearning ? window.GuoxueLearning.getCheckin() : { totalDays: 0, todayDone: false };
+  if (btn) {
+    btn.classList.toggle('is-done', !!info.todayDone);
+    btn.textContent = info.todayDone ? '✓ 今日已熏陶' : '记今日一读';
+  }
+  if (daysEl) {
+    if (info.totalDays > 0) {
+      daysEl.textContent = '已熏陶 ' + info.totalDays + ' 天';
+      daysEl.hidden = false;
+    } else {
+      daysEl.hidden = true;
+    }
+  }
+}
+
+function renderDailyDrawer() {
+  var drawer = document.getElementById('dailyDrawer');
+  var tabs = document.querySelectorAll('[data-daily-tab]');
+  for (var i = 0; i < tabs.length; i++) {
+    var k = tabs[i].getAttribute('data-daily-tab');
+    var on = (dailyActiveTab === k);
+    tabs[i].setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
+  if (!drawer) return;
+  if (!dailyActiveTab || !CURRENT_DAILY) {
+    drawer.hidden = true;
+    drawer.textContent = '';
+    return;
+  }
+  var txt = dailyActiveTab === 'tr'
+    ? (CURRENT_DAILY.translation || '本章暂无白话译解，点击「展卷精读」可查看完整译注。')
+    : (CURRENT_DAILY.insight || CURRENT_DAILY.note || '轻缓读完此句，留意哪一字最触动当下的自己。');
+  drawer.textContent = txt;
+  drawer.hidden = false;
+}
+
 function renderDaily(entry) {
   if (!entry) return;
+  CURRENT_DAILY = entry;
   var seal = document.getElementById('dailySeal');
   var src = document.getElementById('dailySource');
   var quote = document.getElementById('dailyQuote');
@@ -751,7 +852,10 @@ function renderDaily(entry) {
   var art = document.getElementById('dailyArt');
   var url = '/' + esc(entry.bookKey) + '/#ch-' + entry.chapterN;
   if (seal) seal.textContent = entry.seal || entry.favchar || '读';
-  if (src) src.textContent = '《' + entry.bookName + '》· ' + entry.chapterLabel;
+  if (src) {
+    var mins = entry.readMinutes ? (' · 约 ' + entry.readMinutes + ' 分钟') : '';
+    src.textContent = '《' + entry.bookName + '》· ' + entry.chapterLabel + mins;
+  }
   if (quote) quote.textContent = entry.quote;
   if (note) {
     note.textContent = entry.note || '';
@@ -774,6 +878,13 @@ function renderDaily(entry) {
       + '</a>'
       + '<div class="daily-art-cap">' + esc(entry.bookObj.cat || '经典') + ' · 共 ' + entry.bookObj.total + ' 章</div>';
   }
+  // 切换新条目时刷新展开区内容（若当前已展开）
+  var trTab = document.querySelector('[data-daily-tab="tr"]');
+  var insTab = document.querySelector('[data-daily-tab="ins"]');
+  if (trTab) trTab.hidden = !entry.translation;
+  if (insTab) insTab.hidden = !(entry.insight || entry.note);
+  renderDailyDrawer();
+  syncDailyCheckinUi();
 }
 var PREFETCHED_BOOKS = {};
 function prefetchBook(key) {
@@ -815,7 +926,10 @@ function applyDailyPoolPayload(payload, books) {
       chapterLabel: it.chapterLabel || ('第 ' + (it.chapterN || 1) + ' 章'),
       paraIndex: it.paraIndex || 0,
       quote: it.quote,
-      note: it.note || ''
+      note: it.note || '',
+      translation: it.translation || '',
+      insight: it.insight || '',
+      readMinutes: it.readMinutes || 0
     };
   }).filter(Boolean);
   if (!pool.length) return false;
@@ -844,6 +958,41 @@ function loadDailyPool(books, poolPromise) {
     });
   });
 }
+
+document.getElementById('dailyLessonBar').addEventListener('click', function (e) {
+  var tabBtn = e.target.closest ? e.target.closest('[data-daily-tab]') : null;
+  if (tabBtn) {
+    var k = tabBtn.getAttribute('data-daily-tab');
+    dailyActiveTab = (dailyActiveTab === k) ? '' : k;
+    renderDailyDrawer();
+    return;
+  }
+  var ck = e.target.closest ? e.target.closest('#dailyCheckinBtn') : null;
+  if (ck && window.GuoxueLearning) {
+    window.GuoxueLearning.markToday({ quote: CURRENT_DAILY ? CURRENT_DAILY.quote : '' });
+    syncDailyCheckinUi();
+  }
+});
+document.getElementById('dailyListenBtn').addEventListener('click', function () {
+  if (!CURRENT_DAILY || !window.GuoxueAudio) return;
+  window.GuoxueAudio.speakQuote({
+    title: '《' + CURRENT_DAILY.bookName + '》· ' + CURRENT_DAILY.chapterLabel,
+    text: CURRENT_DAILY.quote,
+    extra: CURRENT_DAILY.insight || CURRENT_DAILY.note || ''
+  });
+});
+document.getElementById('dailyCardBtn').addEventListener('click', function () {
+  if (!CURRENT_DAILY || !window.GuoxueBookmark) return;
+  window.GuoxueBookmark.open({
+    quote: CURRENT_DAILY.quote,
+    bookName: CURRENT_DAILY.bookName,
+    chapterLabel: CURRENT_DAILY.chapterLabel,
+    seal: CURRENT_DAILY.seal || CURRENT_DAILY.favchar,
+    note: CURRENT_DAILY.note || CURRENT_DAILY.insight || ''
+  });
+});
+document.addEventListener('guoxue:checkin-change', syncDailyCheckinUi);
+document.addEventListener('DOMContentLoaded', syncDailyCheckinUi);
 
 document.getElementById('dailyShuffleBtn').addEventListener('click', function () {
   if (!DAILY_POOL.length) return;

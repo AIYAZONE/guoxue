@@ -99,6 +99,21 @@ def main():
                 if not q:
                     continue
                 note = anshen[ci] if ci < len(anshen) else (anshen[i] if i < len(anshen) else '')
+                r_obj = ch.get('reading') or {}
+                r_paras = r_obj.get('paragraphs') or []
+                rp0 = r_paras[0] if r_paras and isinstance(r_paras[0], dict) else {}
+                yi_list = (ch.get('panels') or {}).get('yi') or []
+                yi0 = yi_list[0].get('tr', '') if yi_list and isinstance(yi_list[0], dict) else ''
+                tr_txt = strip_html(rp0.get('translation') or yi0 or '')
+                if len(tr_txt) > 160:
+                    m_tr = re.match(r'^.{40,156}?[。！？；]', tr_txt)
+                    tr_txt = m_tr.group(0) if m_tr else (tr_txt[:154].rstrip() + '…')
+                dao_list = (ch.get('panels') or {}).get('dao') or []
+                guide_ol = (r_obj.get('guide') or {}).get('oneLine') or ''
+                ins_txt = strip_html(rp0.get('insight') or guide_ol or (dao_list[0] if dao_list else '') or '')
+                if len(ins_txt) > 150:
+                    m_ins = re.match(r'^.{36,146}?[。！？；]', ins_txt)
+                    ins_txt = m_ins.group(0) if m_ins else (ins_txt[:144].rstrip() + '…')
                 group.append({
                     'bookKey': key,
                     'bookName': meta.get('book') or key,
@@ -109,6 +124,9 @@ def main():
                     'paraIndex': 0,
                     'quote': q,
                     'note': note or '',
+                    'translation': tr_txt,
+                    'insight': ins_txt,
+                    'readMinutes': estimate_read_minutes(chapter_char_count(ch)),
                 })
         daily_groups.append(group)
 

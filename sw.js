@@ -1,6 +1,6 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v76';
+var VERSION = 'guoxue-v77';
 
 var SHELL = [
   '/',
@@ -9,14 +9,19 @@ var SHELL = [
   '/favicon.svg',
   '/manifest.webmanifest',
   '/daily-pool.json',
-  '/shared/reader.css?v=49',
+  '/shared/reader.css?v=50',
   '/shared/palette.css?v=8',
   '/shared/tokens.css?v=3',
   '/shared/site-shell.css?v=1',
   '/shared/topics.css?v=1',
   '/shared/topics.js?v=1',
-  '/shared/me.css?v=1',
-  '/shared/me.js?v=1',
+  '/shared/me.css?v=2',
+  '/shared/me.js?v=2',
+  '/shared/learning-routes.js?v=1',
+  '/shared/audio-player.css?v=1',
+  '/shared/audio-player.js?v=1',
+  '/shared/bookmark-card.css?v=1',
+  '/shared/bookmark-card.js?v=1',
   '/shared/book-cover.css?v=13',
   '/shared/book-cover.js?v=8',
   '/shared/book-open.css?v=14',
@@ -24,9 +29,9 @@ var SHELL = [
   '/shared/appearance.js',
   '/shared/pwa.css',
   '/shared/pwa.js',
-  '/shared/reader.js?v=38',
+  '/shared/reader.js?v=39',
   '/shared/deep-reading.css?v=23',
-  '/shared/deep-reading.js?v=19',
+  '/shared/deep-reading.js?v=20',
   '/shared/account.css?v=11',
   '/shared/account.js?v=13',
   '/shared/vendor/supabase-js@2.js',

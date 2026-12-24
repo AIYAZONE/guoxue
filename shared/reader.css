@@ -100,7 +100,8 @@ body.toc-open #tocBackdrop{opacity:1;visibility:visible}
 .ch-title{display:flex;align-items:center;min-width:0}
 .ch-head .lab{font-family:var(--font-ui);font-size:12.5px;color:var(--muted);letter-spacing:.03em;margin-top:3px}
 .ch-head .spacer{flex:1}
-.share-btn{flex:none;font-size:12px;padding:4px 10px}
+.ch-head-acts{display:inline-flex;align-items:center;gap:8px;flex:none}
+.share-btn,.listen-btn{flex:none;font-size:12px;padding:4px 10px;white-space:nowrap}
 /* 正文：舒适 32–38 字行宽、疏朗行距 */
 .ch-text{max-width:38em;margin:0 auto;padding:8px 0 6px;font-family:var(--font-reading);font-size:19.5px;line-height:2.12;letter-spacing:.015em;color:var(--ink)}
 .ch-text p{text-align:justify;margin:0 0 1.2em;text-indent:2em}
@@ -298,7 +299,7 @@ body.no-py ruby rt{display:none}
 .sidebar::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
 
 @media print{
-  .sidebar,.topbar,.backtop,.bottom-nav,.nav-handle,.plan-actions,.share-btn,.det,.pager,.flow-nav{display:none}
+  .sidebar,.topbar,.backtop,.bottom-nav,.nav-handle,.plan-actions,.share-btn,.listen-btn,.ch-head-acts,.det,.pager,.flow-nav{display:none}
   .layout{display:block}
   body{background:#fff}
   .chapter,.plan,.intro{break-inside:avoid-page;border-color:#ccc}
@@ -1234,7 +1235,7 @@ body.no-gloss .gx-term{border-bottom:0;pointer-events:none;cursor:text;backgroun
 .ps-nav .btn{min-height:42px;display:inline-flex;align-items:center;justify-content:center;padding:0 8px;font-size:13px}
 .ps-nav .btn:disabled{opacity:.4;cursor:not-allowed}
 .ps-actions{
-  display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+  display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
   margin-top:14px;padding-top:12px;border-top:1px solid var(--line);
 }
 .ps-act{

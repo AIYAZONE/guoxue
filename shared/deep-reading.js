@@ -514,6 +514,7 @@
         + '<button type="button" class="para-act-btn" data-act="probe" data-para="' + idx + '">思考题</button>'
         + '<button type="button" class="para-act-btn" data-act="echo" data-para="' + idx + '">相关原文' + (relatedCount ? ' ' + relatedCount : '') + '</button>'
         + '<button type="button" class="para-act-btn" data-act="pick" data-para="' + idx + '">' + (pNotes.length ? '笔记 ' + pNotes.length : '写笔记') + '</button>'
+        + '<button type="button" class="para-act-btn" data-act="bookmark" data-para="' + idx + '">书签图</button>'
         + '<button type="button" class="para-act-btn" data-act="blur" data-para="' + idx + '">收起</button>';
 
       applyHighlightsToPara(pEl, pNotes);
@@ -3092,6 +3093,21 @@
             enterSentencePickMode(pWrap, bk, chNum, pNum);
           } else {
             openNoteWithQuote(bk, chNum, pNum, stripRubyFromElement(pWrap.querySelector('.para-src')));
+          }
+        } else if (act === 'bookmark') {
+          if (window.GuoxueBookmark) {
+            var bmData = (window.GuoxueReader && window.GuoxueReader.getData) ? window.GuoxueReader.getData() : null;
+            var bmCh = bmData && bmData.chapters ? bmData.chapters[chNum - 1] : null;
+            var bmNote = (bmCh && bmCh.reading && bmCh.reading.paragraphs && bmCh.reading.paragraphs[pNum] && bmCh.reading.paragraphs[pNum].insight)
+              ? String(bmCh.reading.paragraphs[pNum].insight).replace(/<[^>]+>/g, '').trim()
+              : '';
+            window.GuoxueBookmark.open({
+              quote: stripRubyFromElement(pWrap.querySelector('.para-src')),
+              bookName: (bmData && bmData.meta && bmData.meta.book) || bk,
+              chapterLabel: (bmCh && (bmCh.label || bmCh.title)) || ('第' + chNum + '章'),
+              seal: (bmCh && bmCh.seal) || (bmData && bmData.meta && bmData.meta.favchar) || '',
+              note: bmNote
+            });
           }
         } else if (act === 'blur') {
           clearParagraphFocus();

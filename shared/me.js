@@ -271,6 +271,12 @@
       }
     }
 
+    var GL = window.GuoxueLearning;
+    var ck = GL ? GL.getCheckin() : { totalDays: 0, todayDone: false };
+    if (stEl && ck.totalDays > 0) {
+      stEl.textContent = (signedIn ? '已开启多端同步' : '本机保存') + ' · 已熏陶 ' + ck.totalDays + ' 天';
+    }
+
     var notesCnt = getNotes().length;
     var aiCnt = getAiList().length;
     var startedCnt = state.books.filter(function (b) { return lastRead(b.key) > 0; }).length;
@@ -682,13 +688,79 @@
         + '</section>'
       : '';
 
-    root.innerHTML = ''
+    var GL = window.GuoxueLearning;
+    var ck = GL ? GL.getCheckin() : { totalDays: 0, todayDone: false };
+    var totalReadCh = GL ? GL.getTotalChaptersRead(state.books) : 0;
+
+    var ritualHtml = '<div class="me-ritual-strip">'
+      + '  <div class="me-ritual-stats">'
+      + '    <div class="me-ritual-item"><span class="me-ritual-num">' + ck.totalDays + '</span><span class="me-ritual-lbl">累计熏陶天</span></div>'
+      + '    <div class="me-ritual-item"><span class="me-ritual-num">' + totalReadCh + '</span><span class="me-ritual-lbl">已读章节</span></div>'
+      + '    <div class="me-ritual-item"><span class="me-ritual-num">' + notes.length + '</span><span class="me-ritual-lbl">我的笔记</span></div>'
+      + '  </div>'
+      + '  <button type="button" class="me-checkin-btn' + (ck.todayDone ? ' is-done' : '') + '" id="meCheckinBtn">'
+      + (ck.todayDone ? '✓ 今日已熏陶' : '记今日一读') + '</button>'
+      + '</div>';
+
+    var routesHtml = '';
+    if (GL && Array.isArray(GL.ROUTES) && GL.ROUTES.length) {
+      routesHtml = '<section class="me-routes-sec">'
+        + '  <div class="me-sec-head">'
+        + '    <h2 class="me-sec-title">进阶学习路线</h2>'
+        + '    <span class="me-sec-meta">自动同步各书已读进度</span>'
+        + '  </div>'
+        + '  <div class="me-route-list">'
+        + GL.ROUTES.map(function (rt, idx) {
+          var prog = GL.getRouteProgress(rt);
+          var isOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
+          var stepsHtml = prog.steps.map(function (st, si) {
+            return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + esc(st.bookKey) + '/#ch-' + st.n + '">'
+              + '  <span class="me-step-mark">' + (st.done ? '✓' : (si + 1)) + '</span>'
+              + '  <span class="me-step-main">'
+              + '    <span class="me-step-name">《' + esc(st.bookName) + '》· ' + esc(st.label) + '</span>'
+              + '    <span class="me-step-tip">' + esc(st.tip) + '</span>'
+              + '  </span>'
+              + '  <span class="me-step-go">' + (st.done ? '重温' : '去读 →') + '</span>'
+              + '</a>';
+          }).join('');
+          return '<details class="me-route"' + (isOpen ? ' open' : '') + '>'
+            + '  <summary>'
+            + '    <div class="me-route-head">'
+            + '      <div class="me-route-title-wrap">'
+            + '        <span class="me-route-title">' + esc(rt.title) + '</span>'
+            + '        <span class="me-route-tag">' + esc(rt.tag) + '</span>'
+            + '      </div>'
+            + '      <span class="me-route-meta">' + prog.done + ' / ' + prog.total + ' 站 · ' + prog.pct + '%</span>'
+            + '    </div>'
+            + '    <div class="me-route-desc">' + esc(rt.desc) + '</div>'
+            + '    <div class="me-prog-bar"><i style="width:' + prog.pct + '%"></i></div>'
+            + '  </summary>'
+            + '  <div class="me-route-steps">' + stepsHtml + '</div>'
+            + '</details>';
+        }).join('')
+        + '  </div>'
+        + '</section>';
+    }
+
+    root.innerHTML = ritualHtml
+      + routesHtml
       + '<div class="me-sec-head">'
-      + '  <h2 class="me-sec-title">阅读进度</h2>'
+      + '  <h2 class="me-sec-title">典籍阅读进度</h2>'
       + '  <span class="me-sec-meta">共 ' + state.books.length + ' 部典籍</span>'
       + '</div>'
       + '<div class="me-prog-list">' + (rowsHtml || '<div class="me-empty"><p>正在读取书目进度…</p></div>') + '</div>'
       + shengHtml;
+
+    var ckBtn = $('meCheckinBtn');
+    if (ckBtn && GL) {
+      ckBtn.addEventListener('click', function () {
+        if (GL.getCheckin().todayDone) return;
+        GL.markToday({});
+        renderRail();
+        renderProgressPanel();
+        toast('已记下今日熏陶，静心积跬步');
+      });
+    }
   }
 
   /* ── 切换面板与 URL 同步 ── */
@@ -872,8 +944,9 @@
     }
 
     document.addEventListener('guoxue:sync-applied', refreshActive);
+    document.addEventListener('guoxue:checkin-change', refreshActive);
     window.addEventListener('storage', function (e) {
-      if (!e || !e.key || e.key === LS_CARDS || e.key === LS_AI_CHATS || /_last_v1$|_sheng_/.test(e.key)) {
+      if (!e || !e.key || e.key === LS_CARDS || e.key === LS_AI_CHATS || e.key === 'guoxue_daily_checkin_v1' || /_last_v1$|_read_v1$|_sheng_/.test(e.key)) {
         refreshActive();
       }
     });
