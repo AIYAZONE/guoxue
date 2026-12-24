@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="国学共读">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
+<script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e');var op=new URLSearchParams(location.search).get('open');if(op==='notes')location.replace('/account?tab=notes');else if(op==='ai-history')location.replace('/account?tab=ai');else if(op==='themes')location.replace('/topics');}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="国学经典共读：注音 · 逐句译文 · AI 伴读 · 跨书对照——让古籍回到日常">
 <title>国学经典共读</title>
@@ -20,15 +20,16 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
-<link rel="stylesheet" href="/shared/book-cover.css?v=9">
-<link rel="stylesheet" href="/shared/book-open.css?v=11">
+<link rel="stylesheet" href="/shared/site-shell.css?v=1">
+<link rel="stylesheet" href="/shared/book-cover.css?v=13">
+<link rel="stylesheet" href="/shared/book-open.css?v=14">
 <link rel="stylesheet" href="/shared/pwa.css">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=22">
 <link rel="stylesheet" href="/shared/account.css?v=11">
-<script src="/shared/book-cover.js?v=4"></script>
+<script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/deep-reading.js?v=18" defer></script>
+<script src="/shared/deep-reading.js?v=19" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
 <style>
@@ -190,7 +191,7 @@ button{font-family:inherit}
 .action-link:hover{color:var(--accent-deep);border-bottom-color:var(--accent)}
 .action-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .daily-art{
-  width:100%;max-width:216px;margin-left:auto;
+  width:100%;max-width:214px;margin-left:auto;
 }
 .daily-art a{display:block;text-decoration:none}
 .daily-art-cap{
@@ -255,15 +256,29 @@ button{font-family:inherit}
 .filter-bar button.active{color:var(--accent-deep);border-bottom-color:var(--accent);font-weight:500}
 .filter-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
 
-.grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:44px 36px;
+.shelf-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:48px 42px;
+  padding-top:4px;
 }
-.card{display:flex;flex-direction:column;min-width:0}
+.card{
+  display:flex;flex-direction:column;align-items:center;min-width:0;position:relative;
+}
+.card-cover-slot{
+  position:relative;width:100%;max-width:214px;margin-bottom:18px;z-index:2;
+}
+.shelf-card .bc{position:relative;z-index:1}
+.shelf-card.is-card-flipped .bc{z-index:8}
+.shelf-card.is-card-flipped .card-cover-link{pointer-events:none;visibility:hidden}
+/* 正面透明点击层：仅覆盖未翻转时的书封正面，不阻挡封底按钮 */
 .card-cover-link{
-  display:block;width:100%;max-width:214px;margin:0 auto 18px;text-decoration:none;
+  position:absolute;inset:0;z-index:5;display:block;
+  border-radius:3px 6px 6px 3px;text-decoration:none;
 }
 .card-cover-link:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:6px}
+
+/* 书下编目（对齐现网原版 3 行结构 + 素雅「翻看简介」入口） */
 .card-info{
   max-width:214px;width:100%;margin:0 auto;padding-top:12px;
   border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;
@@ -279,21 +294,34 @@ button{font-family:inherit}
   transition:transform var(--dur-fast),color var(--dur-fast);
 }
 .card-go:hover{color:var(--accent);transform:translateX(2px)}
+.card-go:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.card-meta-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+}
 .card-meta{
   font-size:12px;color:var(--muted);line-height:1.5;font-variant-numeric:tabular-nums;
+  white-space:nowrap;
 }
+.card-flip-btn{
+  font-family:var(--font-ui);font-size:12px;font-weight:400;line-height:1.2;
+  color:var(--muted);background:none;border:0;padding:2px 0;cursor:pointer;
+  white-space:nowrap;transition:color var(--dur-fast);
+}
+.card-flip-btn:hover{color:var(--accent-deep)}
+.card-flip-btn[aria-pressed="true"]{color:var(--accent-deep);font-weight:500}
+.card-flip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
 .card-sub{
   font-family:var(--font-reading);font-size:13px;color:var(--soft);line-height:1.6;
   margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
 }
 
 /* ── 骨架与错误态 ── */
-.sk{position:relative;display:block;overflow:hidden;background:var(--panel);border-radius:4px}
+.sk{position:relative;display:block;overflow:hidden;background:var(--panel);border-radius:3px}
 .sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--card) 70%,transparent),transparent);animation:skShine 1.4s ease-in-out infinite}
 @keyframes skShine{to{transform:translateX(100%)}}
-.sk-cover{width:100%;max-width:214px;margin:0 auto 18px;aspect-ratio:3/4;border-radius:4px}
-.sk-line{height:12px;max-width:214px;margin:0 auto 8px}
-.sk-line.short{max-width:120px}
+.sk-cover{width:100%;aspect-ratio:3/4;border-radius:3px 6px 6px 3px}
+.sk-line{height:12px;width:100%;max-width:206px;margin:0 auto 8px}
+.sk-line.short{max-width:118px;margin-left:0}
 @media (prefers-reduced-motion:reduce){.sk::after{animation:none}}
 .state{
   grid-column:1/-1;text-align:center;padding:48px 24px;
@@ -307,51 +335,78 @@ button{font-family:inherit}
   background:transparent;color:var(--accent-deep);cursor:pointer;
 }
 .state button:hover{background:var(--accent);color:var(--on-accent)}
-.grid.is-ready .card{animation:cardIn .28s var(--ease-out) backwards}
-.grid.is-ready .card:nth-child(2){animation-delay:.03s}
-.grid.is-ready .card:nth-child(3){animation-delay:.06s}
-.grid.is-ready .card:nth-child(4){animation-delay:.09s}
-.grid.is-ready .card:nth-child(5){animation-delay:.12s}
-.grid.is-ready .card:nth-child(6){animation-delay:.15s}
-@keyframes cardIn{from{opacity:0;transform:translateY(5px)}}
-@media (prefers-reduced-motion:reduce){.grid.is-ready .card{animation:none}}
+.shelf-grid.is-ready .shelf-card{animation:cardIn .3s var(--ease-out) backwards}
+.shelf-grid.is-ready .shelf-card:nth-child(2){animation-delay:.03s}
+.shelf-grid.is-ready .shelf-card:nth-child(3){animation-delay:.06s}
+.shelf-grid.is-ready .shelf-card:nth-child(4){animation-delay:.09s}
+.shelf-grid.is-ready .shelf-card:nth-child(5){animation-delay:.12s}
+.shelf-grid.is-ready .shelf-card:nth-child(6){animation-delay:.15s}
+@keyframes cardIn{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){.shelf-grid.is-ready .shelf-card{animation:none}}
 
-/* ── 主题研读路径：三列细线编目清单（无白卡堆砌） ── */
-.tracks{padding:48px 0 54px}
-.tracks-head{
-  display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;
-  margin-bottom:28px;
-}
-.tracks-head h2{
-  font-family:var(--font-reading);font-size:20px;font-weight:600;color:var(--ink);letter-spacing:.03em;
-}
-.tracks-head p{font-size:13.5px;color:var(--muted)}
-.tracks-grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+/* ── 首页轻导读：收敛为一条素雅横带，完整目录归入 /topics 专题页 ── */
+.topics-strip{
   border-top:1px solid var(--line);
+  padding:28px 0 36px;
 }
-.track-col{
-  display:flex;flex-direction:column;gap:8px;
-  padding:24px 28px 18px 0;
+.topics-strip-inner{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:14px 28px;
+}
+.topics-strip-lead{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:8px 18px;
+}
+.topics-strip-title{
+  font-family:var(--font-reading);
+  font-size:17px;
+  font-weight:600;
+  color:var(--ink);
+  letter-spacing:.04em;
+  white-space:nowrap;
+}
+.topics-strip-links{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:6px 14px;
+  font-size:14px;
+  color:var(--soft);
+}
+.topics-strip-links a{
   text-decoration:none;
-  transition:opacity var(--dur-fast);
+  border-bottom:1px solid transparent;
+  padding-bottom:2px;
+  transition:color var(--dur-fast),border-color var(--dur-fast);
+  white-space:nowrap;
 }
-.track-col+.track-col{
-  border-left:1px solid var(--line);
-  padding-left:28px;
+.topics-strip-links a:hover{
+  color:var(--accent-deep);
+  border-bottom-color:var(--accent);
 }
-.track-col:last-child{padding-right:0}
-.track-col:hover .track-title{color:var(--accent-deep)}
-.track-col:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
-.track-kicker{font-size:12px;color:var(--muted);letter-spacing:.02em}
-.track-title{
-  font-family:var(--font-reading);font-size:19px;font-weight:600;color:var(--ink);
-  line-height:1.4;transition:color var(--dur-fast);
+.topics-strip-sep{
+  color:var(--muted);
+  font-size:12px;
 }
-.track-desc{font-size:13.5px;line-height:1.75;color:var(--soft)}
-.track-go{
-  margin-top:auto;padding-top:10px;font-size:13px;font-weight:500;
-  color:var(--accent-deep);display:inline-flex;align-items:center;gap:4px;
+.topics-strip-all{
+  font-size:13.5px;
+  font-weight:500;
+  color:var(--accent-deep);
+  text-decoration:none;
+  white-space:nowrap;
+  transition:color var(--dur-fast);
+}
+.topics-strip-all:hover{color:var(--accent)}
+.topics-strip-all:focus-visible,
+.topics-strip-links a:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:3px;
+  border-radius:3px;
 }
 
 /* ── 页脚：跋文与低频外观工具 ── */
@@ -403,7 +458,7 @@ button{font-family:inherit}
 /* ── 响应式 ── */
 @media (max-width:960px){
   .daily-grid{grid-template-columns:minmax(0,1fr) 190px;gap:36px}
-  .grid{gap:36px 24px}
+  .shelf-grid{gap:44px 32px}
 }
 @media (max-width:760px){
   .band,.nav-inner{padding-left:20px;padding-right:20px}
@@ -412,8 +467,8 @@ button{font-family:inherit}
   .daily-art{display:none}
   .daily-quote{font-size:clamp(22px,6vw,28px)}
   .resume-row{grid-template-columns:1fr;gap:10px}
-  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px}
-  .card-cover-link,.sk-cover,.card-info{max-width:none}
+  .shelf-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 20px}
+  .card-cover-slot,.card-info{max-width:none}
   .tracks-grid{grid-template-columns:1fr;border-top:0}
   .track-col,.track-col+.track-col{
     border-left:0;border-top:1px solid var(--line);
@@ -438,27 +493,14 @@ button{font-family:inherit}
 </head>
 <body>
 
-<header class="nav">
-  <div class="nav-inner">
-    <a class="nav-brand" href="/">国学共读</a>
-    <nav class="nav-links" id="navLinks" aria-label="主导航">
-      <a class="nav-link" href="#shelf">书架</a>
-      <a class="nav-link" href="#tracks">专题</a>
+<header class="site-nav">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="/">国学共读</a>
+    <nav class="site-links" aria-label="主导航">
+      <a class="site-link is-active" href="/" aria-current="page">书架</a>
+      <a class="site-link" href="/topics">专题</a>
+      <a class="site-link" href="/account">我的</a>
     </nav>
-    <span class="nav-sep" aria-hidden="true"></span>
-    <div class="nav-right">
-      <a class="nav-link nav-account-center" id="navAccountCenter" href="/account">我的账号</a>
-      <details class="nav-more" id="navMore">
-        <summary class="nav-more-btn" aria-label="更多菜单">目录</summary>
-        <div class="nav-more-menu" id="navMoreMenu">
-          <a href="#shelf">精编书架</a>
-          <a href="#tracks">研读专题</a>
-          <button type="button" id="moreNotesBtn">我的笔记</button>
-          <button type="button" id="moreAiBtn">伴读记录</button>
-          <a href="/account">我的账号</a>
-        </div>
-      </details>
-    </div>
   </div>
 </header>
 
@@ -504,67 +546,55 @@ button{font-family:inherit}
         </div>
         <nav class="filter-bar" id="filterBar" aria-busy="true" aria-label="按类别筛选"></nav>
       </div>
-      <div class="grid" id="bookGrid" aria-busy="true">
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
-        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+      <div class="shelf-grid" id="bookGrid" aria-busy="true">
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
+        <article class="card shelf-card" aria-hidden="true"><div class="card-cover-slot"><span class="sk sk-cover"></span></div><div class="card-info"><span class="sk sk-line"></span><span class="sk sk-line short"></span></div></article>
       </div>
     </div>
   </section>
 
-  <section class="tracks" id="tracks" aria-label="主题研读路径">
-    <div class="band">
-      <div class="tracks-head">
-        <h2>主题研读路径</h2>
-        <p>从现实处境切入对应经典，随句展开译注与 AI 伴读</p>
+  <section class="topics-strip" id="tracks" aria-label="专题导读">
+    <div class="band topics-strip-inner">
+      <div class="topics-strip-lead">
+        <span class="topics-strip-title">按专题横读</span>
+        <nav class="topics-strip-links" aria-label="精选专题">
+          <a href="/topics?topic=zhiren">知人与识微</a>
+          <span class="topics-strip-sep" aria-hidden="true">·</span>
+          <a href="/topics?topic=yongshi">审势与知机</a>
+          <span class="topics-strip-sep" aria-hidden="true">·</span>
+          <a href="/topics?topic=zhizhi">知止与分寸</a>
+        </nav>
       </div>
-      <div class="tracks-grid">
-        <a class="track-col" href="/bingjian/#ch-1">
-          <div class="track-kicker">识人用人 · 冰鉴 × 长短经</div>
-          <div class="track-title">知人识微，任贤察德</div>
-          <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，借助伴读剖析招聘与合作中的判断盲区。</p>
-          <span class="track-go">从《冰鉴》首章开始 →</span>
-        </a>
-        <a class="track-col" href="/sushu/#ch-1">
-          <div class="track-kicker">审势权变 · 素书 × 长短经</div>
-          <div class="track-title">审势知机，经权相济</div>
-          <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间厘清关键取舍。</p>
-          <span class="track-go">从《素书》原始章开始 →</span>
-        </a>
-        <a class="track-col" href="/daxue/#ch-1">
-          <div class="track-kicker">修身定静 · 大学 × 止学</div>
-          <div class="track-title">知止而后定，反求诸己</div>
-          <p class="track-desc">在复杂局面里先定心神、辨本末、明止境，用逐句省察守住长期的边界与定力。</p>
-          <span class="track-go">从《大学》经一章开始 →</span>
-        </a>
-      </div>
+      <a class="topics-strip-all" href="/topics">浏览全部专题 →</a>
     </div>
   </section>
 </main>
 
-<footer class="footer">
-  <div class="band footer-inner">
-    <div class="footer-note">
+<footer class="site-footer">
+  <div class="site-band site-footer-inner">
+    <div class="site-footer-note">
       各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
     </div>
-    <div class="footer-tools">
-      <details class="pal-pick" id="palPick">
-        <summary class="foot-btn" id="palBtn" title="主题配色"><span class="pal-dot"></span>配色</summary>
-        <div class="pal-menu" id="palMenu"></div>
+    <div class="site-footer-tools">
+      <details class="site-pal-pick" id="palPick">
+        <summary class="site-foot-btn" id="palBtn" title="主题配色"><span class="site-pal-dot"></span>配色</summary>
+        <div class="site-pal-menu" id="palMenu"></div>
       </details>
-      <span class="foot-sep" aria-hidden="true"></span>
-      <button class="foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
-      <span class="foot-sep" aria-hidden="true"></span>
-      <button class="foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
     </div>
   </div>
 </footer>
 
 <script>
 var BOOKS = [];
+var BOOK_INTROS = {};
 var currentCat = 'all';
 var DAILY_POOL = [];
 var dailyIdx = 0;
@@ -635,23 +665,6 @@ document.getElementById('palMenu').addEventListener('click', function (e) {
 document.addEventListener('click', function (e) {
   var d = document.getElementById('palPick');
   if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
-  var m = document.getElementById('navMore');
-  if (m && m.open && !m.contains(e.target)) m.removeAttribute('open');
-});
-
-/* 窄屏菜单按钮联动全局弹窗 */
-document.getElementById('moreNotesBtn').addEventListener('click', function () {
-  var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
-  if (window.GuoxueDeepReading) window.GuoxueDeepReading.openMyNotes();
-});
-document.getElementById('moreAiBtn').addEventListener('click', function () {
-  var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
-  if (window.GuoxueDeepReading) window.GuoxueDeepReading.openAiHistoryModal();
-});
-document.getElementById('navMoreMenu').addEventListener('click', function (e) {
-  if (e.target.tagName === 'A') {
-    var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
-  }
 });
 
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
@@ -682,6 +695,44 @@ function fmtRelTime(ms) {
   if (diff < 7 * 86400000) return Math.floor(diff / 86400000) + ' 天前';
   var d = new Date(ms);
   return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function bookStats(key) {
+  var progress = lastRead(key);
+  var notes = 0;
+  var aiChats = 0;
+  try {
+    var rawNotes = localStorage.getItem('guoxue_cards_v1');
+    if (rawNotes) {
+      var list = JSON.parse(rawNotes);
+      if (Array.isArray(list)) {
+        for (var i = 0; i < list.length; i++) {
+          var item = list[i];
+          if (item && (item.bookKey === key || item.book === key)) notes++;
+        }
+      }
+    }
+  } catch (e) {}
+  try {
+    var rawAi = localStorage.getItem('guoxue_ai_chats_v1');
+    if (rawAi) {
+      var map = JSON.parse(rawAi);
+      if (map && typeof map === 'object' && !Array.isArray(map)) {
+        var keys = Object.keys(map);
+        for (var j = 0; j < keys.length; j++) {
+          var rec = map[keys[j]];
+          if (!rec || typeof rec !== 'object') continue;
+          if (!Array.isArray(rec.messages) || !rec.messages.length) continue;
+          if (rec.bookKey === key || keys[j].indexOf(key + ':') === 0 || keys[j] === key) aiChats++;
+        }
+      }
+    }
+  } catch (e) {}
+  return { progress: progress, notes: notes, aiChats: aiChats };
+}
+function shortIntro(raw) {
+  var txt = stripHtml(raw);
+  if (!txt) return '';
+  return txt.length > 116 ? txt.slice(0, 114).trim() + '…' : txt;
 }
 
 /* 今日一读：从各书真实 data.json 读取章节原句与安身句 */
@@ -730,7 +781,16 @@ function loadDailyPool(books) {
     return fetch('/' + b.key + '/data.json')
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
-        if (!data || !Array.isArray(data.chapters) || !data.chapters.length) return [];
+        if (!data) return [];
+        if (data.meta && data.meta.intro) {
+          var introTxt = shortIntro(data.meta.intro);
+          if (introTxt) {
+            BOOK_INTROS[b.key] = introTxt;
+            var nodes = document.querySelectorAll('[data-intro-for="' + b.key + '"]');
+            for (var n = 0; n < nodes.length; n++) nodes[n].textContent = introTxt;
+          }
+        }
+        if (!Array.isArray(data.chapters) || !data.chapters.length) return [];
         var items = [];
         var anshen = Array.isArray(data.anshen) ? data.anshen : [];
         var picks = Math.min(3, data.chapters.length);
@@ -886,24 +946,93 @@ function renderBooks() {
   document.getElementById('bookCount').textContent =
     (currentCat === 'all' ? '共 ' : currentCat + ' · ') + filtered.length + ' 部 · ' + totalCh + ' 章';
 
+  if (!filtered.length) {
+    document.getElementById('bookGrid').innerHTML = '<p class="state">暂无书目</p>';
+    return;
+  }
+
   var html = filtered.map(function (b) {
     var n = lastRead(b.key);
     var url = '/' + esc(b.key) + '/' + (n > 0 ? '#ch-' + n : '');
     var name = esc(b.book);
-    var cover = window.BookCover ? window.BookCover.html(b, { size: 'large' }) : '';
+    var intro = BOOK_INTROS[b.key] || b.subtitle || '';
+    var bookPayload = Object.assign({}, b, { intro: intro });
+    var cover = window.BookCover ? window.BookCover.html(bookPayload, {
+      size: 'large',
+      flippable: true,
+      progress: n,
+      href: url
+    }) : '';
     var cta = n > 0 ? '继续 ' + n + ' 章 →' : '展卷 →';
-    return '<article class="card shelf-card">'
-      + '<a class="card-cover-link" href="' + url + '" aria-label="展卷《' + name + '》">' + cover + '</a>'
+    return '<article class="card shelf-card" data-card-key="' + esc(b.key) + '">'
+      + '<div class="card-cover-slot">'
+      +   cover
+      +   '<a class="card-cover-link" href="' + url + '" aria-label="展卷《' + name + '》"></a>'
+      + '</div>'
       + '<div class="card-info">'
-      + '  <div class="card-title-row"><a class="card-name" href="' + url + '">' + name + '</a>'
-      + '  <a class="card-go" href="' + url + '">' + cta + '</a></div>'
-      + '  <div class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章</div>'
+      + '  <div class="card-title-row">'
+      + '    <a class="card-name" href="' + url + '">' + name + '</a>'
+      + '    <a class="card-go" href="' + url + '">' + cta + '</a>'
+      + '  </div>'
+      + '  <div class="card-meta-row">'
+      + '    <span class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章</span>'
+      + '    <button type="button" class="card-flip-btn" data-bc-flip="' + esc(b.key) + '" aria-pressed="false">翻看简介</button>'
+      + '  </div>'
       + '  <div class="card-sub">' + esc(b.subtitle || '') + '</div>'
       + '</div></article>';
   }).join('');
 
-  document.getElementById('bookGrid').innerHTML = html || '<p class="state">暂无书目</p>';
+  document.getElementById('bookGrid').innerHTML = html;
 }
+
+/* 3D 翻背切换（简介预览）与 Esc 复位 */
+function setCardFlipped(key, flipped) {
+  var grid = document.getElementById('bookGrid');
+  if (!grid) return;
+  var prevCards = grid.querySelectorAll('.shelf-card.is-card-flipped');
+  for (var i = 0; i < prevCards.length; i++) {
+    var pk = prevCards[i].getAttribute('data-card-key');
+    if (flipped && pk === key) continue;
+    prevCards[i].classList.remove('is-card-flipped');
+    var pbc = prevCards[i].querySelector('.bc');
+    if (pbc) {
+      pbc.classList.remove('is-flipped');
+      var pback = pbc.querySelector('.bc-back');
+      if (pback) pback.setAttribute('aria-hidden', 'true');
+    }
+    var pbtn = prevCards[i].querySelector('.card-flip-btn');
+    if (pbtn) { pbtn.setAttribute('aria-pressed', 'false'); pbtn.textContent = '翻看简介'; }
+  }
+  if (!key) return;
+  var card = grid.querySelector('.shelf-card[data-card-key="' + key + '"]');
+  if (!card) return;
+  var bc = card.querySelector('.bc');
+  if (!bc) return;
+  card.classList.toggle('is-card-flipped', flipped);
+  bc.classList.toggle('is-flipped', flipped);
+  var back = bc.querySelector('.bc-back');
+  if (back) back.setAttribute('aria-hidden', flipped ? 'false' : 'true');
+  var btn = card.querySelector('.card-flip-btn');
+  if (btn) {
+    btn.setAttribute('aria-pressed', flipped ? 'true' : 'false');
+    btn.textContent = flipped ? '回正面' : '翻看简介';
+  }
+}
+
+var bookGridEl = document.getElementById('bookGrid');
+bookGridEl.addEventListener('click', function (e) {
+  var btn = e.target.closest ? e.target.closest('[data-bc-flip]') : null;
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var key = btn.getAttribute('data-bc-flip');
+  var card = bookGridEl.querySelector('.shelf-card[data-card-key="' + key + '"]');
+  var willFlip = !(card && card.classList.contains('is-card-flipped'));
+  setCardFlipped(key, willFlip);
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') setCardFlipped('', false);
+});
 
 document.getElementById('filterBar').addEventListener('click', function (e) {
   if (e.target.tagName !== 'BUTTON') return;
@@ -915,11 +1044,15 @@ document.getElementById('filterBar').addEventListener('click', function (e) {
 });
 
 document.addEventListener('guoxue:sync-applied', function () {
-  try { renderResume(); renderBooks(); } catch (e) {}
+  try {
+    renderResume();
+    renderBooks();
+    if (DAILY_POOL.length) renderDaily(DAILY_POOL[dailyIdx]);
+  } catch (e) {}
 });
 </script>
 
 <script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
-<script src="/shared/book-open.js?v=9" defer></script>
+<script src="/shared/book-open.js?v=12" defer></script>
 </body>
 </html>

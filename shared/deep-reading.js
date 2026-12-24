@@ -2576,7 +2576,7 @@
           return;
         }
         if (t.id === 'cpAiOpenHistoryBtn') {
-          openAiHistoryModal();
+          location.href = '/account?tab=ai';
           return;
         }
         var aiExcerptBtn = t.closest('[data-ai-excerpt]');
@@ -2791,7 +2791,7 @@
           renderCompanion();
           return;
         }
-        if (t.id === 'cpOpenAllCardsBtn') { openMyNotes(); return; }
+        if (t.id === 'cpOpenAllCardsBtn') { location.href = '/account?tab=notes'; return; }
         var delBtn = t.closest('[data-del-card]');
         if (delBtn) {
           var id = delBtn.getAttribute('data-del-card');
@@ -3000,7 +3000,7 @@
           window.GuoxueReader.openTools(false);
           window.GuoxueReader.openToc(false);
         }
-        openMyNotes();
+        location.href = '/account?tab=notes';
         return;
       }
       if (t.id === 'tpAiHistoryBtn') {
@@ -3008,7 +3008,7 @@
           window.GuoxueReader.openTools(false);
           window.GuoxueReader.openToc(false);
         }
-        openAiHistoryModal();
+        location.href = '/account?tab=ai';
         return;
       }
       if (t.id === 'tpConceptBtn') {
@@ -3016,7 +3016,7 @@
           window.GuoxueReader.openTools(false);
           window.GuoxueReader.openToc(false);
         }
-        openThemeIndex();
+        location.href = '/topics';
         return;
       }
 
@@ -3191,35 +3191,18 @@
     });
   }
 
-  // ----------------------------------------- 首页入口（我的笔记 / 伴读记录） ---
+  // ----------------------------------------- 首页初始化（统一顶栏由静态页面直出） ---
   function mountHomeFeatures() {
-    var navLinks = document.querySelector('.nav .nav-links');
-    var navRight = document.querySelector('.nav .nav-right');
-    var host = navLinks || navRight;
-    var isLinkBar = !!navLinks;
-    if (host && !$('homeCardBoxBtn')) {
+    // 兼容：若首页无统一三栏顶栏，仍保留旧入口兜底
+    var oldNavLinks = document.querySelector('.nav .nav-links');
+    if (oldNavLinks && !$('homeCardBoxBtn')) {
       var cardBtn = document.createElement('button');
-      cardBtn.className = isLinkBar ? 'nav-link' : 'icon-btn';
+      cardBtn.className = 'nav-link';
       cardBtn.id = 'homeCardBoxBtn';
       cardBtn.type = 'button';
       cardBtn.innerHTML = '我的笔记<span data-card-count></span>';
-      cardBtn.addEventListener('click', function () { openMyNotes(); });
-      if (isLinkBar) host.appendChild(cardBtn);
-      else host.insertBefore(cardBtn, host.firstChild);
-    }
-    if (host && !$('homeAiHistoryBtn')) {
-      var aiBtn = document.createElement('button');
-      aiBtn.className = isLinkBar ? 'nav-link' : 'icon-btn';
-      aiBtn.id = 'homeAiHistoryBtn';
-      aiBtn.type = 'button';
-      aiBtn.textContent = '伴读记录';
-      aiBtn.addEventListener('click', function () { openAiHistoryModal(); });
-      if (isLinkBar) host.appendChild(aiBtn);
-      else {
-        var afterNode = $('homeCardBoxBtn');
-        if (afterNode && afterNode.nextSibling) host.insertBefore(aiBtn, afterNode.nextSibling);
-        else host.insertBefore(aiBtn, host.firstChild);
-      }
+      cardBtn.addEventListener('click', function () { location.href = '/account?tab=notes'; });
+      oldNavLinks.appendChild(cardBtn);
     }
     try { document.dispatchEvent(new CustomEvent('guoxue:home-nav-ready')); } catch (e) {}
     updateNoteCountBadges();
@@ -3227,9 +3210,9 @@
     try {
       var sp = new URLSearchParams(location.search);
       var openParam = sp.get('open');
-      if (openParam === 'notes') openMyNotes();
-      else if (openParam === 'ai-history') openAiHistoryModal();
-      else if (openParam === 'themes') openThemeIndex();
+      if (openParam === 'notes') location.replace('/account?tab=notes');
+      else if (openParam === 'ai-history') location.replace('/account?tab=ai');
+      else if (openParam === 'themes') location.replace('/topics');
     } catch (e) {}
   }
 

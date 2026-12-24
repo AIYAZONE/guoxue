@@ -1,15 +1,21 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v69';
+var VERSION = 'guoxue-v74';
 
 var SHELL = [
   '/',
+  '/topics',
   '/account',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/shared/reader.css',
   '/shared/palette.css',
   '/shared/tokens.css',
+  '/shared/site-shell.css',
+  '/shared/topics.css',
+  '/shared/topics.js',
+  '/shared/me.css',
+  '/shared/me.js',
   '/shared/book-cover.css',
   '/shared/book-cover.js',
   '/shared/book-open.css',
@@ -19,7 +25,7 @@ var SHELL = [
   '/shared/pwa.js',
   '/shared/reader.js',
   '/shared/deep-reading.css',
-  '/shared/deep-reading.js?v=18',
+  '/shared/deep-reading.js?v=19',
   '/shared/account.css',
   '/shared/account.js?v=13',
   '/shared/vendor/supabase-js@2.js',

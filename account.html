@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="theme-color" content="#f5f1e8">
@@ -13,102 +13,120 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="国学经典共读 · 用户中心：账号信息、多端同步与本机数据管理">
-<title>用户中心 · 国学经典共读</title>
+<meta name="description" content="国学经典共读 · 我的：集中管理我的笔记、AI 伴读记录、阅读进度、账号与多端同步">
+<title>我的 · 国学经典共读</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
+<link rel="stylesheet" href="/shared/site-shell.css?v=1">
 <link rel="stylesheet" href="/shared/account.css?v=11">
+<link rel="stylesheet" href="/shared/me.css?v=1">
+<link rel="stylesheet" href="/shared/pwa.css">
 <script src="/shared/appearance.js"></script>
+<script src="/shared/pwa.js" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
+<script src="/shared/me.js?v=1" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{
-  font-family:var(--font-ui);
+  font-family:var(--font-ui,system-ui,sans-serif);
   background:var(--paper);
-  background-image:none;
   color:var(--ink);
   line-height:1.7;
   -webkit-font-smoothing:antialiased;
-  min-height:100vh;display:flex;flex-direction:column;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
 }
 a{color:inherit}
+button{font-family:inherit}
 ::selection{background:var(--accent-bg);color:var(--accent-deep)}
-/* 空态：脚本就绪前不留白闪 */
-.acct-page:empty::after{content:"载入中…";font-size:13px;color:var(--muted);letter-spacing:.08em}
 </style>
 </head>
-<body>
-<header class="acct-nav">
-  <div class="acct-nav-inner">
-    <a class="acct-brand" href="/">国学共读</a>
-    <nav class="acct-nav-actions" aria-label="快捷导航与外观">
-      <a class="acct-nav-btn acct-hide-xs" href="/?open=notes">我的笔记</a>
-      <a class="acct-nav-btn acct-hide-xs" href="/?open=ai-history">伴读记录</a>
-      <details class="acct-pal-pick" id="palPick">
-        <summary class="acct-nav-btn" id="palBtn" title="主题配色"><span class="acct-pal-dot"></span>配色</summary>
-        <div class="acct-pal-menu" id="palMenu"></div>
-      </details>
-      <button class="acct-nav-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
-      <a class="acct-back" href="/">← 首页</a>
+<body data-page="me">
+
+<header class="site-nav">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="/">国学共读</a>
+    <nav class="site-links" aria-label="主导航">
+      <a class="site-link" href="/">书架</a>
+      <a class="site-link" href="/topics">专题</a>
+      <a class="site-link is-active" href="/account" aria-current="page">我的</a>
     </nav>
   </div>
 </header>
-<main class="acct-page" id="acctPageRoot"></main>
-<script>
-(function () {
-  var PALS = [
-    { id: 'a', name: '纸墨', c: '#8b5e3c' },
-    { id: 'b', name: '朱砂', c: '#9e3b32' },
-    { id: 'c', name: '黛青', c: '#33566e' },
-    { id: 'd', name: '竹绿', c: '#47694f' },
-    { id: 'e', name: '赭红', c: '#8d4a34' }
-  ];
-  function getPal() { try { return localStorage.getItem('guoxue_pal') || 'e'; } catch (e) { return 'e'; } }
-  function renderPal() {
-    var menu = document.getElementById('palMenu');
-    if (!menu) return;
-    var cur = getPal();
-    menu.innerHTML = PALS.map(function (p) {
-      return '<button type="button" data-pal-id="' + p.id + '" class="' + (p.id === cur ? 'on' : '') + '">'
-        + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
-    }).join('');
-  }
-  function apply(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    document.documentElement.setAttribute('data-pal', getPal());
-    if (window.GuoxueAppearance) window.GuoxueAppearance.sync();
-    var b = document.getElementById('themeBtn');
-    if (b) b.textContent = t === 'dark' ? '日间' : '夜览';
-    renderPal();
-  }
-  var tb = document.getElementById('themeBtn');
-  if (tb) tb.addEventListener('click', function () {
-    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
-    if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
-    apply(cur);
-  });
-  var pm = document.getElementById('palMenu');
-  if (pm) pm.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('button[data-pal-id]') : null;
-    if (!b) return;
-    try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
-    if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_pal');
-    apply(document.documentElement.getAttribute('data-theme') || 'light');
-    var d = document.getElementById('palPick');
-    if (d) d.removeAttribute('open');
-  });
-  document.addEventListener('click', function (e) {
-    var d = document.getElementById('palPick');
-    if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
-  });
-  apply(document.documentElement.getAttribute('data-theme') || 'light');
-})();
-</script>
+
+<main class="ws-main">
+  <div class="ws-page-head">
+    <h1 class="ws-page-title">我的</h1>
+    <p class="ws-page-desc">笔记、伴读对话、阅读进度与多端同步账号</p>
+  </div>
+
+  <div class="ws-split me-split">
+    <aside class="ws-rail me-rail" aria-label="个人空间导航">
+      <div class="me-profile" id="meProfile">
+        <div class="me-profile-row">
+          <div class="me-seal" id="meSeal" aria-hidden="true">读</div>
+          <div class="me-profile-info">
+            <div class="me-profile-name" id="meProfileName">访客模式</div>
+            <div class="me-profile-status" id="meProfileStatus">仅保存在本机</div>
+          </div>
+        </div>
+        <button type="button" class="ws-text-action is-primary me-profile-act" id="meProfileAct">登录多端同步</button>
+      </div>
+
+      <nav class="me-nav" id="meNav" aria-label="个人空间栏目">
+        <button type="button" class="me-nav-item" data-me-tab="notes">
+          <span>我的笔记</span>
+          <span class="me-nav-count" id="meCountNotes"></span>
+        </button>
+        <button type="button" class="me-nav-item" data-me-tab="ai">
+          <span>伴读记录</span>
+          <span class="me-nav-count" id="meCountAi"></span>
+        </button>
+        <button type="button" class="me-nav-item" data-me-tab="progress">
+          <span>阅读进度</span>
+          <span class="me-nav-count" id="meCountProgress"></span>
+        </button>
+        <button type="button" class="me-nav-item" data-me-tab="account">
+          <span>账号与同步</span>
+        </button>
+      </nav>
+    </aside>
+
+    <section class="ws-content me-content">
+      <div class="me-panel" id="mePanelNotes" hidden></div>
+      <div class="me-panel" id="mePanelAi" hidden></div>
+      <div class="me-panel" id="mePanelProgress" hidden></div>
+      <div class="me-panel" id="mePanelAccount" hidden>
+        <main class="acct-page me-acct-embed" id="acctPageRoot"></main>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-band site-footer-inner">
+    <div class="site-footer-note">
+      各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
+    </div>
+    <div class="site-footer-tools">
+      <details class="site-pal-pick" id="palPick">
+        <summary class="site-foot-btn" id="palBtn" title="主题配色"><span class="site-pal-dot"></span>配色</summary>
+        <div class="site-pal-menu" id="palMenu"></div>
+      </details>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
+    </div>
+  </div>
+</footer>
+
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
 </body>
 </html>

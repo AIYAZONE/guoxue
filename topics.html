@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f5f1e8">
+<meta name="application-name" content="国学共读">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="国学共读">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="国学经典共读 · 专题：按现实处境与核心母题横读六部经典，对照原文、要义与译文">
+<title>专题 · 国学经典共读</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/shared/palette.css?v=8">
+<link rel="stylesheet" href="/shared/tokens.css?v=3">
+<link rel="stylesheet" href="/shared/site-shell.css?v=1">
+<link rel="stylesheet" href="/shared/topics.css?v=1">
+<link rel="stylesheet" href="/shared/pwa.css">
+<script src="/shared/appearance.js"></script>
+<script src="/shared/pwa.js" defer></script>
+<script src="/shared/vendor/supabase-js@2.js" defer></script>
+<script src="/shared/account.js?v=13" defer></script>
+<script src="/shared/topics.js?v=1" defer></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--font-ui,system-ui,sans-serif);
+  background:var(--paper);
+  color:var(--ink);
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+a{color:inherit}
+button{font-family:inherit}
+::selection{background:var(--accent-bg);color:var(--accent-deep)}
+</style>
+</head>
+<body data-page="topics">
+
+<header class="site-nav">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="/">国学共读</a>
+    <nav class="site-links" aria-label="主导航">
+      <a class="site-link" href="/">书架</a>
+      <a class="site-link is-active" href="/topics" aria-current="page">专题</a>
+      <a class="site-link" href="/account">我的</a>
+    </nav>
+  </div>
+</header>
+
+<main class="ws-main">
+  <div class="ws-page-head">
+    <h1 class="ws-page-title">专题</h1>
+    <p class="ws-page-desc">按处境与母题横读六部经典，贯通原文、要义与译文</p>
+  </div>
+
+  <div class="ws-split topics-split">
+    <aside class="ws-rail topics-rail" aria-label="专题目录">
+      <div id="topicsNav" class="topics-nav">
+        <div class="topics-skel-line"></div>
+        <div class="topics-skel-line short"></div>
+        <div class="topics-skel-line"></div>
+      </div>
+    </aside>
+
+    <section class="ws-content topics-content" id="topicsDetail" aria-live="polite">
+      <div class="topics-loading">正在梳理站内经典母题与原文…</div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-band site-footer-inner">
+    <div class="site-footer-note">
+      各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
+    </div>
+    <div class="site-footer-tools">
+      <details class="site-pal-pick" id="palPick">
+        <summary class="site-foot-btn" id="palBtn" title="主题配色"><span class="site-pal-dot"></span>配色</summary>
+        <div class="site-pal-menu" id="palMenu"></div>
+      </details>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
+      <span class="site-foot-sep" aria-hidden="true"></span>
+      <button class="site-foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
+    </div>
+  </div>
+</footer>
+
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
+</body>
+</html>

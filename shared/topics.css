@@ -1,0 +1,297 @@
+/* ================================================================
+   国学经典共读 · 专题页样式（左侧目录 + 右侧开放式细线原文清单）
+   - 摒弃密集圆角卡片墙，以留白与 1px 细线呈现书目秩序
+   ================================================================ */
+
+.topics-split{
+  grid-template-columns:252px minmax(0,1fr);
+  gap:52px;
+}
+
+/* ── 左栏目录 ── */
+.topics-nav{
+  display:flex;
+  flex-direction:column;
+  gap:26px;
+}
+.tp-group{
+  display:flex;
+  flex-direction:column;
+}
+.tp-group-title{
+  font-size:11.5px;
+  font-weight:600;
+  letter-spacing:.12em;
+  color:var(--muted);
+  padding:0 0 8px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:6px;
+}
+.tp-item{
+  position:relative;
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+  padding:9px 10px;
+  border:0;
+  border-radius:var(--r-sm,5px);
+  background:transparent;
+  color:var(--soft);
+  text-align:left;
+  cursor:pointer;
+  transition:background .15s ease,color .15s ease;
+}
+.tp-item:hover{
+  background:var(--surface-2);
+  color:var(--ink);
+}
+.tp-item.is-active{
+  background:var(--accent-bg);
+  color:var(--accent-deep);
+}
+.tp-item:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:1px;
+}
+.tp-item-main{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+.tp-item-name{
+  font-family:var(--font-reading,"Noto Serif SC",serif);
+  font-size:14.5px;
+  line-height:1.4;
+  color:inherit;
+  font-weight:500;
+}
+.tp-item.is-active .tp-item-name{
+  font-weight:600;
+}
+.tp-item-sub{
+  font-size:11.5px;
+  line-height:1.4;
+  color:var(--muted);
+}
+.tp-item.is-active .tp-item-sub{
+  color:color-mix(in srgb,var(--accent-deep) 78%,var(--muted));
+}
+.tp-item-count{
+  flex:none;
+  font-size:11.5px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.tp-item.is-active .tp-item-count{
+  color:var(--accent-deep);
+}
+
+/* ── 右栏专题详情 ── */
+.topics-content{
+  max-width:780px;
+}
+.tp-head{
+  padding-bottom:24px;
+  border-bottom:1px solid var(--border);
+}
+.tp-kicker{
+  font-size:12.5px;
+  letter-spacing:.06em;
+  color:var(--muted);
+  margin-bottom:8px;
+}
+.tp-title{
+  font-family:var(--font-display,"STKaiti","KaiTi",serif);
+  font-size:clamp(26px,3vw,32px);
+  font-weight:600;
+  letter-spacing:.06em;
+  line-height:1.3;
+  color:var(--ink);
+  text-wrap:balance;
+}
+.tp-desc{
+  margin-top:10px;
+  font-size:15px;
+  line-height:1.8;
+  color:var(--soft);
+  max-width:65ch;
+}
+.tp-books-line{
+  margin-top:12px;
+  font-size:12.5px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+
+/* 精选路径起读引导条（仅开放细线，无厚边框卡） */
+.tp-start-strip{
+  margin-top:20px;
+  padding:14px 0 0;
+  border-top:1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  flex-wrap:wrap;
+}
+.tp-start-meta{
+  font-size:13.5px;
+  color:var(--ink);
+}
+.tp-start-meta span{
+  color:var(--muted);
+  margin-right:6px;
+}
+
+/* 书目轻筛选栏 */
+.tp-filter-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px 20px;
+  padding:16px 0;
+  border-bottom:1px solid var(--border);
+}
+.tp-filter-tabs{
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 18px;
+}
+.tp-filter-btn{
+  position:relative;
+  background:none;
+  border:0;
+  padding:4px 0 6px;
+  font-family:var(--font-ui,system-ui,sans-serif);
+  font-size:13.5px;
+  color:var(--muted);
+  cursor:pointer;
+  white-space:nowrap;
+  border-bottom:2px solid transparent;
+  transition:color .15s ease,border-color .15s ease;
+}
+.tp-filter-btn:hover{color:var(--ink)}
+.tp-filter-btn.is-active{
+  color:var(--accent-deep);
+  border-bottom-color:var(--accent);
+  font-weight:500;
+}
+.tp-filter-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.tp-filter-count{
+  font-size:12.5px;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+
+/* 原文条目（纯细线分割，无封闭圆角框） */
+.tp-passages{
+  display:flex;
+  flex-direction:column;
+}
+.tp-passage{
+  padding:26px 0;
+  border-bottom:1px solid var(--border);
+}
+.tp-passage:last-child{
+  border-bottom:0;
+}
+.tp-p-meta{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  font-size:12.5px;
+  color:var(--muted);
+  margin-bottom:10px;
+  font-variant-numeric:tabular-nums;
+}
+.tp-p-loc{
+  font-weight:500;
+  color:var(--accent-deep);
+  letter-spacing:.03em;
+}
+.tp-p-text{
+  font-family:var(--font-reading,"Noto Serif SC",serif);
+  font-size:18.5px;
+  line-height:1.85;
+  color:var(--ink);
+  max-width:65ch;
+}
+.tp-p-notes{
+  margin-top:12px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.tp-p-note{
+  font-size:13.5px;
+  line-height:1.75;
+  color:var(--soft);
+  max-width:68ch;
+}
+.tp-p-note strong{
+  font-weight:600;
+  color:var(--ink);
+  margin-right:8px;
+  font-size:12.5px;
+  letter-spacing:.06em;
+}
+.tp-p-actions{
+  margin-top:14px;
+  display:flex;
+  align-items:center;
+  gap:20px;
+}
+
+.topics-loading,.topics-empty,.topics-error{
+  padding:48px 16px;
+  text-align:center;
+  font-size:14px;
+  color:var(--muted);
+}
+.topics-skel-line{
+  height:36px;
+  border-radius:5px;
+  background:var(--surface-2);
+  opacity:.7;
+  margin-bottom:8px;
+}
+.topics-skel-line.short{width:76%}
+
+/* ── 移动端适配：左侧目录转为顶部紧凑横滑条 ── */
+@media (max-width:860px){
+  .topics-split{
+    grid-template-columns:1fr;
+    gap:20px;
+  }
+  .topics-nav{
+    gap:14px;
+  }
+  .tp-group-list{
+    display:flex;
+    flex-direction:row;
+    gap:6px;
+    overflow-x:auto;
+    padding-bottom:6px;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .tp-group-list::-webkit-scrollbar{display:none}
+  .tp-item{
+    width:auto;
+    flex:none;
+    padding:7px 12px;
+    white-space:nowrap;
+    border-radius:var(--r-sm,5px);
+    background:var(--surface-2);
+  }
+  .tp-item-sub,.tp-item-count{display:none}
+  .tp-item-name{font-size:13.5px}
+  .topics-content{max-width:none}
+  .tp-p-text{font-size:17px}
+}
