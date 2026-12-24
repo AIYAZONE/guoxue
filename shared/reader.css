@@ -807,7 +807,7 @@ body{
 .top-actions .btn.active:hover{background:var(--accent-deep);color:var(--on-accent)}
 /* 顶栏常用外观控制：分段线 + 配色下拉 */
 .top-sep{flex:none;width:1px;height:18px;background:var(--line);margin:0 3px}
-.pal-pick{position:relative}
+.pal-pick{position:relative;display:flex}
 .pal-pick>summary{list-style:none;cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:5px}
 .pal-pick>summary::-webkit-details-marker{display:none}
 .pal-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);transform:translateY(1px)}

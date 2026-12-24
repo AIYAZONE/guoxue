@@ -619,7 +619,7 @@
   background:var(--accent-bg);
 }
 .acct-nav-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.acct-pal-pick{position:relative}
+.acct-pal-pick{position:relative;display:flex}
 .acct-pal-pick summary{list-style:none;user-select:none}
 .acct-pal-pick summary::-webkit-details-marker{display:none}
 .acct-pal-dot{
