@@ -1,7 +1,8 @@
-/* 国学经典共读 · 素雅金句书签图导出器（纯本地 Canvas 2D 2× 超清绘制）
+/* 国学经典共读 · 素雅金句书签图导出器（纯本地 Canvas 2D 2× 超清绘制 + 内置 ISO/IEC 18004 二维码引擎）
  * - 三种东方纸韵：宣纸 / 黛青 / 松烟
- * - 支持「竖排 / 横排」切换、可选显示一行启发小字
- * - 一键下载高清 PNG，亦提供复制原文备选
+ * - 支持「竖排 / 横排」切换、「含启发」与「含二维码」开关
+ * - 底部左侧朱砂印与出处、右侧素雅二维码印记（浅静区 + 主题深墨，高扫码率）
+ * - 零外部网络依赖、无跨域污染、离线可用，一键导出高清 PNG
  */
 (function () {
   'use strict';
@@ -18,7 +19,10 @@
       muted: '#867a68',
       line: 'rgba(92,82,68,0.22)',
       sealBg: '#a43028',
-      sealFg: '#fbf6ec'
+      sealFg: '#fbf6ec',
+      qrBg: '#fdfaf3',
+      qrFg: '#2a241d',
+      qrBorder: 'rgba(92,82,68,0.22)'
     },
     qing: {
       id: 'qing',
@@ -28,10 +32,13 @@
       bgBot: '#1d303b',
       ink: '#f1ede4',
       soft: 'rgba(241,237,228,0.8)',
-      muted: 'rgba(241,237,228,0.56)',
+      muted: 'rgba(241,237,228,0.58)',
       line: 'rgba(241,237,228,0.2)',
       sealBg: '#b84237',
-      sealFg: '#fbf6ec'
+      sealFg: '#fbf6ec',
+      qrBg: '#f4f1ea',
+      qrFg: '#1b2f3a',
+      qrBorder: 'rgba(241,237,228,0.34)'
     },
     ink: {
       id: 'ink',
@@ -41,18 +48,433 @@
       bgBot: '#161412',
       ink: '#efe8da',
       soft: 'rgba(239,232,218,0.78)',
-      muted: 'rgba(239,232,218,0.52)',
+      muted: 'rgba(239,232,218,0.54)',
       line: 'rgba(239,232,218,0.18)',
       sealBg: '#b13a30',
-      sealFg: '#fbf6ec'
+      sealFg: '#fbf6ec',
+      qrBg: '#f2ece0',
+      qrFg: '#1e1b18',
+      qrBorder: 'rgba(239,232,218,0.28)'
     }
   };
+
+  /* ------------------------------------------------------------------ *
+   * 紧凑纯本地 QR Code 编码器（ISO/IEC 18004, Byte 模式, ECC Level M, V1–V12）
+   * ------------------------------------------------------------------ */
+  var QR = (function () {
+    // [totalDataCw, ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data, alignCenters[]]
+    var SPEC_M = {
+      1:  [16,  10, 1, 16, 0,  0, []],
+      2:  [28,  16, 1, 28, 0,  0, [6, 18]],
+      3:  [44,  26, 1, 44, 0,  0, [6, 22]],
+      4:  [64,  18, 2, 32, 0,  0, [6, 26]],
+      5:  [86,  24, 2, 43, 0,  0, [6, 30]],
+      6:  [108, 16, 4, 27, 0,  0, [6, 34]],
+      7:  [124, 18, 4, 31, 0,  0, [6, 22, 38]],
+      8:  [154, 22, 2, 38, 2, 39, [6, 24, 42]],
+      9:  [182, 22, 3, 36, 2, 37, [6, 26, 46]],
+      10: [216, 26, 4, 43, 1, 44, [6, 28, 50]],
+      11: [254, 30, 1, 50, 4, 51, [6, 30, 54]],
+      12: [290, 22, 6, 36, 2, 37, [6, 32, 58]]
+    };
+
+    var GF_EXP = new Array(512);
+    var GF_LOG = new Array(256);
+    (function initGf() {
+      var x = 1;
+      for (var i = 0; i < 255; i++) {
+        GF_EXP[i] = x;
+        GF_LOG[x] = i;
+        x <<= 1;
+        if (x & 0x100) x ^= 0x11d;
+      }
+      for (var j = 255; j < 512; j++) GF_EXP[j] = GF_EXP[j - 255];
+    })();
+
+    function gfMul(a, b) {
+      return (a === 0 || b === 0) ? 0 : GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    }
+
+    function polyMul(p, q) {
+      var r = new Array(p.length + q.length - 1).fill(0);
+      for (var i = 0; i < p.length; i++) {
+        for (var j = 0; j < q.length; j++) {
+          r[i + j] ^= gfMul(p[i], q[j]);
+        }
+      }
+      return r;
+    }
+
+    function rsGenPoly(deg) {
+      var g = [1];
+      for (var i = 0; i < deg; i++) {
+        g = polyMul(g, [1, GF_EXP[i]]);
+      }
+      return g;
+    }
+
+    function rsEncode(data, ecLen) {
+      var gen = rsGenPoly(ecLen);
+      var msg = data.slice();
+      for (var z = 0; z < ecLen; z++) msg.push(0);
+      for (var i = 0; i < data.length; i++) {
+        var coef = msg[i];
+        if (coef !== 0) {
+          for (var j = 0; j < gen.length; j++) {
+            msg[i + j] ^= gfMul(gen[j], coef);
+          }
+        }
+      }
+      return msg.slice(data.length);
+    }
+
+    function utf8Bytes(str) {
+      if (typeof TextEncoder !== 'undefined') {
+        return Array.from(new TextEncoder().encode(str));
+      }
+      var out = [];
+      for (var i = 0; i < str.length; i++) {
+        var c = str.charCodeAt(i);
+        if (c < 0x80) out.push(c);
+        else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+        else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+          var c2 = str.charCodeAt(++i);
+          var cp = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+          out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+        } else {
+          out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+        }
+      }
+      return out;
+    }
+
+    function pickVersion(byteLen) {
+      for (var v = 1; v <= 12; v++) {
+        var dataCw = SPEC_M[v][0];
+        var ccBits = v <= 9 ? 8 : 16;
+        var cap = Math.floor((dataCw * 8 - 4 - ccBits) / 8);
+        if (byteLen <= cap) return v;
+      }
+      return 0;
+    }
+
+    function buildCodewords(bytes, v) {
+      var spec = SPEC_M[v];
+      var totalData = spec[0];
+      var ecLen = spec[1];
+      var ccBits = v <= 9 ? 8 : 16;
+      var bits = [];
+
+      function pushBits(val, len) {
+        for (var i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      }
+
+      pushBits(4, 4); // Byte mode
+      pushBits(bytes.length, ccBits);
+      for (var i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+
+      var maxBits = totalData * 8;
+      var term = Math.min(4, maxBits - bits.length);
+      for (var t = 0; t < term; t++) bits.push(0);
+      while (bits.length % 8 !== 0) bits.push(0);
+
+      var data = [];
+      for (var b = 0; b < bits.length; b += 8) {
+        var byte = 0;
+        for (var k = 0; k < 8; k++) byte = (byte << 1) | bits[b + k];
+        data.push(byte);
+      }
+      var padSeq = [0xec, 0x11];
+      var pi = 0;
+      while (data.length < totalData) {
+        data.push(padSeq[pi % 2]);
+        pi++;
+      }
+
+      // 分块并计算 Reed-Solomon 纠错码字
+      var g1b = spec[2], g1d = spec[3], g2b = spec[4], g2d = spec[5];
+      var dataBlocks = [];
+      var ecBlocks = [];
+      var offset = 0;
+      for (var a = 0; a < g1b; a++) {
+        var db1 = data.slice(offset, offset + g1d);
+        offset += g1d;
+        dataBlocks.push(db1);
+        ecBlocks.push(rsEncode(db1, ecLen));
+      }
+      for (var c = 0; c < g2b; c++) {
+        var db2 = data.slice(offset, offset + g2d);
+        offset += g2d;
+        dataBlocks.push(db2);
+        ecBlocks.push(rsEncode(db2, ecLen));
+      }
+
+      // 交织输出
+      var out = [];
+      var maxD = Math.max(g1d, g2d);
+      for (var col = 0; col < maxD; col++) {
+        for (var bi = 0; bi < dataBlocks.length; bi++) {
+          if (col < dataBlocks[bi].length) out.push(dataBlocks[bi][col]);
+        }
+      }
+      for (var ec = 0; ec < ecLen; ec++) {
+        for (var ej = 0; ej < ecBlocks.length; ej++) {
+          out.push(ecBlocks[ej][ec]);
+        }
+      }
+      return out;
+    }
+
+    function bchFormatInfo(mask) {
+      // EC Level M => 00
+      var data = (0 << 3) | mask;
+      var rem = data << 10;
+      for (var i = 14; i >= 10; i--) {
+        if ((rem >> i) & 1) rem ^= (0x537 << (i - 10));
+      }
+      return ((data << 10) | rem) ^ 0x5412;
+    }
+
+    function bchVersionInfo(v) {
+      var rem = v << 12;
+      for (var i = 17; i >= 12; i--) {
+        if ((rem >> i) & 1) rem ^= (0x1f25 << (i - 12));
+      }
+      return (v << 12) | rem;
+    }
+
+    function createBaseMatrix(v) {
+      var n = 17 + 4 * v;
+      var grid = [];
+      var func = [];
+      for (var r = 0; r < n; r++) {
+        grid.push(new Array(n).fill(0));
+        func.push(new Array(n).fill(false));
+      }
+
+      function setFunc(rr, cc, val) {
+        if (rr < 0 || rr >= n || cc < 0 || cc >= n) return;
+        grid[rr][cc] = val ? 1 : 0;
+        func[rr][cc] = true;
+      }
+
+      // 定位图案 + 分隔带
+      function drawFinder(r0, c0) {
+        for (var dr = -1; dr <= 7; dr++) {
+          for (var dc = -1; dc <= 7; dc++) {
+            var inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+            var dark = false;
+            if (inOuter) {
+              var maxD = Math.max(Math.abs(dr - 3), Math.abs(dc - 3));
+              dark = (maxD === 3 || maxD <= 1);
+            }
+            setFunc(r0 + dr, c0 + dc, dark);
+          }
+        }
+      }
+      drawFinder(0, 0);
+      drawFinder(0, n - 7);
+      drawFinder(n - 7, 0);
+
+      // 校正图案
+      var align = SPEC_M[v][6];
+      var lastIdx = align.length - 1;
+      for (var ai = 0; ai < align.length; ai++) {
+        for (var aj = 0; aj < align.length; aj++) {
+          if ((ai === 0 && aj === 0) || (ai === 0 && aj === lastIdx) || (ai === lastIdx && aj === 0)) continue;
+          var cr = align[ai], cc = align[aj];
+          for (var dr = -2; dr <= 2; dr++) {
+            for (var dc = -2; dc <= 2; dc++) {
+              var md = Math.max(Math.abs(dr), Math.abs(dc));
+              setFunc(cr + dr, cc + dc, md === 2 || md === 0);
+            }
+          }
+        }
+      }
+
+      // 定位时序线
+      for (var ti = 8; ti < n - 8; ti++) {
+        var isDark = (ti % 2 === 0);
+        if (!func[6][ti]) setFunc(6, ti, isDark);
+        if (!func[ti][6]) setFunc(ti, 6, isDark);
+      }
+
+      // 固定暗模块
+      setFunc(4 * v + 9, 8, true);
+
+      // 预留格式信息区
+      for (var fi = 0; fi < 9; fi++) {
+        if (!func[8][fi]) setFunc(8, fi, false);
+        if (!func[fi][8]) setFunc(fi, 8, false);
+      }
+      for (var fj = 0; fj < 8; fj++) {
+        if (!func[8][n - 1 - fj]) setFunc(8, n - 1 - fj, false);
+        if (!func[n - 1 - fj][8]) setFunc(n - 1 - fj, 8, false);
+      }
+
+      // 版本信息（V7+）
+      if (v >= 7) {
+        var vInfo = bchVersionInfo(v);
+        for (var vi = 0; vi < 18; vi++) {
+          var bit = ((vInfo >> vi) & 1) === 1;
+          var vr = Math.floor(vi / 3);
+          var vc = n - 11 + (vi % 3);
+          setFunc(vr, vc, bit);
+          setFunc(vc, vr, bit);
+        }
+      }
+
+      return { n: n, grid: grid, func: func };
+    }
+
+    function applyFormatInfo(grid, n, mask) {
+      var info = bchFormatInfo(mask);
+      for (var i = 0; i < 15; i++) {
+        var bit = (info >> i) & 1;
+        // 垂直（左上 → 左下）
+        if (i < 6) grid[i][8] = bit;
+        else if (i < 8) grid[i + 1][8] = bit;
+        else grid[n - 15 + i][8] = bit;
+        // 水平（右上 → 左上）
+        if (i < 8) grid[8][n - i - 1] = bit;
+        else if (i < 9) grid[8][15 - i - 1 + 1] = bit;
+        else grid[8][15 - i - 1] = bit;
+      }
+    }
+
+    function maskBit(mask, r, c) {
+      switch (mask) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return ((r * c) % 2 + (r * c) % 3) === 0;
+        case 6: return (((r * c) % 2 + (r * c) % 3) % 2) === 0;
+        case 7: return (((r + c) % 2 + (r * c) % 3) % 2) === 0;
+      }
+      return false;
+    }
+
+    function placeData(base, codewords) {
+      var n = base.n;
+      var grid = base.grid;
+      var func = base.func;
+      var totalBits = codewords.length * 8;
+      var bi = 0;
+      var up = true;
+      for (var col = n - 1; col > 0; col -= 2) {
+        if (col === 6) col = 5;
+        for (var step = 0; step < n; step++) {
+          var row = up ? (n - 1 - step) : step;
+          for (var dx = 0; dx < 2; dx++) {
+            var c = col - dx;
+            if (!func[row][c]) {
+              var bit = 0;
+              if (bi < totalBits) {
+                bit = (codewords[bi >> 3] >> (7 - (bi & 7))) & 1;
+              }
+              grid[row][c] = bit;
+              bi++;
+            }
+          }
+        }
+        up = !up;
+      }
+    }
+
+    function calcPenalty(grid, n) {
+      var pen = 0;
+      // 规则 1：同色连续 ≥ 5
+      for (var r = 0; r < n; r++) {
+        var run = 1;
+        for (var c = 1; c < n; c++) {
+          if (grid[r][c] === grid[r][c - 1]) run++;
+          else { if (run >= 5) pen += 3 + (run - 5); run = 1; }
+        }
+        if (run >= 5) pen += 3 + (run - 5);
+      }
+      for (var cc = 0; cc < n; cc++) {
+        var crun = 1;
+        for (var rr = 1; rr < n; rr++) {
+          if (grid[rr][cc] === grid[rr - 1][cc]) crun++;
+          else { if (crun >= 5) pen += 3 + (crun - 5); crun = 1; }
+        }
+        if (crun >= 5) pen += 3 + (crun - 5);
+      }
+      // 规则 2：2×2 同色块
+      for (var r2 = 0; r2 < n - 1; r2++) {
+        for (var c2 = 0; c2 < n - 1; c2++) {
+          var v = grid[r2][c2];
+          if (v === grid[r2][c2 + 1] && v === grid[r2 + 1][c2] && v === grid[r2 + 1][c2 + 1]) pen += 3;
+        }
+      }
+      // 规则 3：类似定位图案 1:1:3:1:1
+      function checkPat(arr) {
+        var count = 0;
+        for (var i = 0; i <= arr.length - 11; i++) {
+          var a = arr[i], b = arr[i + 1], c0 = arr[i + 2], d = arr[i + 3], e = arr[i + 4], f = arr[i + 5], g = arr[i + 6], h = arr[i + 7], ii = arr[i + 8], j = arr[i + 9], k = arr[i + 10];
+          if (a === 1 && b === 0 && c0 === 1 && d === 1 && e === 1 && f === 0 && g === 1 && h === 0 && ii === 0 && j === 0 && k === 0) count += 40;
+          else if (a === 0 && b === 0 && c0 === 0 && d === 0 && e === 1 && f === 0 && g === 1 && h === 1 && ii === 1 && j === 0 && k === 1) count += 40;
+        }
+        return count;
+      }
+      var colBuf = new Array(n);
+      for (var r3 = 0; r3 < n; r3++) {
+        pen += checkPat(grid[r3]);
+        for (var k3 = 0; k3 < n; k3++) colBuf[k3] = grid[k3][r3];
+        pen += checkPat(colBuf);
+      }
+      // 规则 4：暗模块比例偏离 50%
+      var dark = 0;
+      for (var r4 = 0; r4 < n; r4++) {
+        for (var c4 = 0; c4 < n; c4++) if (grid[r4][c4]) dark++;
+      }
+      var pct = Math.floor((Math.abs(dark * 200 / (n * n) - 100)) / 5);
+      pen += pct * 10;
+      return pen;
+    }
+
+    function encode(text) {
+      var bytes = utf8Bytes(String(text || ''));
+      if (!bytes.length) return null;
+      var v = pickVersion(bytes.length);
+      if (!v) return null;
+      var cw = buildCodewords(bytes, v);
+      var base = createBaseMatrix(v);
+      placeData(base, cw);
+
+      var bestGrid = null;
+      var bestPen = Infinity;
+      var n = base.n;
+      for (var mask = 0; mask < 8; mask++) {
+        var g = base.grid.map(function (row) { return row.slice(); });
+        for (var r = 0; r < n; r++) {
+          for (var c = 0; c < n; c++) {
+            if (!base.func[r][c] && maskBit(mask, r, c)) {
+              g[r][c] ^= 1;
+            }
+          }
+        }
+        applyFormatInfo(g, n, mask);
+        var pen = calcPenalty(g, n);
+        if (pen < bestPen) {
+          bestPen = pen;
+          bestGrid = g;
+        }
+      }
+      return { size: n, version: v, modules: bestGrid };
+    }
+
+    return { encode: encode };
+  })();
 
   var state = {
     open: false,
     theme: 'xuan',
     layout: 'vertical', // 'vertical' | 'horizontal'
     showNote: true,
+    showQr: true,
     payload: null,
     modalEl: null,
     canvasEl: null
@@ -63,6 +485,21 @@
 
   function cleanText(s) {
     return String(s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function resolveShareUrl(p) {
+    var raw = p && p.url ? String(p.url).trim() : '';
+    if (raw) {
+      if (/^https?:\/\//i.test(raw)) return raw;
+      try {
+        return new URL(raw, window.location.origin).href;
+      } catch (e) {}
+    }
+    try {
+      return window.location.href;
+    } catch (e) {
+      return '';
+    }
   }
 
   function wrapHorizontal(ctx, text, maxWidth) {
@@ -83,9 +520,18 @@
     return lines;
   }
 
+  function fitTextEllipsis(ctx, text, maxWidth) {
+    var s = cleanText(text);
+    if (ctx.measureText(s).width <= maxWidth) return s;
+    var chars = Array.from(s);
+    while (chars.length > 1 && ctx.measureText(chars.join('') + '…').width > maxWidth) {
+      chars.pop();
+    }
+    return chars.join('') + '…';
+  }
+
   function splitVerticalCols(text, maxChars) {
     var raw = cleanText(text);
-    // 按标点优先切分竖列，更贴近古籍书签韵律
     var chars = Array.from(raw);
     var cols = [];
     var col = [];
@@ -110,22 +556,9 @@
   }
 
   function drawVerticalChar(ctx, ch, cx, cy, fs) {
-    // 竖排常见标点微调位置
     if (ch === '。' || ch === '，' || ch === '、' || ch === '；' || ch === '：') {
       ctx.fillText(ch, cx + fs * 0.34, cy - fs * 0.34);
-    } else if (ch === '「' || ch === '『') {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillText(ch, 0, 0);
-      ctx.restore();
-    } else if (ch === '」' || ch === '』') {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(Math.PI / 2);
-      ctx.fillText(ch, 0, 0);
-      ctx.restore();
-    } else if (ch === '—' || ch === '－' || ch === '…') {
+    } else if (ch === '「' || ch === '『' || ch === '」' || ch === '』' || ch === '—' || ch === '－' || ch === '…') {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(Math.PI / 2);
@@ -150,6 +583,39 @@
     ctx.closePath();
   }
 
+  function drawQrBadge(ctx, qr, rightX, centerY, T) {
+    var n = qr.size;
+    // 整数像素缩放，保留规范 4 模块静区，避免模糊与反色识别失败
+    var modPx = Math.max(2, Math.floor(172 / (n + 8)));
+    var matrixPx = n * modPx;
+    var pad = Math.max(4 * modPx, 10);
+    var boxSize = matrixPx + pad * 2;
+    var boxX = Math.round(rightX - boxSize);
+    var boxY = Math.round(centerY - boxSize / 2);
+
+    ctx.save();
+    drawRoundedRect(ctx, boxX, boxY, boxSize, boxSize, 6);
+    ctx.fillStyle = T.qrBg;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = T.qrBorder;
+    ctx.stroke();
+
+    var ox = Math.round(boxX + (boxSize - matrixPx) / 2);
+    var oy = Math.round(boxY + (boxSize - matrixPx) / 2);
+    ctx.fillStyle = T.qrFg;
+    for (var r = 0; r < n; r++) {
+      var row = qr.modules[r];
+      for (var c = 0; c < n; c++) {
+        if (row[c]) {
+          ctx.fillRect(ox + c * modPx, oy + r * modPx, modPx, modPx);
+        }
+      }
+    }
+    ctx.restore();
+    return { x: boxX, y: boxY, size: boxSize };
+  }
+
   function renderCanvas() {
     var canvas = state.canvasEl;
     var p = state.payload;
@@ -162,6 +628,9 @@
     var ctx = canvas.getContext('2d');
     var T = THEMES[state.theme] || THEMES.xuan;
 
+    var shareUrl = state.showQr ? resolveShareUrl(p) : '';
+    var qrObj = (state.showQr && shareUrl) ? QR.encode(shareUrl) : null;
+
     // 1. 宣纸底色与极淡肌理
     var grad = ctx.createLinearGradient(0, 0, 0, H);
     grad.addColorStop(0, T.bgTop);
@@ -169,7 +638,6 @@
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, W, H);
 
-    // 极轻的纸纹细点
     ctx.fillStyle = state.theme === 'xuan' ? 'rgba(92,82,68,0.03)' : 'rgba(255,255,255,0.025)';
     for (var g = 0; g < 900; g++) {
       var gx = (g * 137) % W;
@@ -184,27 +652,27 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(66, 66, W - 132, H - 132);
 
-    // 四角极简折角线
     ctx.fillStyle = T.muted;
     ctx.font = '400 24px ' + SANS;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var dateStr = (function () {
-      var d = new Date();
-      return d.getFullYear() + ' · ' + String(d.getMonth() + 1).padStart(2, '0') + ' · ' + String(d.getDate()).padStart(2, '0');
-    })();
-    ctx.fillText(dateStr, W / 2, 126);
+    var d = new Date();
+    var dateStr = d.getFullYear() + ' · ' + String(d.getMonth() + 1).padStart(2, '0') + ' · ' + String(d.getDate()).padStart(2, '0');
+    ctx.fillText(dateStr, W / 2, 122);
 
     ctx.strokeStyle = T.line;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 58, 158);
-    ctx.lineTo(W / 2 + 58, 158);
+    ctx.moveTo(W / 2 - 58, 154);
+    ctx.lineTo(W / 2 + 58, 154);
     ctx.stroke();
 
-    // 3. 主体金句排版
+    // 3. 主体金句排版（开启二维码时略微上收，为落款留出从容呼吸空间）
     var quote = cleanText(p.quote);
     if (quote.length > 130) quote = quote.slice(0, 126) + '…';
     var noteText = state.showNote ? cleanText(p.note) : '';
+
+    var quoteTop = 200;
+    var quoteBot = qrObj ? (noteText ? 1004 : 1134) : (noteText ? 1076 : 1188);
 
     ctx.fillStyle = T.ink;
     if (state.layout === 'vertical') {
@@ -220,9 +688,14 @@
       }
       var stepY = fs * 1.38;
       var blockH = maxColLen * stepY;
-      var areaTop = 210;
-      var areaBot = noteText ? 1080 : 1190;
-      var startY = areaTop + Math.max(20, (areaBot - areaTop - blockH) / 2) + fs * 0.5;
+      var maxBlockH = quoteBot - quoteTop - 24;
+      if (blockH > maxBlockH && maxColLen > 0) {
+        var scale = maxBlockH / blockH;
+        fs = Math.max(30, Math.floor(fs * scale));
+        stepY = fs * 1.36;
+        blockH = maxColLen * stepY;
+      }
+      var startY = quoteTop + Math.max(16, (quoteBot - quoteTop - blockH) / 2) + fs * 0.5;
       var rightX = W / 2 + totalW / 2;
 
       ctx.font = '500 ' + fs + 'px ' + SERIF;
@@ -243,67 +716,127 @@
       var lines = wrapHorizontal(ctx, quote, W - 210);
       var lh = hfs * 1.72;
       var hBlock = lines.length * lh;
-      var hAreaTop = 260;
-      var hAreaBot = noteText ? 1040 : 1160;
-      var hStartY = hAreaTop + (hAreaBot - hAreaTop - hBlock) / 2 + lh * 0.45;
+      var hAreaTop = quoteTop + 40;
+      var hStartY = hAreaTop + (quoteBot - hAreaTop - hBlock) / 2 + lh * 0.45;
       for (var li = 0; li < lines.length; li++) {
         ctx.fillText(lines[li], W / 2, hStartY + li * lh);
       }
     }
 
     // 4. 可选启发小字
-    var footY = 1230;
     if (noteText) {
       if (noteText.length > 56) noteText = noteText.slice(0, 54) + '…';
+      var noteDivY = qrObj ? 1030 : 1106;
       ctx.strokeStyle = T.line;
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(180, 1110);
-      ctx.lineTo(W - 180, 1110);
+      ctx.moveTo(180, noteDivY);
+      ctx.lineTo(W - 180, noteDivY);
       ctx.stroke();
 
       ctx.fillStyle = T.soft;
-      ctx.font = '400 28px ' + SERIF;
+      ctx.font = '400 27px ' + SERIF;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       var nLines = wrapHorizontal(ctx, noteText, W - 260).slice(0, 2);
+      var noteY0 = nLines.length === 1 ? noteDivY + 56 : noteDivY + 46;
       for (var ni = 0; ni < nLines.length; ni++) {
-        ctx.fillText(nLines[ni], W / 2, 1160 + ni * 44);
+        ctx.fillText(nLines[ni], W / 2, noteY0 + ni * 42);
       }
-      footY = 1298;
     }
 
-    // 5. 朱砂方印 + 出处 + 落款
+    // 5. 落款区：有二维码则「左印章出处 · 右素雅二维码」，无二维码则回归居中对称落款
     var sealChar = (p.seal || (p.bookName || '读').charAt(0)).slice(0, 1);
-    var srcLine = '《' + cleanText(p.bookName || '国学经典') + '》'
-      + (p.chapterLabel ? ' · ' + cleanText(p.chapterLabel) : '');
+    var bookTitle = '《' + cleanText(p.bookName || '国学经典') + '》';
+    var chLabel = cleanText(p.chapterLabel || '');
 
-    ctx.fillStyle = T.ink;
-    ctx.font = '500 30px ' + SERIF;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    var sealSize = 56;
-    var textW = ctx.measureText(srcLine).width;
-    var groupW = sealSize + 22 + textW;
-    var groupX = (W - groupW) / 2;
+    if (qrObj) {
+      // 落款区细分隔线
+      var colophonLineY = 1172;
+      ctx.strokeStyle = T.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(112, colophonLineY);
+      ctx.lineTo(W - 112, colophonLineY);
+      ctx.stroke();
 
-    drawRoundedRect(ctx, groupX, footY - sealSize / 2, sealSize, sealSize, 8);
-    ctx.fillStyle = T.sealBg;
-    ctx.fill();
-    ctx.fillStyle = T.sealFg;
-    ctx.font = '600 32px ' + SERIF;
-    ctx.textAlign = 'center';
-    ctx.fillText(sealChar, groupX + sealSize / 2, footY + 1);
+      // 右侧二维码印记
+      var qrRight = W - 112;
+      var qrCenterY = 1288;
+      var qrBox = drawQrBadge(ctx, qrObj, qrRight, qrCenterY, T);
 
-    ctx.fillStyle = T.ink;
-    ctx.font = '500 29px ' + SERIF;
-    ctx.textAlign = 'left';
-    ctx.fillText(srcLine, groupX + sealSize + 22, footY + 1);
+      ctx.fillStyle = T.muted;
+      ctx.font = '400 19px ' + SANS;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('扫码共读此篇', qrBox.x + qrBox.size / 2, qrBox.y + qrBox.size + 24);
 
-    // 底部极淡品牌落款
-    ctx.fillStyle = T.muted;
-    ctx.font = '400 21px ' + SANS;
-    ctx.textAlign = 'center';
-    ctx.fillText('国 学 共 读  ·  开 卷 有 益', W / 2, 1396);
+      // 左侧朱砂印 + 书名篇目 + 品牌落款
+      var leftX = 112;
+      var maxLeftW = Math.max(240, qrBox.x - leftX - 44);
+      var sealSize = 54;
+      var textX = leftX + sealSize + 20;
+      var textMaxW = Math.max(160, maxLeftW - sealSize - 20);
+      var topRowY = qrBox.y + 44;
+
+      drawRoundedRect(ctx, leftX, topRowY - sealSize / 2, sealSize, sealSize, 7);
+      ctx.fillStyle = T.sealBg;
+      ctx.fill();
+      ctx.fillStyle = T.sealFg;
+      ctx.font = '600 30px ' + SERIF;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sealChar, leftX + sealSize / 2, topRowY + 1);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = T.ink;
+      ctx.font = '500 31px ' + SERIF;
+      var combined = chLabel ? (bookTitle + ' · ' + chLabel) : bookTitle;
+      if (ctx.measureText(combined).width <= textMaxW) {
+        ctx.fillText(combined, textX, topRowY + 1);
+      } else {
+        ctx.fillText(fitTextEllipsis(ctx, bookTitle, textMaxW), textX, topRowY - 12);
+        if (chLabel) {
+          ctx.fillStyle = T.soft;
+          ctx.font = '400 23px ' + SERIF;
+          ctx.fillText(fitTextEllipsis(ctx, chLabel, textMaxW), textX, topRowY + 24);
+        }
+      }
+
+      // 与右侧「扫码共读此篇」基线呼应
+      ctx.fillStyle = T.muted;
+      ctx.font = '400 20px ' + SANS;
+      ctx.textAlign = 'left';
+      ctx.fillText('国 学 共 读  ·  开 卷 有 益', leftX, qrBox.y + qrBox.size + 24);
+    } else {
+      var footY = noteText ? 1296 : 1230;
+      var srcLine = bookTitle + (chLabel ? ' · ' + chLabel : '');
+
+      ctx.font = '500 30px ' + SERIF;
+      var sealSz = 56;
+      var textW = ctx.measureText(srcLine).width;
+      var groupW = sealSz + 22 + textW;
+      var groupX = (W - groupW) / 2;
+
+      drawRoundedRect(ctx, groupX, footY - sealSz / 2, sealSz, sealSz, 8);
+      ctx.fillStyle = T.sealBg;
+      ctx.fill();
+      ctx.fillStyle = T.sealFg;
+      ctx.font = '600 32px ' + SERIF;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sealChar, groupX + sealSz / 2, footY + 1);
+
+      ctx.fillStyle = T.ink;
+      ctx.font = '500 29px ' + SERIF;
+      ctx.textAlign = 'left';
+      ctx.fillText(srcLine, groupX + sealSz + 22, footY + 1);
+
+      ctx.fillStyle = T.muted;
+      ctx.font = '400 21px ' + SANS;
+      ctx.textAlign = 'center';
+      ctx.fillText('国 学 共 读  ·  开 卷 有 益', W / 2, 1396);
+    }
   }
 
   function showToast(msg) {
@@ -352,7 +885,13 @@
       + '      <div class="bm-swatches">'
       + '        <button type="button" class="bm-chip" data-bm-layout="vertical">竖排</button>'
       + '        <button type="button" class="bm-chip" data-bm-layout="horizontal">横排</button>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="bm-opt-row">'
+      + '      <span class="bm-lbl">附注</span>'
+      + '      <div class="bm-swatches">'
       + '        <button type="button" class="bm-chip" data-bm="toggle-note" id="bmNoteToggle">含启发</button>'
+      + '        <button type="button" class="bm-chip" data-bm="toggle-qr" id="bmQrToggle">含二维码</button>'
       + '      </div>'
       + '    </div>'
       + '  </div>'
@@ -386,6 +925,15 @@
         state.showNote = !state.showNote;
         syncControls();
         renderCanvas();
+      } else if (act === 'toggle-qr') {
+        var next = !state.showQr;
+        if (next && !QR.encode(resolveShareUrl(state.payload))) {
+          showToast('当前链接过长，暂无法生成二维码');
+          return;
+        }
+        state.showQr = next;
+        syncControls();
+        renderCanvas();
       } else if (act === 'copy') {
         copyQuote();
       } else if (act === 'save') {
@@ -414,6 +962,10 @@
       var hasNote = !!(state.payload && cleanText(state.payload.note));
       nb.style.display = hasNote ? '' : 'none';
       nb.classList.toggle('is-active', hasNote && state.showNote);
+    }
+    var qb = state.modalEl.querySelector('#bmQrToggle');
+    if (qb) {
+      qb.classList.toggle('is-active', !!state.showQr);
     }
   }
 
@@ -455,8 +1007,8 @@
     if (!payload || !cleanText(payload.quote)) return;
     state.payload = payload;
     state.showNote = !!cleanText(payload.note);
+    state.showQr = true;
     state.open = true;
-    // 若用户当前为暗色模式，默认从松烟深墨起步
     if (!open._initedTheme) {
       open._initedTheme = true;
       var t = document.documentElement.getAttribute('data-theme');
@@ -486,6 +1038,7 @@
 
   window.GuoxueBookmark = {
     open: open,
-    close: close
+    close: close,
+    _encodeQr: QR.encode
   };
 })();

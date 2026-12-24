@@ -41,7 +41,7 @@ SHELL = '''<!DOCTYPE html>
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="/shared/reader.css?v=51">
+<link rel="stylesheet" href="/shared/reader.css?v=52">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
 <link rel="stylesheet" href="/shared/book-cover.css?v=14">
@@ -54,9 +54,9 @@ SHELL = '''<!DOCTYPE html>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
 <script src="/shared/audio-player.js?v=1" defer></script>
-<script src="/shared/bookmark-card.js?v=1" defer></script>
-<script src="/shared/reader.js?v=40" defer></script>
-<script src="/shared/deep-reading.js?v=20" defer></script>
+<script src="/shared/bookmark-card.js?v=2" defer></script>
+<script src="/shared/reader.js?v=41" defer></script>
+<script src="/shared/deep-reading.js?v=21" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
 </head>

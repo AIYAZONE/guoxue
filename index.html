@@ -33,7 +33,7 @@
 <script src="/shared/pwa.js" defer></script>
 <script src="/shared/learning-routes.js?v=2" defer></script>
 <script src="/shared/audio-player.js?v=1" defer></script>
-<script src="/shared/bookmark-card.js?v=1" defer></script>
+<script src="/shared/bookmark-card.js?v=2" defer></script>
 <script src="/shared/deep-reading.js?v=19" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
@@ -998,12 +998,15 @@ document.getElementById('dailyListenBtn').addEventListener('click', function () 
 });
 document.getElementById('dailyCardBtn').addEventListener('click', function () {
   if (!CURRENT_DAILY || !window.GuoxueBookmark) return;
+  var deepHash = '#ch-' + CURRENT_DAILY.chapterN + (CURRENT_DAILY.paraIndex > 0 ? ('-p-' + CURRENT_DAILY.paraIndex) : '');
+  var shareUrl = location.origin + '/' + CURRENT_DAILY.bookKey + '/' + deepHash;
   window.GuoxueBookmark.open({
     quote: CURRENT_DAILY.quote,
     bookName: CURRENT_DAILY.bookName,
     chapterLabel: CURRENT_DAILY.chapterLabel,
     seal: CURRENT_DAILY.seal || CURRENT_DAILY.favchar,
-    note: CURRENT_DAILY.note || CURRENT_DAILY.insight || ''
+    note: CURRENT_DAILY.note || CURRENT_DAILY.insight || '',
+    url: shareUrl
   });
 });
 document.addEventListener('guoxue:checkin-change', syncDailyCheckinUi);

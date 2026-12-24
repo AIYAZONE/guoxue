@@ -1300,6 +1300,16 @@ body.no-gloss .gx-term{border-bottom:0;pointer-events:none;cursor:text;backgroun
   .content{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
 }
 
+.reading-paragraph.is-qr-target{
+  border-radius:6px;
+  animation:qrParaPulse 2.4s ease-out 1;
+}
+@keyframes qrParaPulse{
+  0%{background-color:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 12%,transparent)}
+  60%{background-color:color-mix(in srgb,var(--accent) 8%,transparent);box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 4%,transparent)}
+  100%{background-color:transparent;box-shadow:0 0 0 8px transparent}
+}
+
 @media (prefers-reduced-motion:reduce){
-  .progress-sheet,.sheet-mask,.gloss-pop{animation:none!important;transition:none!important}
+  .progress-sheet,.sheet-mask,.gloss-pop,.reading-paragraph.is-qr-target{animation:none!important;transition:none!important}
 }

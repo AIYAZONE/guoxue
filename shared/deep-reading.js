@@ -3106,7 +3106,8 @@
               bookName: (bmData && bmData.meta && bmData.meta.book) || bk,
               chapterLabel: (bmCh && (bmCh.label || bmCh.title)) || ('第' + chNum + '章'),
               seal: (bmCh && bmCh.seal) || (bmData && bmData.meta && bmData.meta.favchar) || '',
-              note: bmNote
+              note: bmNote,
+              url: location.origin + '/' + bk + '/#ch-' + chNum + '-p-' + pNum
             });
           }
         } else if (act === 'blur') {

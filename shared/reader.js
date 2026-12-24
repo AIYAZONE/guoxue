@@ -960,6 +960,7 @@
     resumeBarTimer = setTimeout(hideResumeBar, 5200);
   }
   function hasExplicitDeepJump() {
+    if (/^#ch-\d+-p-\d+$/.test(location.hash || '')) return true;
     try {
       if (sessionStorage.getItem('guoxue_deep_jump_v1')) return true;
     } catch (e) {}
@@ -996,9 +997,25 @@
     if (bodyClass('paged')) {
       setActiveView(el);
       updatePager();
-      var savedP = (!opts.skipRestore && !hasExplicitDeepJump()) ? getSavedParaPos(n) : 0;
+      var targetParaIdx = (typeof opts.para === 'number' && opts.para >= 0) ? opts.para : -1;
+      var savedP = (targetParaIdx < 0 && !opts.skipRestore && !hasExplicitDeepJump()) ? getSavedParaPos(n) : 0;
       var restoreKey = BOOK + ':' + n;
-      if (savedP > 0 && restoredOnceKey !== restoreKey) {
+      if (targetParaIdx >= 0) {
+        var qrTargetP = el.querySelector('.reading-paragraph[data-para-idx="' + targetParaIdx + '"]');
+        if (qrTargetP) {
+          requestAnimationFrame(function () {
+            var yq = qrTargetP.getBoundingClientRect().top + window.scrollY - 76;
+            window.scrollTo(0, Math.max(0, yq));
+            qrTargetP.classList.remove('is-qr-target');
+            void qrTargetP.offsetWidth;
+            qrTargetP.classList.add('is-qr-target');
+            setTimeout(function () { qrTargetP.classList.remove('is-qr-target'); }, 2600);
+          });
+        } else {
+          window.scrollTo(0, 0);
+        }
+        hideResumeBar();
+      } else if (savedP > 0 && restoredOnceKey !== restoreKey) {
         restoredOnceKey = restoreKey;
         var targetP = el.querySelector('.reading-paragraph[data-para-idx="' + savedP + '"]');
         if (targetP) {
@@ -1015,9 +1032,21 @@
         hideResumeBar();
       }
     } else {
-      var y = el.getBoundingClientRect().top + window.scrollY - 12;
-      window.scrollTo(0, Math.max(0, y));
-      if (opts.flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+      var targetNonPaged = (typeof opts.para === 'number' && opts.para >= 0)
+        ? el.querySelector('.reading-paragraph[data-para-idx="' + opts.para + '"]')
+        : null;
+      if (targetNonPaged) {
+        var ynp = targetNonPaged.getBoundingClientRect().top + window.scrollY - 72;
+        window.scrollTo(0, Math.max(0, ynp));
+        targetNonPaged.classList.remove('is-qr-target');
+        void targetNonPaged.offsetWidth;
+        targetNonPaged.classList.add('is-qr-target');
+        setTimeout(function () { targetNonPaged.classList.remove('is-qr-target'); }, 2600);
+      } else {
+        var y = el.getBoundingClientRect().top + window.scrollY - 12;
+        window.scrollTo(0, Math.max(0, y));
+        if (opts.flash) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+      }
     }
     syncTocMarks();
     updateFlowNav();
@@ -1224,7 +1253,8 @@
       bookName: data.meta.book,
       chapterLabel: c.label || c.title || ('第' + n + '章'),
       seal: c.seal || data.meta.favchar || '',
-      note: ans || guideLine || ''
+      note: ans || guideLine || '',
+      url: location.origin + '/' + BOOK + '/#ch-' + n
     });
   }
 
@@ -1769,8 +1799,12 @@
   // --------------------------------------------------------- routing -----
   function route() {
     var h = location.hash || '#cover';
-    var m = h.match(/^#ch-(\d+)$/);
-    if (m) { showChapter(parseInt(m[1], 10)); }
+    var m = h.match(/^#ch-(\d+)(?:-p-(\d+))?$/);
+    if (m) {
+      var chNum = parseInt(m[1], 10);
+      var pNum = (m[2] !== undefined) ? parseInt(m[2], 10) : undefined;
+      showChapter(chNum, pNum !== undefined ? { para: pNum, skipRestore: true } : undefined);
+    }
     else if (h === '#study') { showStudy(); }
     else if (h !== '#cover' && document.getElementById(h.slice(1))) {
       // 研读页内部锚点（#sishu-N 等）：留在研读页，由浏览器滚动
@@ -2155,7 +2189,7 @@
 
   // ----------------------------------------------------------- boot ------
   function detectInitialChapter() {
-    var m = (location.hash || '').match(/^#ch-(\d+)$/);
+    var m = (location.hash || '').match(/^#ch-(\d+)(?:-p-\d+)?$/);
     if (m) return parseInt(m[1], 10) || 1;
     var last = parseInt(lsGet(BOOK + '_last_v1') || '0', 10) || 0;
     return last > 0 ? last : 1;
