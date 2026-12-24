@@ -270,7 +270,6 @@
       + '    <button type="button" class="btn ghost" id="psNext">下一章 →</button>'
       + '  </div>'
       + '  <div class="ps-actions">'
-      + '    <button type="button" class="ps-act" id="psListen">听读本章</button>'
       + '    <button type="button" class="ps-act" id="psBookmark">金句书签</button>'
       + '    <button type="button" class="ps-act" id="psFocus">沉浸专注</button>'
       + '    <button type="button" class="ps-act" id="psStudy">研读专区</button>'
@@ -686,7 +685,6 @@
       + '<span class="seal seal-lg">' + esc(c.seal || cnNum(c.n)) + '</span>'
       + '<h2 class="ch-heading">' + esc(c.label || c.title || ('第' + c.n + '章')) + '</h2>'
       + '<div class="ch-head-acts">'
-      + '<button class="btn ghost listen-btn" type="button" data-n="' + c.n + '">听读</button>'
       + '<button class="btn ghost share-btn" type="button" data-n="' + c.n + '">分享</button>'
       + '</div>'
       + '<div class="ch-meta-line">' + esc(metaParts.join(' · ')) + (glossHits > 0 ? '<span class="ch-meta-hint">（点按虚线字词查看释义）</span>' : '') + '</div>'
@@ -1205,13 +1203,32 @@
   }
 
   // --------------------------------------------------------- sharing -----
+  // 系统分享面板（微信 / QQ / 微博等）优先；不支持或失败时退回复制文案
+  function shareSocial(p) {
+    var text = (p.text ? p.text + '\n' : '') + (p.url || '');
+    if (navigator.share) {
+      try {
+        navigator.share({ title: p.title || '', text: p.text || '', url: p.url || '' }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          copyText(text, '已复制分享内容');
+        });
+        return;
+      } catch (e) {}
+    }
+    copyText(text, '已复制分享内容');
+  }
+
   function shareChapter(n) {
     var c = data.chapters[n - 1];
+    if (!c) return;
     var first = stripTags(c.paras[0] || '');
     var snip = first.slice(0, 26);
-    var url = location.origin + location.pathname + '#ch-' + n;
-    copyText('《' + data.meta.book + '》' + cnNum(n) + '·' + c.label + '\n「' + snip + '……」\n' + url,
-      '已复制本章分享链接');
+    var title = '《' + data.meta.book + '》' + cnNum(n) + '·' + c.label;
+    shareSocial({
+      title: title,
+      text: '「' + snip + '……」',
+      url: location.origin + '/' + BOOK + '/#ch-' + n
+    });
   }
 
   function startChapterAudio(n) {
@@ -1958,8 +1975,6 @@
       var rj = t.closest ? t.closest('ruby.tj') : null;
       if (rj && rj.getAttribute('title')) { toast(rj.getAttribute('title'), 4200); return; }
       // 分享本章
-      var lb = t.closest ? t.closest('.listen-btn') : null;
-      if (lb) { startChapterAudio(parseInt(lb.getAttribute('data-n'), 10)); return; }
       var sb = t.closest ? t.closest('.share-btn') : null;
       if (sb) { shareChapter(parseInt(sb.getAttribute('data-n'), 10)); return; }
       // 目录 / 路由锚点：仅接管阅读器自身的路由
@@ -2022,7 +2037,6 @@
       psPrev: function () { openProgress(false); showChapter(currentChapter - 1); location.hash = '#ch-' + currentChapter; },
       psNext: function () { openProgress(false); showChapter(currentChapter + 1); location.hash = '#ch-' + currentChapter; },
       psToday: function () { openProgress(false); showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
-      psListen: function () { openProgress(false); startChapterAudio(currentChapter); },
       psBookmark: function () { openProgress(false); openChapterBookmark(currentChapter); },
       psFocus: function () { openProgress(false); toggleFocus({ requestFullscreen: true }); },
       psStudy: function () { openProgress(false); location.hash = '#study'; },
@@ -2073,10 +2087,22 @@
       resumeBtn: function () { showChapter(parseInt(lsGet(LS_LAST) || '1', 10) || 1); location.hash = '#ch-' + (parseInt(lsGet(LS_LAST) || '1', 10) || 1); },
       jumpBtn: function () { showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
       anshenShare: function () {
-        copyText($('anshenText').textContent + '\n' + location.origin + location.pathname + '#ch-' + dayIndex(), '已复制安心签');
+        var el = $('anshenText');
+        if (!el) return;
+        shareSocial({
+          title: '今日安心签 · ' + data.meta.book,
+          text: el.textContent,
+          url: location.origin + '/' + BOOK + '/#ch-' + dayIndex()
+        });
       },
       shareAnshen: function () {
-        copyText($('tpAnshenText').textContent + '\n' + location.origin + location.pathname + '#ch-' + dayIndex(), '已复制安心签');
+        var el = $('tpAnshenText');
+        if (!el) return;
+        shareSocial({
+          title: '今日安心签 · ' + data.meta.book,
+          text: el.textContent,
+          url: location.origin + '/' + BOOK + '/#ch-' + dayIndex()
+        });
       },
       exportSheng: exportSheng,
       backtop: function () { window.scrollTo({ top: 0, behavior: 'smooth' }); },

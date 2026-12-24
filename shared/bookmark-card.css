@@ -137,6 +137,9 @@
   gap:10px;
   padding-top:4px;
 }
+.bm-acts.has-share{
+  grid-template-columns:1fr 1fr 1.6fr;
+}
 .bm-btn{
   height:42px;
   padding:0 16px;

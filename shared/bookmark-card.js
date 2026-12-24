@@ -896,6 +896,7 @@
       + '    </div>'
       + '  </div>'
       + '  <div class="bm-acts">'
+      + '    <button type="button" class="bm-btn ghost" data-bm="share" id="bmShareBtn">分享图片</button>'
       + '    <button type="button" class="bm-btn ghost" data-bm="copy">复制原文</button>'
       + '    <button type="button" class="bm-btn primary" data-bm="save">保存高清书签</button>'
       + '  </div>'
@@ -936,6 +937,8 @@
         renderCanvas();
       } else if (act === 'copy') {
         copyQuote();
+      } else if (act === 'share') {
+        sharePng();
       } else if (act === 'save') {
         downloadPng();
       }
@@ -966,6 +969,13 @@
     var qb = state.modalEl.querySelector('#bmQrToggle');
     if (qb) {
       qb.classList.toggle('is-active', !!state.showQr);
+    }
+    var shb = state.modalEl.querySelector('#bmShareBtn');
+    if (shb) {
+      var canShare = canShareImage();
+      shb.style.display = canShare ? '' : 'none';
+      var acts = shb.parentNode;
+      if (acts) acts.classList.toggle('has-share', canShare);
     }
   }
 
@@ -1000,6 +1010,36 @@
       }, 'image/png');
     } catch (e) {
       showToast('当前环境暂不支持直接下载图片');
+    }
+  }
+
+  function canShareImage() {
+    if (!navigator.share || !navigator.canShare || typeof File !== 'function') return false;
+    try {
+      var probe = new File([new Blob([''], { type: 'image/png' })], 'probe.png', { type: 'image/png' });
+      return navigator.canShare({ files: [probe] });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function sharePng() {
+    if (!state.canvasEl || !state.payload) return;
+    var p = state.payload;
+    var text = '「' + cleanText(p.quote) + '」\n——《' + cleanText(p.bookName || '国学经典') + '》'
+      + (p.chapterLabel ? '·' + cleanText(p.chapterLabel) : '');
+    var url = resolveShareUrl(p);
+    try {
+      state.canvasEl.toBlob(function (blob) {
+        if (!blob) { showToast('书签生成失败，请重试'); return; }
+        var file = new File([blob], '国学书签-' + cleanText(p.bookName || '经典') + '.png', { type: 'image/png' });
+        navigator.share({ files: [file], title: '国学共读', text: text, url: url }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          downloadPng();
+        });
+      }, 'image/png');
+    } catch (e) {
+      downloadPng();
     }
   }
 

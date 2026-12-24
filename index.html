@@ -27,13 +27,13 @@
 <link rel="stylesheet" href="/shared/deep-reading.css?v=23">
 <link rel="stylesheet" href="/shared/account.css?v=12">
 <link rel="stylesheet" href="/shared/audio-player.css?v=1">
-<link rel="stylesheet" href="/shared/bookmark-card.css?v=1">
+<link rel="stylesheet" href="/shared/bookmark-card.css?v=2">
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
 <script src="/shared/learning-routes.js?v=2" defer></script>
 <script src="/shared/audio-player.js?v=1" defer></script>
-<script src="/shared/bookmark-card.js?v=2" defer></script>
+<script src="/shared/bookmark-card.js?v=3" defer></script>
 <script src="/shared/deep-reading.js?v=19" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
@@ -586,7 +586,6 @@ button{font-family:inherit}
           <div class="daily-drawer" id="dailyDrawer" hidden></div>
           <div class="daily-actions">
             <a class="btn-primary" id="dailyReadBtn" href="/daxue/#ch-1">展卷精读 →</a>
-            <button type="button" class="action-link" id="dailyListenBtn">听读此句</button>
             <button type="button" class="action-link" id="dailyCardBtn">书签图</button>
             <button type="button" class="action-link" id="dailyAiBtn">AI 伴读</button>
             <button type="button" class="action-link" id="dailyShuffleBtn">换一则</button>
@@ -987,14 +986,6 @@ document.getElementById('dailyLessonBar').addEventListener('click', function (e)
     window.GuoxueLearning.markToday({ quote: CURRENT_DAILY ? CURRENT_DAILY.quote : '' });
     syncDailyCheckinUi();
   }
-});
-document.getElementById('dailyListenBtn').addEventListener('click', function () {
-  if (!CURRENT_DAILY || !window.GuoxueAudio) return;
-  window.GuoxueAudio.speakQuote({
-    title: '《' + CURRENT_DAILY.bookName + '》· ' + CURRENT_DAILY.chapterLabel,
-    text: CURRENT_DAILY.quote,
-    extra: CURRENT_DAILY.insight || CURRENT_DAILY.note || ''
-  });
 });
 document.getElementById('dailyCardBtn').addEventListener('click', function () {
   if (!CURRENT_DAILY || !window.GuoxueBookmark) return;
