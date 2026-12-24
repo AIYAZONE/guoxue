@@ -1,46 +1,53 @@
 /* ================================================================
-   设计令牌层：间距 / 圆角 / 字阶 / 动效 / 阴影 / 控件尺寸 / 语义色
-   - 仅声明 CSS 变量，不产生任何样式；供全站与账号 UI 引用
-   - 颜色一律来自 palette.css（--paper/--card/--ink/...），此处不写死
-   - 阴影分日/暗两态：暗色底需加深，故在 [data-theme="dark"] 覆盖
+   设计令牌层：2+1 字体分工 / 间距 / 克制圆角 / 字阶 / 动效 / 单层投影
+   - 仅声明 CSS 变量，不产生样式；颜色全部来自 palette.css
+   - 静态区块使用细墨线或纸色层次，仅浮层/抽屉/弹窗使用投影
    ================================================================ */
 :root{
+  /* 2+1 字体分工：刊头楷体 + 正文衬线 + 界面无衬线 + 等宽数字 */
+  --font-display:"STKaiti","KaiTi","Kaiti SC","Noto Serif SC","Songti SC",serif;
+  --font-reading:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --font-ui:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+
   /* 间距（4px 基准） */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px;
   --sp-5:20px; --sp-6:24px; --sp-7:32px; --sp-8:40px;
 
-  /* 圆角 */
-  --r-xs:6px; --r-sm:8px; --r-md:10px; --r-card:12px; --r-lg:14px; --r-xl:16px; --r-pill:999px;
+  /* 克制书局圆角阶梯 */
+  --r-seal:3px; --r-xs:4px; --r-sm:6px; --r-md:8px; --r-card:10px; --r-lg:10px; --r-xl:12px; --r-pill:999px;
 
   /* 字阶与行高 */
-  --fs-xs:11.5px; --fs-sm:12.5px; --fs-md:13.5px; --fs-base:14px;
-  --fs-lg:16px; --fs-xl:19px; --fs-2xl:23px;
-  --lh-tight:1.35; --lh-body:1.7; --lh-relaxed:1.85;
+  --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-base:14.5px;
+  --fs-lg:16px; --fs-xl:19px; --fs-2xl:24px;
+  --lh-tight:1.35; --lh-body:1.7; --lh-relaxed:2.0;
 
   /* 动效 */
-  --dur-fast:.15s; --dur-base:.18s; --dur-slow:.25s;
+  --dur-fast:.15s; --dur-base:.18s; --dur-slow:.24s;
   --ease-out:cubic-bezier(.16,1,.3,1);
 
-  /* 阴影（日间）；--shadow 为兼容既有用法的别名 */
-  --shadow-sm:0 1px 3px rgba(43,36,24,.05), 0 10px 30px -18px rgba(43,36,24,.18);
-  --shadow-md:0 2px 6px rgba(43,36,24,.06), 0 16px 40px -20px rgba(43,36,24,.24);
-  --shadow-lg:0 20px 60px rgba(0,0,0,.25);
-  --shadow-popover:0 10px 28px rgba(43,36,24,.14);
-  --shadow:var(--shadow-sm);
+  /* 阴影（仅浮层/菜单/弹窗使用；--shadow 留空别名降噪） */
+  --shadow-none:none;
+  --shadow-sm:0 1px 2px rgba(24,20,16,.04);
+  --shadow-md:0 8px 24px -10px rgba(24,20,16,.14);
+  --shadow-lg:0 20px 56px -12px rgba(20,16,12,.22);
+  --shadow-popover:0 10px 30px -8px rgba(24,20,16,.16);
+  --shadow:none;
 
   /* 焦点环与控件尺寸 */
   --focus-ring:0 0 0 3px var(--accent-bg);
-  --ctl-h:44px; --ctl-h-sm:34px; --ctl-radius:var(--r-sm);
+  --ctl-h:40px; --ctl-h-sm:34px; --ctl-radius:var(--r-sm);
 
   /* 语义色（引用 palette，禁止写死） */
   --text-1:var(--ink); --text-2:var(--soft); --text-3:var(--muted);
-  --surface:var(--card); --surface-2:var(--paper);
+  --surface:var(--card); --surface-2:var(--paper); --surface-panel:var(--panel);
   --border:var(--line); --border-strong:var(--line-strong);
   --interactive:var(--accent); --interactive-hover:var(--accent-deep);
   --interactive-text:var(--on-accent);
 }
 [data-theme="dark"]{
-  --shadow-sm:0 1px 3px rgba(0,0,0,.3), 0 12px 30px -20px rgba(0,0,0,.6);
-  --shadow-md:0 2px 8px rgba(0,0,0,.35), 0 18px 44px -22px rgba(0,0,0,.7);
-  --shadow-lg:0 24px 64px rgba(0,0,0,.6);
+  --shadow-sm:0 1px 3px rgba(0,0,0,.28);
+  --shadow-md:0 10px 28px -10px rgba(0,0,0,.55);
+  --shadow-lg:0 24px 64px -10px rgba(0,0,0,.68);
+  --shadow-popover:0 12px 32px -8px rgba(0,0,0,.62);
 }

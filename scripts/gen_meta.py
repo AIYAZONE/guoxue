@@ -28,7 +28,7 @@ SHELL = '''<!DOCTYPE html>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#faf7f2">
+<meta name="theme-color" content="#f5f1e8">
 <meta name="application-name" content="国学共读">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="国学共读">
@@ -38,18 +38,21 @@ SHELL = '''<!DOCTYPE html>
 <meta name="description" content="{desc}">
 <meta name="color-scheme" content="light dark">
 <title>{title}</title>
-<link rel="stylesheet" href="/shared/reader.css?v=46">
-<link rel="stylesheet" href="/shared/palette.css?v=7">
-<link rel="stylesheet" href="/shared/tokens.css?v=2">
-<link rel="stylesheet" href="/shared/book-cover.css?v=8">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/shared/reader.css?v=47">
+<link rel="stylesheet" href="/shared/palette.css?v=8">
+<link rel="stylesheet" href="/shared/tokens.css?v=3">
+<link rel="stylesheet" href="/shared/book-cover.css?v=9">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=21">
-<link rel="stylesheet" href="/shared/account.css?v=9">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=22">
+<link rel="stylesheet" href="/shared/account.css?v=10">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/reader.js?v=36" defer></script>
-<script src="/shared/deep-reading.js?v=17" defer></script>
+<script src="/shared/reader.js?v=37" defer></script>
+<script src="/shared/deep-reading.js?v=18" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
 </head>

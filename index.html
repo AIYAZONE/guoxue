@@ -6,407 +6,588 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<meta name="theme-color" content="#faf7f2">
+<meta name="theme-color" content="#f5f1e8">
 <meta name="application-name" content="国学共读">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="国学共读">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="国学经典共读：注音 · 逐句译文 · 多视角解读——让古籍不再难读">
+<meta name="description" content="国学经典共读：注音 · 逐句译文 · AI 伴读 · 跨书对照——让古籍回到日常">
 <title>国学经典共读</title>
-<link rel="stylesheet" href="/shared/palette.css?v=7">
-<link rel="stylesheet" href="/shared/tokens.css?v=2">
-<link rel="stylesheet" href="/shared/book-cover.css?v=8">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/shared/palette.css?v=8">
+<link rel="stylesheet" href="/shared/tokens.css?v=3">
+<link rel="stylesheet" href="/shared/book-cover.css?v=9">
 <link rel="stylesheet" href="/shared/book-open.css?v=11">
 <link rel="stylesheet" href="/shared/pwa.css">
-<link rel="stylesheet" href="/shared/deep-reading.css?v=21">
-<link rel="stylesheet" href="/shared/account.css?v=9">
+<link rel="stylesheet" href="/shared/deep-reading.css?v=22">
+<link rel="stylesheet" href="/shared/account.css?v=10">
 <script src="/shared/book-cover.js?v=4"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
-<script src="/shared/deep-reading.js?v=17" defer></script>
+<script src="/shared/deep-reading.js?v=18" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=13" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
-/* 全面屏：内容避开刘海、状态条与底部手势区 */
 body{
-  font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+  font-family:var(--font-ui);
   background:var(--paper);
-  background-image:radial-gradient(var(--dot) 1px,transparent 1px);
-  background-size:22px 22px;
   color:var(--ink);
-  line-height:1.85;
+  line-height:1.7;
   -webkit-font-smoothing:antialiased;
   min-height:100vh;display:flex;flex-direction:column;
   padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px);
   padding-bottom:env(safe-area-inset-bottom,0px);
 }
 a{color:inherit}
+button{font-family:inherit}
 ::selection{background:var(--accent-bg);color:var(--accent-deep)}
 
-/* ── 顶栏 ── */
-.nav{position:sticky;top:0;z-index:60;background:var(--paper);background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding-top:env(safe-area-inset-top,0px)}
-.nav-inner{max-width:1100px;margin:0 auto;padding:0 24px;height:58px;display:flex;align-items:center;justify-content:space-between;gap:14px}
-.nav-brand{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:23px;letter-spacing:4px;text-decoration:none;display:inline-flex;align-items:baseline;color:var(--ink)}
-.brand-txt{display:inline-flex;align-items:baseline;gap:10px;white-space:nowrap}
-.nav-brand small{font-family:inherit;font-size:10.5px;letter-spacing:2px;color:var(--muted)}
-.nav-right{display:flex;align-items:center;gap:8px}
-.icon-btn{font-family:inherit;font-size:13px;line-height:1.4;height:32px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:8px;cursor:pointer;transition:.18s;letter-spacing:.5px}
-.icon-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
-.icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* ── 顶栏：严格三区（字标 · 纯文字导航 · 单一账号入口） ── */
+.nav{
+  position:sticky;top:0;z-index:60;
+  background:color-mix(in srgb,var(--paper) 94%,transparent);
+  backdrop-filter:blur(10px);
+  border-bottom:1px solid var(--line);
+  padding-top:env(safe-area-inset-top,0px);
+}
+.nav-inner{
+  max-width:1120px;margin:0 auto;padding:0 28px;height:60px;
+  display:flex;align-items:center;justify-content:space-between;gap:28px;
+}
+.nav-brand{
+  font-family:var(--font-display);font-size:23px;font-weight:600;
+  letter-spacing:.12em;text-decoration:none;color:var(--ink);
+  white-space:nowrap;flex:none;line-height:1;
+}
+.nav-links{
+  display:flex;align-items:center;gap:26px;flex:1;justify-content:center;min-width:0;
+}
+.nav-link{
+  font-family:var(--font-ui);font-size:14px;font-weight:400;line-height:1;
+  color:var(--soft);text-decoration:none;background:none;border:0;padding:8px 0;
+  cursor:pointer;white-space:nowrap;flex:none;position:relative;
+  transition:color var(--dur-fast);
+}
+.nav-link::after{
+  content:"";position:absolute;left:0;right:0;bottom:2px;height:1px;
+  background:var(--accent);transform:scaleX(0);transform-origin:center;
+  transition:transform var(--dur-fast) var(--ease-out);
+}
+.nav-link:hover{color:var(--ink)}
+.nav-link:hover::after{transform:scaleX(1)}
+.nav-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+.nav-right{display:flex;align-items:center;gap:10px;flex:none}
+.nav-right .icon-btn{
+  font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1;
+  height:34px;padding:0 14px;border:1px solid var(--line-strong);
+  border-radius:var(--r-sm);background:transparent;color:var(--ink);
+  cursor:pointer;white-space:nowrap;transition:border-color var(--dur-fast),color var(--dur-fast),background var(--dur-fast);
+}
+.nav-right .icon-btn:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-bg)}
+.nav-right .icon-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.nav-right #acctNavBtn.acct-on{
+  border-color:var(--accent);background:var(--accent-bg);color:var(--accent-deep);
+}
 
-/* ── 封面区 ── */
-.hero{width:100%;text-align:center;padding:64px 24px 36px;position:relative}
-.hero h1{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:clamp(34px,5.6vw,52px);font-weight:600;letter-spacing:.16em;text-indent:.16em;line-height:1.3}
-.hero .sub{margin-top:14px;font-size:15px;color:var(--soft);letter-spacing:.12em}
-.hero .rule{width:52px;height:1px;background:var(--accent);opacity:.5;margin:20px auto 0}
-.hero .stats{margin-top:18px;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 0}
-.stat{font-size:12.5px;letter-spacing:.06em;color:var(--muted);padding:2px 14px;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px}
-.stat+.stat{border-left:1px solid var(--line-strong)}
-.stat b{color:var(--accent-deep);font-weight:600}
+/* 窄屏「更多」 */
+.nav-more{display:none;position:relative}
+.nav-more summary{list-style:none;cursor:pointer;user-select:none}
+.nav-more summary::-webkit-details-marker{display:none}
+.nav-more-btn{
+  font-family:var(--font-ui);font-size:13px;line-height:1;height:32px;padding:0 10px;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:var(--r-sm);
+  background:transparent;color:var(--soft);white-space:nowrap;
+}
+.nav-more-menu{
+  position:absolute;right:0;top:calc(100% + 8px);min-width:168px;
+  background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-md);
+  padding:6px;box-shadow:var(--shadow-popover);display:flex;flex-direction:column;gap:2px;z-index:80;
+}
+.nav-more-menu a,.nav-more-menu button{
+  display:flex;align-items:center;justify-content:space-between;width:100%;
+  font-family:var(--font-ui);font-size:13.5px;padding:9px 12px;border:0;border-radius:var(--r-xs);
+  background:none;color:var(--ink);text-decoration:none;text-align:left;cursor:pointer;
+}
+.nav-more-menu a:hover,.nav-more-menu button:hover{background:var(--accent-bg);color:var(--accent-deep)}
 
-/* ── 继续共读 ── */
-.resume{width:100%;max-width:1100px;margin:0 auto 6px;padding:0 24px}
+/* ── 通用版心 ── */
+.band{width:100%;max-width:1120px;margin:0 auto;padding:0 28px}
+
+/* ── 刊头：今日一读（真实馆藏按日轮换） ── */
+.daily{
+  padding:52px 0 44px;
+  border-bottom:1px solid var(--line);
+}
+.daily-grid{
+  display:grid;grid-template-columns:minmax(0,1fr) 230px;
+  gap:56px;align-items:center;
+}
+.daily-kicker{
+  display:flex;align-items:center;flex-wrap:wrap;gap:10px;
+  font-size:12.5px;color:var(--muted);letter-spacing:.04em;
+  font-variant-numeric:tabular-nums;margin-bottom:20px;
+}
+.daily-seal{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-width:22px;height:22px;padding:0 5px;
+  background:var(--accent);color:var(--on-accent);
+  font-family:var(--font-display);font-size:12.5px;line-height:1;
+  border-radius:var(--r-seal);
+}
+.daily-kicker-label{color:var(--ink);font-weight:500}
+.daily-quote{
+  font-family:var(--font-reading);
+  font-size:clamp(24px,3.1vw,34px);
+  font-weight:500;
+  line-height:1.58;
+  letter-spacing:.01em;
+  color:var(--ink);
+  text-wrap:balance;
+  max-width:24em;
+}
+.daily-note{
+  margin-top:18px;
+  font-family:var(--font-reading);
+  font-size:15.5px;line-height:1.8;color:var(--soft);
+  max-width:34em;
+  padding-top:16px;
+  border-top:1px solid var(--line);
+}
+.daily-actions{
+  margin-top:26px;display:flex;align-items:center;flex-wrap:wrap;gap:18px;
+}
+.btn-primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:40px;padding:0 22px;border-radius:var(--r-sm);
+  background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);
+  font-family:var(--font-ui);font-size:14px;font-weight:500;letter-spacing:.02em;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+  transition:background var(--dur-fast),border-color var(--dur-fast),transform var(--dur-fast);
+}
+.btn-primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
+.btn-primary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.action-link{
+  display:inline-flex;align-items:center;gap:4px;
+  font-family:var(--font-ui);font-size:13.5px;font-weight:500;
+  color:var(--soft);background:none;border:0;padding:8px 0;
+  text-decoration:none;cursor:pointer;white-space:nowrap;
+  border-bottom:1px solid transparent;
+  transition:color var(--dur-fast),border-color var(--dur-fast);
+}
+.action-link:hover{color:var(--accent-deep);border-bottom-color:var(--accent)}
+.action-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.daily-art{
+  width:100%;max-width:216px;margin-left:auto;
+}
+.daily-art a{display:block;text-decoration:none}
+.daily-art-cap{
+  margin-top:12px;text-align:center;font-size:12px;color:var(--muted);
+  letter-spacing:.03em;font-variant-numeric:tabular-nums;
+}
+.daily-grid.is-switching .daily-quote,
+.daily-grid.is-switching .daily-note,
+.daily-grid.is-switching .daily-art{opacity:.35;transition:opacity .16s ease}
+
+/* ── 极简继续共读（细线横条，无白卡框） ── */
+.resume{padding:24px 0;border-bottom:1px solid var(--line)}
 .resume[hidden]{display:none}
-.resume-title{font-size:12px;letter-spacing:3px;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:10px}
-.resume-title:after{content:"";flex:1;height:1px;background:var(--line)}
-.resume-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
-.resume-card{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 16px;text-decoration:none;transition:border-color .18s,transform .18s,box-shadow .18s;box-shadow:var(--shadow)}
-.resume-card:hover{border-color:var(--accent);transform:translateY(-1px)}
-.resume-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.resume-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.resume-card .rk{font-family:"STKaiti","KaiTi",serif;font-size:20px;letter-spacing:2px;color:var(--ink)}
-.resume-card .rt{font-size:11.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.resume-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
-.resume-meta .go{color:var(--accent-deep);white-space:nowrap;transition:transform .16s}
-.resume-card:hover .resume-meta .go{transform:translateX(2px)}
-.rp-bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden}
-.rp-bar i{display:block;height:100%;background:var(--accent);border-radius:inherit;transition:width .25s ease}
+.resume-row{
+  display:grid;grid-template-columns:108px minmax(0,1fr);gap:20px;align-items:start;
+}
+.resume-label{
+  font-size:12.5px;font-weight:500;color:var(--muted);padding-top:4px;white-space:nowrap;
+}
+.resume-list{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 32px;
+}
+.resume-item{
+  display:flex;flex-direction:column;gap:6px;text-decoration:none;
+  padding:2px 0;transition:opacity var(--dur-fast);
+}
+.resume-item:hover .ri-book{color:var(--accent-deep)}
+.resume-item:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+.ri-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.ri-book{font-family:var(--font-reading);font-size:17px;font-weight:600;color:var(--ink);transition:color var(--dur-fast)}
+.ri-time{font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ri-bar{height:2px;background:var(--line-strong);overflow:hidden}
+.ri-bar i{display:block;height:100%;background:var(--accent)}
+.ri-meta{
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;
+}
+.ri-go{color:var(--accent-deep);font-weight:500}
 
-/* ── 筛选 ── */
-.filter-bar{width:100%;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;padding:26px 24px 30px}
+/* ── 精编馆藏：3 列 × 2 行均衡书架，书封直接落于宣纸 ── */
+.shelf{padding:52px 0 44px;border-bottom:1px solid var(--line)}
+.shelf-head{
+  display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:34px;
+}
+.shelf-title-wrap{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.shelf-head h2{
+  font-family:var(--font-reading);font-size:22px;font-weight:600;color:var(--ink);letter-spacing:.03em;
+}
+.shelf-count{
+  font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.filter-bar{display:flex;align-items:center;flex-wrap:wrap;gap:20px}
 .filter-bar[hidden]{display:none}
-.filter-bar button{font-family:inherit;padding:5px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:13.5px;color:var(--soft);cursor:pointer;transition:.18s;letter-spacing:.08em}
-.filter-bar button:hover{border-color:var(--accent);color:var(--accent)}
-.filter-bar button.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
-.filter-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.filter-bar button{
+  font-family:var(--font-ui);font-size:13.5px;font-weight:400;line-height:1.4;
+  padding:4px 0 6px;border:0;border-bottom:2px solid transparent;
+  background:none;color:var(--muted);cursor:pointer;white-space:nowrap;
+  transition:color var(--dur-fast),border-color var(--dur-fast);
+}
+.filter-bar button:hover{color:var(--ink)}
+.filter-bar button.active{color:var(--accent-deep);border-bottom-color:var(--accent);font-weight:500}
+.filter-bar button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
 
-/* ── 书架：书封直接落在纸面上，信息只保留一行 ── */
-.container{width:100%;max-width:1100px;margin:0 auto;padding:0 24px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 24px;padding-bottom:16px}
-@media (min-width:700px){.grid{grid-template-columns:repeat(2,1fr)}}
-@media (min-width:1040px){.grid{grid-template-columns:repeat(3,1fr)}}
-@media (min-width:1360px){.container{max-width:1240px}.grid{grid-template-columns:repeat(4,1fr)}}
-.card{position:relative;display:flex;flex-direction:column;min-width:0}
-.card-cover-link{display:block;width:100%;max-width:226px;margin:0 auto 14px;color:inherit;text-decoration:none}
-.card-cover-link:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:10px}
-.card .card-foot{display:flex;align-items:center;justify-content:center;gap:14px;padding:0 4px}
-.card-meta{font-size:11.5px;color:var(--muted);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.card .go{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;letter-spacing:.06em;color:var(--accent-deep);text-decoration:none;white-space:nowrap;transition:color .16s}
-.card .go .ar{font-size:13px;line-height:1;transition:transform .16s}
-.card .go:hover{color:var(--accent)}
-.card .go:hover .ar{transform:translateX(3px)}
-.card .go:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:44px 36px;
+}
+.card{display:flex;flex-direction:column;min-width:0}
+.card-cover-link{
+  display:block;width:100%;max-width:214px;margin:0 auto 18px;text-decoration:none;
+}
+.card-cover-link:focus-visible{outline:2px solid var(--accent);outline-offset:6px;border-radius:6px}
+.card-info{
+  max-width:214px;width:100%;margin:0 auto;padding-top:12px;
+  border-top:1px solid var(--line);display:flex;flex-direction:column;gap:4px;
+}
+.card-title-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.card-name{
+  font-family:var(--font-reading);font-size:18px;font-weight:600;color:var(--ink);
+  text-decoration:none;line-height:1.3;
+}
+.card-name:hover{color:var(--accent-deep)}
+.card-go{
+  font-size:12.5px;font-weight:500;color:var(--accent-deep);text-decoration:none;white-space:nowrap;
+  transition:transform var(--dur-fast),color var(--dur-fast);
+}
+.card-go:hover{color:var(--accent);transform:translateX(2px)}
+.card-meta{
+  font-size:12px;color:var(--muted);line-height:1.5;font-variant-numeric:tabular-nums;
+}
+.card-sub{
+  font-family:var(--font-reading);font-size:13px;color:var(--soft);line-height:1.6;
+  margin-top:2px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
+}
 
-/* ── 首屏骨架：与真实书封同构，数据到位时页面不跳动 ── */
-.sk{position:relative;display:block;overflow:hidden;background:var(--line);border-radius:6px}
-.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--card) 75%,transparent),transparent);animation:skShine 1.4s ease-in-out infinite}
+/* ── 骨架与错误态 ── */
+.sk{position:relative;display:block;overflow:hidden;background:var(--panel);border-radius:4px}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--card) 70%,transparent),transparent);animation:skShine 1.4s ease-in-out infinite}
 @keyframes skShine{to{transform:translateX(100%)}}
-.sk-card{pointer-events:none}
-.sk-cover{width:100%;max-width:226px;margin:0 auto 14px;aspect-ratio:3/4;border-radius:10px}
-.sk-line{height:11px;border-radius:999px}
-.sk-line.meta{width:38%;height:11px}
-.sk-go{width:68px;height:13px}
-.sk-pill{width:62px;height:31px;border-radius:8px}
-.sk-stat{width:104px;height:14px;margin:4px 0;border-radius:6px}
+.sk-cover{width:100%;max-width:214px;margin:0 auto 18px;aspect-ratio:3/4;border-radius:4px}
+.sk-line{height:12px;max-width:214px;margin:0 auto 8px}
+.sk-line.short{max-width:120px}
 @media (prefers-reduced-motion:reduce){.sk::after{animation:none}}
-
-/* ── 书目载入失败 ── */
-.state{grid-column:1/-1;text-align:center;padding:48px 24px;border:1px dashed var(--line-strong);border-radius:16px;background:var(--card);color:var(--soft);font-size:13.5px;letter-spacing:.06em}
-.state-sub{color:var(--muted);font-size:12.5px;margin-top:6px}
-.state button{margin-top:18px;font-family:inherit;font-size:13px;letter-spacing:.08em;padding:7px 20px;border:1px solid var(--accent);border-radius:8px;background:transparent;color:var(--accent-deep);cursor:pointer;transition:.18s}
+.state{
+  grid-column:1/-1;text-align:center;padding:48px 24px;
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  color:var(--soft);font-size:14px;
+}
+.state-sub{color:var(--muted);font-size:13px;margin-top:6px}
+.state button{
+  margin-top:18px;font-size:13px;height:36px;padding:0 18px;
+  border:1px solid var(--accent);border-radius:var(--r-sm);
+  background:transparent;color:var(--accent-deep);cursor:pointer;
+}
 .state button:hover{background:var(--accent);color:var(--on-accent)}
-.state button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-
-/* 书目就位后淡入，衔接骨架 */
-.grid.is-ready .card{animation:cardIn .36s cubic-bezier(.2,.7,.3,1) backwards}
-.grid.is-ready .card:nth-child(2){animation-delay:.04s}
-.grid.is-ready .card:nth-child(3){animation-delay:.08s}
-.grid.is-ready .card:nth-child(4){animation-delay:.12s}
-.grid.is-ready .card:nth-child(5){animation-delay:.16s}
-.grid.is-ready .card:nth-child(6){animation-delay:.2s}
-@keyframes cardIn{from{opacity:0;transform:translateY(6px)}}
+.grid.is-ready .card{animation:cardIn .28s var(--ease-out) backwards}
+.grid.is-ready .card:nth-child(2){animation-delay:.03s}
+.grid.is-ready .card:nth-child(3){animation-delay:.06s}
+.grid.is-ready .card:nth-child(4){animation-delay:.09s}
+.grid.is-ready .card:nth-child(5){animation-delay:.12s}
+.grid.is-ready .card:nth-child(6){animation-delay:.15s}
+@keyframes cardIn{from{opacity:0;transform:translateY(5px)}}
 @media (prefers-reduced-motion:reduce){.grid.is-ready .card{animation:none}}
 
-/* ── 职场与管理研读专题 ── */
-.tracks{width:100%;max-width:1100px;margin:46px auto 0;padding:0 24px}
-@media (min-width:1360px){.tracks{max-width:1240px}}
-.tracks h2{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:4px;margin-bottom:8px;text-align:center;display:flex;align-items:center;justify-content:center;gap:14px}
-.tracks h2:before,.tracks h2:after{content:"";width:40px;height:1px;background:var(--line)}
-.tracks-sub{text-align:center;font-size:12.5px;color:var(--soft);letter-spacing:.04em;margin-bottom:20px}
-.tracks-grid{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
-@media (min-width:760px){.tracks-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.track-card{
-  display:flex;flex-direction:column;gap:8px;
-  padding:18px 18px 16px;
-  background:var(--card);border:1px solid var(--line);border-radius:12px;
-  text-decoration:none;transition:border-color .18s,transform .18s,box-shadow .18s;
-  min-width:0;
+/* ── 主题研读路径：三列细线编目清单（无白卡堆砌） ── */
+.tracks{padding:48px 0 54px}
+.tracks-head{
+  display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  margin-bottom:28px;
 }
-.track-card:hover{border-color:var(--accent);transform:translateY(-1px);box-shadow:var(--shadow)}
-.track-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.track-kicker{font-size:11.5px;color:var(--accent-deep);letter-spacing:1.2px}
-.track-title{font-family:"STKaiti","KaiTi","Kaiti SC",serif;font-size:20px;line-height:1.35;letter-spacing:1px;font-weight:600;color:var(--ink)}
-.track-desc{font-size:13px;line-height:1.75;color:var(--soft)}
-.track-go{margin-top:auto;padding-top:6px;display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:var(--accent-deep);letter-spacing:.04em}
-.track-go .ar{transition:transform .16s}
-.track-card:hover .track-go .ar{transform:translateX(3px)}
+.tracks-head h2{
+  font-family:var(--font-reading);font-size:20px;font-weight:600;color:var(--ink);letter-spacing:.03em;
+}
+.tracks-head p{font-size:13.5px;color:var(--muted)}
+.tracks-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+  border-top:1px solid var(--line);
+}
+.track-col{
+  display:flex;flex-direction:column;gap:8px;
+  padding:24px 28px 18px 0;
+  text-decoration:none;
+  transition:opacity var(--dur-fast);
+}
+.track-col+.track-col{
+  border-left:1px solid var(--line);
+  padding-left:28px;
+}
+.track-col:last-child{padding-right:0}
+.track-col:hover .track-title{color:var(--accent-deep)}
+.track-col:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
+.track-kicker{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.track-title{
+  font-family:var(--font-reading);font-size:19px;font-weight:600;color:var(--ink);
+  line-height:1.4;transition:color var(--dur-fast);
+}
+.track-desc{font-size:13.5px;line-height:1.75;color:var(--soft)}
+.track-go{
+  margin-top:auto;padding-top:10px;font-size:13px;font-weight:500;
+  color:var(--accent-deep);display:inline-flex;align-items:center;gap:4px;
+}
 
-/* ── 特色 ── */
-.benefits{width:100%;max-width:1100px;margin:52px auto 0;padding:0 24px}
-.benefits h2{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:4px;margin-bottom:22px;text-align:center;display:flex;align-items:center;justify-content:center;gap:14px}
-.benefits h2:before,.benefits h2:after{content:"";width:40px;height:1px;background:var(--line)}
-.benefits-inner{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-@media (min-width:760px){.benefits-inner{grid-template-columns:repeat(3,1fr)}}
-.bf-item{display:flex;align-items:flex-start;gap:11px;padding:14px 16px;background:var(--card);border:1px solid var(--line);border-radius:11px}
-.bf-ico{flex:none;width:26px;height:26px;border-radius:7px;background:var(--accent-bg);color:var(--accent-deep);display:flex;align-items:center;justify-content:center;font-family:"STKaiti","KaiTi",serif;font-size:15px;margin-top:2px}
-.bf-item strong{display:block;font-size:13.5px;font-weight:600;letter-spacing:.06em;margin-bottom:1px}
-.bf-item span{font-size:12px;color:var(--muted);line-height:1.6}
-
-/* ── 即将上线 ── */
-.coming{width:100%;max-width:1100px;margin:46px auto 64px;padding:0 24px;text-align:center}
-.coming h2{font-size:13px;font-weight:400;color:var(--muted);letter-spacing:4px;margin-bottom:16px}
-.coming-list{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
-.coming-card{border:1px dashed var(--line-strong);border-radius:10px;padding:8px 20px;color:var(--muted);font-family:"STKaiti","KaiTi",serif;font-size:17px;letter-spacing:2px;background:transparent}
-.coming-card small{display:block;font-family:inherit;font-size:10.5px;letter-spacing:1px;color:var(--muted);opacity:.75}
-
-/* ── 页脚 ── */
-.footer{margin-top:auto;border-top:1px solid var(--line);text-align:center;padding:30px 24px 40px;font-size:12px;color:var(--muted);letter-spacing:.05em}
-.footer a{color:var(--accent-deep);text-decoration:none;border-bottom:1px dotted var(--line-strong)}
-.footer a:hover{border-color:var(--accent)}
-.footer p+p{margin-top:6px}
-
-/* ── 暗色 ── */
-html[data-theme="dark"] body{background-image:radial-gradient(var(--dot) 1px,transparent 1px)}
-html[data-theme="dark"] .nav{background:color-mix(in srgb,var(--paper) 92%,transparent)}
+/* ── 页脚：跋文与低频外观工具 ── */
+.footer{
+  margin-top:auto;border-top:1px solid var(--line);
+  background:var(--panel);
+  padding:26px 0 calc(28px + env(safe-area-inset-bottom,0px));
+}
+.footer-inner{
+  display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
+  font-size:12.5px;color:var(--muted);
+}
+.footer-note{line-height:1.7}
+.footer-note a{color:var(--soft);text-decoration:none;border-bottom:1px solid var(--line-strong)}
+.footer-note a:hover{color:var(--accent-deep);border-bottom-color:var(--accent)}
+.footer-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.foot-btn{
+  font-family:var(--font-ui);font-size:12.5px;color:var(--soft);
+  background:none;border:0;padding:4px 0;cursor:pointer;
+  display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+  border-bottom:1px solid transparent;transition:color var(--dur-fast),border-color var(--dur-fast);
+}
+.foot-btn:hover{color:var(--accent-deep);border-bottom-color:var(--accent)}
+.foot-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.foot-sep{width:1px;height:12px;background:var(--line-strong)}
 
 .pal-pick{position:relative}
-/* 汉字墨迹中心比行盒中心低约 1px（宋体 13px 实测 1.05px），圆点随之下移才是视觉居中 */
-.pal-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);transform:translateY(1px)}
-.pal-pick summary{list-style:none;cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:5px}
+.pal-pick summary{list-style:none;cursor:pointer;user-select:none}
 .pal-pick summary::-webkit-details-marker{display:none}
-.pal-menu{position:absolute;right:0;top:calc(100% + 6px);min-width:132px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:2px;z-index:80}
-.pal-menu button{display:flex;align-items:center;gap:8px;width:100%;font-family:inherit;font-size:13px;letter-spacing:1px;padding:6px 10px;background:none;border:0;border-radius:8px;color:var(--soft);cursor:pointer;text-align:left;transition:.15s}
+.pal-dot{
+  flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;
+  background:var(--accent);
+}
+.pal-menu{
+  position:absolute;right:0;bottom:calc(100% + 10px);min-width:136px;
+  background:var(--card);border:1px solid var(--line-strong);border-radius:var(--r-md);
+  padding:6px;box-shadow:var(--shadow-popover);display:flex;flex-direction:column;gap:2px;z-index:80;
+}
+.pal-menu button{
+  display:flex;align-items:center;gap:8px;width:100%;font-family:var(--font-ui);
+  font-size:13px;padding:7px 10px;background:none;border:0;border-radius:var(--r-xs);
+  color:var(--soft);cursor:pointer;text-align:left;transition:background var(--dur-fast),color var(--dur-fast);
+}
 .pal-menu button:hover{background:var(--accent-bg);color:var(--accent-deep)}
 .pal-menu button.on{color:var(--accent-deep);font-weight:600}
-.pal-menu button.on:after{content:"✓";margin-left:auto;font-size:11px;opacity:.85}
-.pal-menu .dot{width:13px;height:13px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);transform:translateY(1px)}
-/* 「更多」收纳菜单：桌面端不出现，窄屏启用（见下方媒体查询） */
-.nav-more{display:none}
-.nav-more-label{display:none}
+.pal-menu button.on::after{content:"✓";margin-left:auto;font-size:11px}
+.pal-menu .dot{width:11px;height:11px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
 
-@media (max-width:560px){
-  .hero{padding:40px 14px 24px}
-  .hero h1{font-size:clamp(28px,9vw,36px);letter-spacing:.14em;text-indent:.14em}
-  .hero .sub{font-size:13.5px;letter-spacing:.06em}
-  .hero .stats{gap:4px 0}
-  .stat{font-size:12px;padding:2px 10px}
-  /* 顶栏元素过多：窄屏只留「我的笔记 / 登录 / 更多」，其余收进「更多」菜单（单行不溢出） */
-  .nav-inner{height:54px;padding:0 12px;gap:10px}
-  .nav-brand{font-size:19px;letter-spacing:2.5px}
-  .nav-right{gap:6px}
-  .icon-btn{font-size:12.5px;height:30px;padding:0 10px;letter-spacing:.3px}
+/* ── 响应式 ── */
+@media (max-width:960px){
+  .daily-grid{grid-template-columns:minmax(0,1fr) 190px;gap:36px}
+  .grid{gap:36px 24px}
+}
+@media (max-width:760px){
+  .band,.nav-inner{padding-left:20px;padding-right:20px}
+  .daily{padding:36px 0 32px}
+  .daily-grid{grid-template-columns:1fr;gap:24px}
+  .daily-art{display:none}
+  .daily-quote{font-size:clamp(22px,6vw,28px)}
+  .resume-row{grid-template-columns:1fr;gap:10px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 16px}
+  .card-cover-link,.sk-cover,.card-info{max-width:none}
+  .tracks-grid{grid-template-columns:1fr;border-top:0}
+  .track-col,.track-col+.track-col{
+    border-left:0;border-top:1px solid var(--line);
+    padding:18px 0;
+  }
+}
+@media (max-width:640px){
+  .nav-inner{height:54px;padding:0 16px;gap:12px}
+  .nav-brand{font-size:20px}
+  .nav-links{display:none}
   .nav-more{display:block}
-  .nav-more-menu{min-width:208px;padding:8px}
-  .nav-more-menu .nav-more-label{display:block;font-size:11px;letter-spacing:2px;color:var(--muted);padding:0 10px 6px}
-  /* 菜单行：把顶栏按钮改写成整行条目 */
-  .nav-more-menu > .icon-btn{display:flex;width:100%;height:auto;justify-content:flex-start;gap:9px;padding:9px 10px;border:0;border-radius:8px;font-size:13.5px;letter-spacing:1px;text-align:left}
-  .nav-more-menu > .icon-btn:hover{background:var(--accent-bg);color:var(--accent-deep)}
-  /* 配色：收起下拉、把色板摊平成列表 */
-  .nav-more-menu #palPick{margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
-  .nav-more-menu #palPick > summary{display:none}
-  .nav-more-menu #palMenu{position:static;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
-  .nav-more-menu #themeBtn{margin-top:6px;padding-top:11px;border-top:1px solid var(--line);border-radius:0}
-  .resume,.filter-bar,.container,.tracks,.benefits,.coming,.footer{padding-left:12px;padding-right:12px}
-  .resume{margin-bottom:4px}
-  .filter-bar{padding:20px 12px 24px}
-  .filter-bar button{padding:5px 14px;font-size:12.5px}
-  .grid{gap:16px 12px;padding-bottom:12px}
-  .card-cover-link,.sk-cover{max-width:none;margin-bottom:10px}
-  .card .card-foot{flex-direction:column;align-items:center;gap:2px;padding:0}
-  .card-meta{font-size:11px;max-width:100%}
-  .card .go{font-size:12px}
-  .shelf-card .bc-title{font-size:clamp(22px,6.4vw,30px);margin:10% 0 6%}
-  .shelf-card .bc-eyebrow{font-size:7.5px}
-  .shelf-card .bc-latin{font-size:8px}
-  .shelf-card .bc-sub{font-size:8.5px}
-  .shelf-card .bc-imprint{font-size:6.5px;margin-top:6px;padding-top:5px}
-  .shelf-card .bc-mark{width:15px;height:15px;font-size:9px}
-  .tracks{margin-top:36px}
-  .tracks h2{letter-spacing:3px}
-  .tracks h2:before,.tracks h2:after{width:24px}
-  .benefits{margin-top:40px}
-  .benefits-inner{grid-template-columns:1fr}
-  .benefits h2{letter-spacing:3px}
-  .benefits h2:before,.benefits h2:after{width:24px}
-  .coming{margin:32px auto 48px}
+  .nav-right{gap:8px}
+  .band{padding-left:16px;padding-right:16px}
+  .shelf{padding:36px 0 32px}
+  .shelf-head{margin-bottom:24px}
+  .filter-bar{gap:16px}
+  .footer-inner{flex-direction:column;align-items:flex-start;gap:12px}
+  .pal-menu{right:auto;left:0}
 }
-/* 小屏（≤360px）：进一步收紧，长昵称也不会把顶栏挤出去 */
-@media (max-width:360px){
-  .nav-inner{padding:0 10px;gap:8px}
-  .nav-right{gap:5px}
-  .icon-btn{font-size:12px;height:28px;padding:0 8px;letter-spacing:0}
-  #acctNavBtn{max-width:72px}
-}
+[data-theme="dark"] body{letter-spacing:.01em}
 </style>
 </head>
 <body>
 
 <header class="nav">
   <div class="nav-inner">
-    <a class="nav-brand" href="/"><span class="brand-txt">国学共读</span></a>
+    <a class="nav-brand" href="/">国学共读</a>
+    <nav class="nav-links" id="navLinks" aria-label="主导航">
+      <a class="nav-link" href="#shelf">书架</a>
+      <a class="nav-link" href="#tracks">专题</a>
+    </nav>
     <div class="nav-right">
-      <button class="icon-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
-      <details class="pal-pick" id="palPick">
-        <summary class="icon-btn" id="palBtn" title="主题配色"><span class="pal-dot"></span>配色</summary>
-        <div class="nav-more-label" id="palMoreLabel">配色</div>
-        <div class="pal-menu" id="palMenu"></div>
-      </details>
-      <button class="icon-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
-      <details class="pal-pick nav-more" id="navMore">
-        <summary class="icon-btn" id="navMoreBtn" title="更多设置">更多</summary>
-        <div class="pal-menu nav-more-menu" id="navMoreMenu"></div>
+      <details class="nav-more" id="navMore">
+        <summary class="nav-more-btn" aria-label="更多菜单">目录</summary>
+        <div class="nav-more-menu" id="navMoreMenu">
+          <a href="#shelf">精编书架</a>
+          <a href="#tracks">研读专题</a>
+          <button type="button" id="moreNotesBtn">我的笔记</button>
+          <button type="button" id="moreAiBtn">伴读记录</button>
+        </div>
       </details>
     </div>
   </div>
 </header>
 
-<section class="hero">
-  <h1>国学经典共读</h1>
-  <p class="sub">注音 · 逐句译文 · 多视角解读——让古籍不再难读</p>
-  <div class="rule"></div>
-  <div class="stats">
-    <span class="stat" id="bookCount" aria-live="polite"><span class="sk sk-stat"></span></span>
-    <span class="stat"><b>一天一章</b> · 碎片时间读完整本</span>
-    <span class="stat"><b>本地优先</b> · 登录后多端同步</span>
-  </div>
-</section>
+<main>
+  <section class="daily" aria-label="今日一读">
+    <div class="band">
+      <div class="daily-grid" id="dailyGrid">
+        <div class="daily-copy">
+          <div class="daily-kicker" id="dailyKicker">
+            <span class="daily-seal" id="dailySeal">学</span>
+            <span class="daily-kicker-label">今日一读</span>
+            <span aria-hidden="true">·</span>
+            <span id="dailySource">正在展卷…</span>
+          </div>
+          <blockquote class="daily-quote" id="dailyQuote">知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。</blockquote>
+          <p class="daily-note" id="dailyNote">在最高远的目标面前，从最近的自己开始。</p>
+          <div class="daily-actions">
+            <a class="btn-primary" id="dailyReadBtn" href="/daxue/#ch-1">展卷精读 →</a>
+            <button type="button" class="action-link" id="dailyAiBtn">AI 伴读此句</button>
+            <button type="button" class="action-link" id="dailyShuffleBtn">换一则</button>
+          </div>
+        </div>
+        <div class="daily-art" id="dailyArt" aria-hidden="true"></div>
+      </div>
+    </div>
+  </section>
 
-<section class="resume" id="resume" hidden>
-  <div class="resume-title">继 续 共 读</div>
-  <div class="resume-list" id="resumeList"></div>
-</section>
+  <section class="resume" id="resume" hidden aria-label="继续共读">
+    <div class="band">
+      <div class="resume-row">
+        <div class="resume-label">继续共读</div>
+        <div class="resume-list" id="resumeList"></div>
+      </div>
+    </div>
+  </section>
 
-<nav class="filter-bar" id="filterBar" aria-busy="true" aria-label="按类别筛选">
-  <span class="sk sk-pill"></span>
-  <span class="sk sk-pill"></span>
-  <span class="sk sk-pill"></span>
-  <span class="sk sk-pill"></span>
-  <span class="sk sk-pill"></span>
-</nav>
+  <section class="shelf" id="shelf" aria-label="精编馆藏">
+    <div class="band">
+      <div class="shelf-head">
+        <div class="shelf-title-wrap">
+          <h2>精编馆藏</h2>
+          <span class="shelf-count" id="bookCount" aria-live="polite">共 6 部经典</span>
+        </div>
+        <nav class="filter-bar" id="filterBar" aria-busy="true" aria-label="按类别筛选"></nav>
+      </div>
+      <div class="grid" id="bookGrid" aria-busy="true">
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+        <article class="card" aria-hidden="true"><span class="sk sk-cover"></span><span class="sk sk-line"></span><span class="sk sk-line short"></span></article>
+      </div>
+    </div>
+  </section>
 
-<main class="container">
-  <div class="grid" id="bookGrid" aria-busy="true">
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-    <article class="card sk-card" aria-hidden="true">
-      <span class="sk sk-cover"></span>
-      <div class="card-foot"><span class="sk sk-line meta"></span><span class="sk sk-go"></span></div>
-    </article>
-  </div>
+  <section class="tracks" id="tracks" aria-label="主题研读路径">
+    <div class="band">
+      <div class="tracks-head">
+        <h2>主题研读路径</h2>
+        <p>从现实处境切入对应经典，随句展开译注与 AI 伴读</p>
+      </div>
+      <div class="tracks-grid">
+        <a class="track-col" href="/bingjian/#ch-1">
+          <div class="track-kicker">识人用人 · 冰鉴 × 长短经</div>
+          <div class="track-title">知人识微，任贤察德</div>
+          <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，借助伴读剖析招聘与合作中的判断盲区。</p>
+          <span class="track-go">从《冰鉴》首章开始 →</span>
+        </a>
+        <a class="track-col" href="/sushu/#ch-1">
+          <div class="track-kicker">审势权变 · 素书 × 长短经</div>
+          <div class="track-title">审势知机，经权相济</div>
+          <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间厘清关键取舍。</p>
+          <span class="track-go">从《素书》原始章开始 →</span>
+        </a>
+        <a class="track-col" href="/daxue/#ch-1">
+          <div class="track-kicker">修身定静 · 大学 × 止学</div>
+          <div class="track-title">知止而后定，反求诸己</div>
+          <p class="track-desc">在复杂局面里先定心神、辨本末、明止境，用逐句省察守住长期的边界与定力。</p>
+          <span class="track-go">从《大学》经一章开始 →</span>
+        </a>
+      </div>
+    </div>
+  </section>
 </main>
 
-<section class="tracks" aria-label="职场与管理研读专题">
-  <h2>职 场 与 管 理 研 读 专 题</h2>
-  <p class="tracks-sub">带队识人、审势权变与定静修身——从现实问题直接切入对应经典，随句开启 AI 伴读追问</p>
-  <div class="tracks-grid">
-    <a class="track-card" href="/bingjian/#ch-1">
-      <div class="track-kicker">识人用人 · 冰鉴 × 长短经</div>
-      <div class="track-title">知人识微，任贤察德</div>
-      <p class="track-desc">从神骨、情态与言行细微处辨清心术与格局，结合 AI 伴读剖析招聘合作与用人盲区。</p>
-      <span class="track-go">切入《冰鉴》首章<span class="ar">→</span></span>
-    </a>
-    <a class="track-card" href="/sushu/#ch-1">
-      <div class="track-kicker">审势权变 · 素书 × 长短经</div>
-      <div class="track-title">审势知机，经权相济</div>
-      <p class="track-desc">看清局势强弱与进退分寸，在原则常道与灵活变通之间借助随句追问厘清取舍。</p>
-      <span class="track-go">切入《素书》原始章<span class="ar">→</span></span>
-    </a>
-    <a class="track-card" href="/daxue/#ch-1">
-      <div class="track-kicker">修身定静 · 大学 × 止学</div>
-      <div class="track-title">知止而后定，反求诸己</div>
-      <p class="track-desc">复杂局面下先定心神、辨本末、明止境，用逐句省察守住长期主义的边界与定力。</p>
-      <span class="track-go">切入《大学》经一章<span class="ar">→</span></span>
-    </a>
-  </div>
-</section>
-
-<section class="benefits">
-  <h2>每 部 经 典 都 配 齐</h2>
-  <div class="benefits-inner">
-    <div class="bf-item"><span class="bf-ico">译</span><div><strong>逐句译文与注音</strong><span>原文与现代汉语逐句对照，通假字、异读字点按即看</span></div></div>
-    <div class="bf-item"><span class="bf-ico">伴</span><div><strong>AI 伴读与续聊</strong><span>随句多轮追问，同一句保留连续主对话流随时回看</span></div></div>
-    <div class="bf-item"><span class="bf-ico">对</span><div><strong>跨书同屏对照</strong><span>关联经文与主题索引一键联动，典籍脉络一目了然</span></div></div>
-    <div class="bf-item"><span class="bf-ico">记</span><div><strong>笔记与双链导出</strong><span>支持 Markdown、双链知识库与 JSON 完整备份导出</span></div></div>
-    <div class="bf-item"><span class="bf-ico">色</span><div><strong>夜览与五套配色</strong><span>纸墨、朱砂、黛青、竹绿、赭红，昼夜护眼随心切换</span></div></div>
-    <div class="bf-item"><span class="bf-ico">云</span><div><strong>多端云端同步</strong><span>本地优先离线可读，登录后进度、笔记与对话自动同步</span></div></div>
-  </div>
-</section>
-
-<section class="coming">
-  <h2>即 将 上 线</h2>
-  <div class="coming-list">
-    <div class="coming-card">道德经<small>DAO DE JING</small></div>
-    <div class="coming-card">论语<small>THE ANALECTS</small></div>
-    <div class="coming-card">庄子<small>ZHUANGZI</small></div>
-  </div>
-</section>
-
 <footer class="footer">
-  <p>各书原文出自公有领域古籍底本精校 · 说明文字均为编者自撰</p>
-  <p>© 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a> · MIT License</p>
+  <div class="band footer-inner">
+    <div class="footer-note">
+      各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
+    </div>
+    <div class="footer-tools">
+      <details class="pal-pick" id="palPick">
+        <summary class="foot-btn" id="palBtn" title="主题配色"><span class="pal-dot"></span>配色</summary>
+        <div class="pal-menu" id="palMenu"></div>
+      </details>
+      <span class="foot-sep" aria-hidden="true"></span>
+      <button class="foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
+      <span class="foot-sep" aria-hidden="true"></span>
+      <button class="foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
+    </div>
+  </div>
 </footer>
 
 <script>
 var BOOKS = [];
-var currentCat = "all";
+var currentCat = 'all';
+var DAILY_POOL = [];
+var dailyIdx = 0;
 
 function esc(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+function stripHtml(s) {
+  var d = document.createElement('div');
+  d.innerHTML = String(s == null ? '' : s);
+  var rts = d.querySelectorAll('rt');
+  for (var i = 0; i < rts.length; i++) rts[i].parentNode.removeChild(rts[i]);
+  return (d.textContent || '').replace(/\s+/g, ' ').trim();
+}
+function firstSentence(txt) {
+  var t = stripHtml(txt);
+  if (!t) return '';
+  if (t.length <= 58) return t;
+  var m = t.match(/^.{16,64}?[。！？；]/);
+  return m ? m[0] : t.slice(0, 56) + '…';
+}
 
-/* 外观：主题（guoxue_theme）+ 配色（guoxue_pal），与阅读器共用 */
+/* 外观：主题 + 配色 */
 var PALS = [
-  { id: 'a', name: '纸墨', c: '#8b5e3c' },
-  { id: 'b', name: '朱砂', c: '#9e3b32' },
-  { id: 'c', name: '黛青', c: '#33566e' },
-  { id: 'd', name: '竹绿', c: '#47694f' },
-  { id: 'e', name: '赭红', c: '#8d4a34' }
+  { id: 'e', name: '松烟朱印', c: '#9e2e26' },
+  { id: 'a', name: '纸墨褐', c: '#7a4d2b' },
+  { id: 'b', name: '朱砂', c: '#9c322b' },
+  { id: 'c', name: '黛青', c: '#2a4f66' },
+  { id: 'd', name: '竹绿', c: '#3c5f45' }
 ];
-
 function getPal() {
   try { return localStorage.getItem('guoxue_pal') || 'e'; } catch (e) { return 'e'; }
 }
@@ -423,71 +604,11 @@ document.getElementById('themeBtn').addEventListener('click', function () {
   try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
   if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
   applyTheme(cur);
-  closeIfNested(this);
 });
-
-/* 窄屏「更多」收纳：把 安装 / 配色 / 夜览 移进菜单，宽屏移回顶栏（只移动节点，事件与逻辑不变） */
-var NAV_MORE_MQ = window.matchMedia ? matchMedia('(max-width:560px)') : null;
-function inMoreMenu(el) {
-  return !!(el && el.parentNode && el.parentNode.id === 'navMoreMenu');
-}
-function closeIfNested(el) {
-  if (!inMoreMenu(el)) return;
-  var more = document.getElementById('navMore');
-  if (more) more.removeAttribute('open');
-}
-function syncMoreLayout() {
-  var more = document.getElementById('navMoreMenu');
-  var right = document.querySelector('.nav .nav-right');
-  if (!more || !right) return;
-  var narrow = !!(NAV_MORE_MQ && NAV_MORE_MQ.matches);
-  var aiBtn = document.getElementById('homeAiHistoryBtn');
-  var installBtn = document.querySelector('.nav [data-pwa-install]');
-  var palPick = document.getElementById('palPick');
-  var themeBtn = document.getElementById('themeBtn');
-  var navMore = document.getElementById('navMore');
-  var nodes = [aiBtn, installBtn, palPick, themeBtn];
-  for (var i = 0; i < nodes.length; i++) {
-    if (!nodes[i]) continue;
-    if (narrow) {
-      more.appendChild(nodes[i]);
-    } else if (nodes[i] === aiBtn) {
-      var cardBtn = document.getElementById('homeCardBoxBtn');
-      if (cardBtn && cardBtn.nextSibling) right.insertBefore(aiBtn, cardBtn.nextSibling);
-      else right.insertBefore(aiBtn, installBtn || palPick || themeBtn || navMore);
-    } else {
-      right.insertBefore(nodes[i], navMore || null);
-    }
-  }
-  // 菜单里的配色要常显：<details> 折叠态不会渲染内容，用 open 撑开
-  if (palPick) { if (narrow) palPick.setAttribute('open', ''); else palPick.removeAttribute('open'); }
-  if (navMore && !narrow) navMore.removeAttribute('open');
-}
-var moreMenuEl = document.getElementById('navMoreMenu');
-if (moreMenuEl) {
-  moreMenuEl.addEventListener('click', function (e) {
-    if (e.target.closest && e.target.closest('#homeAiHistoryBtn')) {
-      var bar = document.getElementById('navMore');
-      if (bar) bar.removeAttribute('open');
-    }
-  });
-}
-document.addEventListener('guoxue:home-nav-ready', syncMoreLayout);
-if (NAV_MORE_MQ) {
-  var onMoreMq = function () { syncMoreLayout(); };
-  if (NAV_MORE_MQ.addEventListener) NAV_MORE_MQ.addEventListener('change', onMoreMq);
-  else if (NAV_MORE_MQ.addListener) NAV_MORE_MQ.addListener(onMoreMq);
-}
-
 function renderPalMenu() {
   var menu = document.getElementById('palMenu');
   if (!menu) return;
   var cur = getPal();
-  var btn = document.getElementById('palBtn');
-  if (btn) {
-    var hit = PALS.filter(function (x) { return x.id === cur; })[0];
-    btn.title = '主题配色 · 当前：' + (hit ? hit.name : '纸墨');
-  }
   menu.innerHTML = PALS.map(function (p) {
     return '<button type="button" data-pal-id="' + p.id + '" class="' + (p.id === cur ? 'on' : '') + '">'
       + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
@@ -500,39 +621,45 @@ document.getElementById('palMenu').addEventListener('click', function (e) {
   if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_pal');
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
   var pick = document.getElementById('palPick');
-  if (inMoreMenu(pick)) closeIfNested(pick);      // 菜单内：选完收起「更多」
-  else if (pick) pick.removeAttribute('open');    // 顶栏：选完收起色板
+  if (pick) pick.removeAttribute('open');
 });
 document.addEventListener('click', function (e) {
   var d = document.getElementById('palPick');
-  if (d && d.open && !inMoreMenu(d) && !d.contains(e.target)) d.removeAttribute('open');
+  if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
   var m = document.getElementById('navMore');
   if (m && m.open && !m.contains(e.target)) m.removeAttribute('open');
 });
 
-/* 首屏应用外观（并渲染配色菜单） */
-applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
-syncMoreLayout();
+/* 窄屏菜单按钮联动全局弹窗 */
+document.getElementById('moreNotesBtn').addEventListener('click', function () {
+  var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
+  if (window.GuoxueDeepReading) window.GuoxueDeepReading.openMyNotes();
+});
+document.getElementById('moreAiBtn').addEventListener('click', function () {
+  var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
+  if (window.GuoxueDeepReading) window.GuoxueDeepReading.openAiHistoryModal();
+});
+document.getElementById('navMoreMenu').addEventListener('click', function (e) {
+  if (e.target.tagName === 'A') {
+    var m = document.getElementById('navMore'); if (m) m.removeAttribute('open');
+  }
+});
 
-/* 本地进度：阅读器写入 `<key>_last_v1` 与 `<key>_last_at`；兼容同步边车 `guoxue_sync_ts_v1` */
+applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+
+/* 本地进度与时间戳 */
 function lastRead(key) {
   try { return parseInt(localStorage.getItem(key + '_last_v1') || '0', 10) || 0; } catch (e) { return 0; }
 }
 function lastReadAt(key) {
   try {
     var direct = localStorage.getItem(key + '_last_at');
-    if (direct) {
-      var td = Date.parse(direct);
-      if (isFinite(td)) return td;
-    }
+    if (direct) { var td = Date.parse(direct); if (isFinite(td)) return td; }
     var raw = localStorage.getItem('guoxue_sync_ts_v1');
     if (raw) {
       var map = JSON.parse(raw);
       var iso = map && map['progress::' + key + ':last'];
-      if (iso) {
-        var ts = Date.parse(iso);
-        if (isFinite(ts)) return ts;
-      }
+      if (iso) { var ts = Date.parse(iso); if (isFinite(ts)) return ts; }
     }
   } catch (e) {}
   return 0;
@@ -548,6 +675,118 @@ function fmtRelTime(ms) {
   return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+/* 今日一读：从各书真实 data.json 读取章节原句与安身句 */
+function dayOfYear() {
+  var now = new Date();
+  var start = new Date(now.getFullYear(), 0, 0);
+  return Math.floor((now - start) / 86400000);
+}
+function renderDaily(entry) {
+  if (!entry) return;
+  var seal = document.getElementById('dailySeal');
+  var src = document.getElementById('dailySource');
+  var quote = document.getElementById('dailyQuote');
+  var note = document.getElementById('dailyNote');
+  var readBtn = document.getElementById('dailyReadBtn');
+  var art = document.getElementById('dailyArt');
+  var url = '/' + esc(entry.bookKey) + '/#ch-' + entry.chapterN;
+  if (seal) seal.textContent = entry.seal || entry.favchar || '读';
+  if (src) src.textContent = '《' + entry.bookName + '》· ' + entry.chapterLabel;
+  if (quote) quote.textContent = entry.quote;
+  if (note) {
+    note.textContent = entry.note || '';
+    note.hidden = !entry.note;
+  }
+  if (readBtn) {
+    readBtn.href = url;
+    readBtn.dataset.book = entry.bookKey;
+    readBtn.dataset.ch = String(entry.chapterN);
+  }
+  var aiBtn = document.getElementById('dailyAiBtn');
+  if (aiBtn) {
+    aiBtn.dataset.book = entry.bookKey;
+    aiBtn.dataset.ch = String(entry.chapterN);
+    aiBtn.dataset.para = String(entry.paraIndex || 0);
+  }
+  if (art && window.BookCover && entry.bookObj) {
+    art.innerHTML = '<a href="' + url + '" aria-label="展卷《' + esc(entry.bookName) + '》">'
+      + window.BookCover.html(entry.bookObj, { size: 'large' })
+      + '</a>'
+      + '<div class="daily-art-cap">' + esc(entry.bookObj.cat || '经典') + ' · 共 ' + entry.bookObj.total + ' 章</div>';
+  }
+}
+function loadDailyPool(books) {
+  var doy = dayOfYear();
+  var tasks = books.map(function (b, bIdx) {
+    return fetch('/' + b.key + '/data.json')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.chapters) || !data.chapters.length) return [];
+        var items = [];
+        var anshen = Array.isArray(data.anshen) ? data.anshen : [];
+        var picks = Math.min(3, data.chapters.length);
+        for (var i = 0; i < picks; i++) {
+          var ci = (doy + bIdx * 3 + i * 2) % data.chapters.length;
+          var ch = data.chapters[ci];
+          var para = (ch && Array.isArray(ch.paras) && ch.paras.length) ? ch.paras[0] : '';
+          var q = firstSentence(para);
+          if (!q) continue;
+          items.push({
+            bookObj: b,
+            bookKey: b.key,
+            bookName: b.book,
+            favchar: b.favchar,
+            seal: ch.seal || b.favchar,
+            chapterN: ch.n || (ci + 1),
+            chapterLabel: ch.label || ch.title || ('第 ' + (ci + 1) + ' 章'),
+            paraIndex: 0,
+            quote: q,
+            note: anshen[ci] || anshen[i] || '',
+          });
+        }
+        return items;
+      }).catch(function () { return []; });
+  });
+  Promise.all(tasks).then(function (groups) {
+    var pool = [];
+    var maxLen = 0;
+    groups.forEach(function (g) { if (g.length > maxLen) maxLen = g.length; });
+    for (var i = 0; i < maxLen; i++) {
+      for (var g = 0; g < groups.length; g++) {
+        if (groups[g][i]) pool.push(groups[g][i]);
+      }
+    }
+    if (pool.length) {
+      DAILY_POOL = pool;
+      dailyIdx = doy % pool.length;
+      renderDaily(DAILY_POOL[dailyIdx]);
+    }
+  });
+}
+
+document.getElementById('dailyShuffleBtn').addEventListener('click', function () {
+  if (!DAILY_POOL.length) return;
+  var grid = document.getElementById('dailyGrid');
+  if (grid) grid.classList.add('is-switching');
+  dailyIdx = (dailyIdx + 1) % DAILY_POOL.length;
+  setTimeout(function () {
+    renderDaily(DAILY_POOL[dailyIdx]);
+    if (grid) grid.classList.remove('is-switching');
+  }, 120);
+});
+document.getElementById('dailyAiBtn').addEventListener('click', function () {
+  var bk = this.dataset.book || 'daxue';
+  var ch = parseInt(this.dataset.ch || '1', 10) || 1;
+  var pi = parseInt(this.dataset.para || '0', 10) || 0;
+  try {
+    sessionStorage.setItem('guoxue_deep_jump_v1', JSON.stringify({
+      bookKey: bk, chapterN: ch, paraIndex: pi, tab: 'ai'
+    }));
+  } catch (e) {}
+  location.href = '/' + bk + '/#ch-' + ch;
+});
+
+/* 加载书目 */
 fetch('/books.json').then(function (r) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -559,17 +798,26 @@ fetch('/books.json').then(function (r) {
   var grid = document.getElementById('bookGrid');
   grid.setAttribute('aria-busy', 'false');
   grid.classList.add('is-ready');
-}).catch(function () {
-  showLoadError();
-});
+  // 立即用首本书封兜底刊头右侧，再异步填充当日轮换
+  if (BOOKS.length) {
+    renderDaily({
+      bookObj: BOOKS[0], bookKey: BOOKS[0].key, bookName: BOOKS[0].book,
+      favchar: BOOKS[0].favchar, seal: BOOKS[0].favchar, chapterN: 1,
+      chapterLabel: '经一章', paraIndex: 0,
+      quote: '知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。',
+      note: '在最高远的目标面前，从最近的自己开始。'
+    });
+  }
+  loadDailyPool(BOOKS);
+}).catch(showLoadError);
 
 function showLoadError() {
   var grid = document.getElementById('bookGrid');
   grid.setAttribute('aria-busy', 'false');
-  grid.innerHTML = '<div class="state"><p>书目暂时没能载入</p>'
-    + '<p class="state-sub">可能是网络或缓存出了点小问题，重试一次就好。</p>'
+  grid.innerHTML = '<div class="state"><p>书目暂时未能载入</p>'
+    + '<p class="state-sub">可能是网络或缓存出现了波动，刷新重试即可。</p>'
     + '<button type="button" id="retryBtn">重新载入</button></div>';
-  document.getElementById('bookCount').textContent = '书目载入失败';
+  document.getElementById('bookCount').textContent = '载入失败';
   var bar = document.getElementById('filterBar');
   bar.hidden = true;
   bar.removeAttribute('aria-busy');
@@ -611,46 +859,45 @@ function renderResume() {
     var total = it.b.total || 1;
     var pct = Math.max(0, Math.min(100, Math.round(it.n / total * 100)));
     var rel = fmtRelTime(it.ts);
-    return '<a class="resume-card" href="/' + esc(it.b.key) + '/#ch-' + it.n + '">'
-      + '<div class="resume-top"><span class="rk">' + esc(it.b.book) + '</span>'
-      + (rel ? '<span class="rt">' + esc(rel) + '</span>' : '') + '</div>'
-      + '<div class="rp-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
-      + '<div class="resume-meta"><span>第 ' + it.n + ' / ' + total + ' 章 · ' + pct + '%</span>'
-      + '<span class="go">继续 →</span></div></a>';
+    return '<a class="resume-item" href="/' + esc(it.b.key) + '/#ch-' + it.n + '">'
+      + '<div class="ri-top"><span class="ri-book">' + esc(it.b.book) + '</span>'
+      + (rel ? '<span class="ri-time">' + esc(rel) + '</span>' : '') + '</div>'
+      + '<div class="ri-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></div>'
+      + '<div class="ri-meta"><span>第 ' + it.n + ' / ' + total + ' 章 · ' + pct + '%</span>'
+      + '<span class="ri-go">继续 →</span></div></a>';
   }).join('');
   host.hidden = false;
 }
 
 function renderBooks() {
-  var filtered = currentCat === "all"
+  var filtered = currentCat === 'all'
     ? BOOKS
     : BOOKS.filter(function (b) { return b.cat === currentCat; });
-
-  document.getElementById('bookCount').innerHTML =
-    '已收录 <b>' + BOOKS.length + '</b> 部经典' + (currentCat !== "all" ? ' · 当前 ' + filtered.length + ' 部' : '');
+  var totalCh = filtered.reduce(function (s, b) { return s + (b.total || 0); }, 0);
+  document.getElementById('bookCount').textContent =
+    (currentCat === 'all' ? '共 ' : currentCat + ' · ') + filtered.length + ' 部 · ' + totalCh + ' 章';
 
   var html = filtered.map(function (b) {
     var n = lastRead(b.key);
-    /* 有进度就带上章节锚点：点击书封或「继续第 N 章」直接回到上次阅读处；
-       无进度则进入书籍封面页。开卷转场的预取会自动忽略 # 片段 */
     var url = '/' + esc(b.key) + '/' + (n > 0 ? '#ch-' + n : '');
     var name = esc(b.book);
     var cover = window.BookCover ? window.BookCover.html(b, { size: 'large' }) : '';
-    var cta = n > 0 ? '继续第 ' + n + ' 章' : '开始共读';
+    var cta = n > 0 ? '继续 ' + n + ' 章 →' : '展卷 →';
     return '<article class="card shelf-card">'
-      + '<a class="card-cover-link" href="' + url + '" aria-label="' + name + '书封 · 进入共读">' + cover + '</a>'
-      + '<div class="card-foot">'
-      + '  <span class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章</span>'
-      + '  <a class="go" href="' + url + '">' + cta + '<span class="ar">→</span></a>'
-      + '</div>'
-      + '</article>';
+      + '<a class="card-cover-link" href="' + url + '" aria-label="展卷《' + name + '》">' + cover + '</a>'
+      + '<div class="card-info">'
+      + '  <div class="card-title-row"><a class="card-name" href="' + url + '">' + name + '</a>'
+      + '  <a class="card-go" href="' + url + '">' + cta + '</a></div>'
+      + '  <div class="card-meta">' + esc(b.cat || '经典') + ' · ' + b.total + ' 章</div>'
+      + '  <div class="card-sub">' + esc(b.subtitle || '') + '</div>'
+      + '</div></article>';
   }).join('');
 
-  document.getElementById('bookGrid').innerHTML = html || '<p style="color:var(--muted)">暂无书目</p>';
+  document.getElementById('bookGrid').innerHTML = html || '<p class="state">暂无书目</p>';
 }
 
 document.getElementById('filterBar').addEventListener('click', function (e) {
-  if (e.target.tagName !== "BUTTON") return;
+  if (e.target.tagName !== 'BUTTON') return;
   var btns = document.querySelectorAll('#filterBar button');
   btns.forEach(function (b) { b.classList.remove('active'); });
   e.target.classList.add('active');
@@ -658,7 +905,6 @@ document.getElementById('filterBar').addEventListener('click', function (e) {
   renderBooks();
 });
 
-// 云端同步应用后：重算「继续共读」与书架进度
 document.addEventListener('guoxue:sync-applied', function () {
   try { renderResume(); renderBooks(); } catch (e) {}
 });

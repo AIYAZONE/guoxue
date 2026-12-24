@@ -1,77 +1,90 @@
 /* ================================================================
-   全站主题令牌：五套配色 × 日/夜两态
+   全站主题令牌：东方典雅书局风 · 宣纸松烟墨 + 朱印点缀
    - 属性挂在 <html> 与 <body> 上：data-pal = a|b|c|d|e，data-theme = light|dark
-   - e 赭红（默认）· a 纸墨 · b 朱砂 · c 黛青 · d 竹绿
-   - 首页与阅读器共用本文件；其余样式一律引用变量，不得写死色值
-   - 对比度基线：--on-accent 与实色块、--muted 与卡片底，均需 ≥ 4.5（WCAG AA 小字）
+   - e 松烟朱印（默认）· a 纸墨 · b 朱砂 · c 黛青 · d 竹绿
+   - --paper 宣纸主底 · --card 柔亮绵纸 · --panel 微沉边批纸
+   - 对比度基线：--on-accent 与实色块、--muted 与主底/辅面均满足 WCAG AA
    ================================================================ */
 
-/* —— E 赭红（默认，日间） —— */
+/* —— E 松烟朱印（默认，日间） —— */
 :root{
-  --paper:#faf7f2; --card:#ffffff; --ink:#262019; --soft:#5f5449; --muted:#786e5f;
-  --accent:#8d4a34; --accent-deep:#733a28; --accent-bg:#f6ebe5;
-  --line:#e6ded2; --line-strong:#d6c9b8;
-  --dot:rgba(141,74,52,.03);
-  /* 实色主色块上的文字色：日间主色偏暗 → 白字；夜间主色提亮 → 深墨字 */
-  --on-accent:#fff;
-  /* 对话角色辅助色（用户提问） */
-  --role-user:#3d6247; --role-user-bg:rgba(61,98,71,.11);
+  --paper:#f5f1e8; --card:#fbf9f4; --panel:#efeae0;
+  --ink:#1e1c19; --soft:#4a453d; --muted:#6e675d;
+  --accent:#9e2e26; --accent-deep:#7e221c; --accent-bg:#f3e6e3;
+  --line:rgba(30,28,25,.11); --line-strong:rgba(30,28,25,.20);
+  --dot:transparent;
+  --on-accent:#fbf9f4;
+  --role-user:#2f553b; --role-user-bg:rgba(47,85,59,.09);
 }
 
-/* —— A 纸墨（日间） —— */
+/* —— A 纸墨褐（日间） —— */
 [data-pal="a"]{
-  --paper:#faf8f5; --card:#ffffff; --ink:#2b2418; --soft:#6b5e4a; --muted:#786e5f;
-  --accent:#8b5e3c; --accent-deep:#74482b; --accent-bg:#f5efe8;
-  --line:#e6dfd3; --line-strong:#d8cdb9;
-  --dot:rgba(139,94,60,.035);
+  --paper:#f6f3ec; --card:#fcfaf6; --panel:#eeeadf;
+  --ink:#221e18; --soft:#534a3e; --muted:#70675a;
+  --accent:#7a4d2b; --accent-deep:#5f3a1f; --accent-bg:#f1e8df;
+  --line:rgba(34,30,24,.11); --line-strong:rgba(34,30,24,.20);
+  --dot:transparent;
 }
 
-/* —— 其余四套（日间） —— */
+/* —— B 朱砂（日间） —— */
 [data-pal="b"]{
-  --paper:#f7f5f2; --ink:#262322; --soft:#5c5650; --muted:#756c63;
-  --accent:#9e3b32; --accent-deep:#7f2c25; --accent-bg:#f7ece8;
-  --line:#e4ded6; --line-strong:#d4ccc1;
-  --dot:rgba(158,59,50,.028);
+  --paper:#f6f2ed; --card:#fcfaf7; --panel:#eee8e1;
+  --ink:#211d1c; --soft:#524b47; --muted:#6e6660;
+  --accent:#9c322b; --accent-deep:#7b241f; --accent-bg:#f4e6e3;
+  --line:rgba(33,29,28,.11); --line-strong:rgba(33,29,28,.20);
+  --dot:transparent;
 }
+
+/* —— C 黛青（日间） —— */
 [data-pal="c"]{
-  --paper:#f6f7f6; --ink:#232a2e; --soft:#4f5d66; --muted:#64737b;
-  --accent:#33566e; --accent-deep:#264254; --accent-bg:#e9eff2;
-  --line:#dfe3e1; --line-strong:#c6cfcf;
-  --dot:rgba(51,86,110,.028);
+  --paper:#f2f4f3; --card:#f8faf9; --panel:#e8eceb;
+  --ink:#1b2226; --soft:#455259; --muted:#5f6d75;
+  --accent:#2a4f66; --accent-deep:#1e3a4d; --accent-bg:#e3eaee;
+  --line:rgba(27,34,38,.11); --line-strong:rgba(27,34,38,.20);
+  --dot:transparent;
 }
+
+/* —— D 竹绿（日间） —— */
 [data-pal="d"]{
-  --paper:#f5f7f2; --ink:#23291f; --soft:#4e5c48; --muted:#667260;
-  --accent:#47694f; --accent-deep:#35523c; --accent-bg:#e9efe6;
-  --line:#dee3d8; --line-strong:#c3cfc0;
-  --dot:rgba(71,105,79,.03);
+  --paper:#f2f4ef; --card:#f8faf6; --panel:#e8ece4;
+  --ink:#1c221b; --soft:#455142; --muted:#606b5c;
+  --accent:#3c5f45; --accent-deep:#2b4732; --accent-bg:#e4ece2;
+  --line:rgba(28,34,27,.11); --line-strong:rgba(28,34,27,.20);
+  --dot:transparent;
 }
+
+/* —— E 显式选择器（与 :root 同步） —— */
 [data-pal="e"]{
-  --paper:#faf7f2; --ink:#262019; --soft:#5f5449; --muted:#786e5f;
-  --accent:#8d4a34; --accent-deep:#733a28; --accent-bg:#f6ebe5;
-  --line:#e6ded2; --line-strong:#d6c9b8;
-  --dot:rgba(141,74,52,.03);
+  --paper:#f5f1e8; --card:#fbf9f4; --panel:#efeae0;
+  --ink:#1e1c19; --soft:#4a453d; --muted:#6e675d;
+  --accent:#9e2e26; --accent-deep:#7e221c; --accent-bg:#f3e6e3;
+  --line:rgba(30,28,25,.11); --line-strong:rgba(30,28,25,.20);
+  --dot:transparent;
 }
 
-/* —— 暗色（中性底，五套通用） —— */
+/* —— 松烟夜墨（暗色，五套通用基座） —— */
 [data-theme="dark"]{
-  --paper:#1c1915; --card:#252119; --ink:#e9e3d5; --soft:#b0a693; --muted:#918879;
-  --line:#3a342b; --line-strong:#4c4438;
-  --accent:#c68a6e; --accent-deep:#d9a488; --accent-bg:#342822;
-  --dot:rgba(233,227,213,.03);
-  --on-accent:#201c17;
-  --role-user:#9dc4a5; --role-user-bg:rgba(157,196,165,.15);
+  --paper:#161513; --card:#1f1d1a; --panel:#1b1917;
+  --ink:#e6e0d3; --soft:#b2aa9b; --muted:#8e8679;
+  --line:rgba(230,224,211,.10); --line-strong:rgba(230,224,211,.20);
+  --accent:#cf7266; --accent-deep:#e09186; --accent-bg:#2d211f;
+  --dot:transparent;
+  --on-accent:#1a1714;
+  --role-user:#92ba9c; --role-user-bg:rgba(146,186,156,.14);
 }
 
-/* —— 各配色在暗色下的主色（提亮以保对比） —— */
-[data-pal="a"][data-theme="dark"]{ --accent:#c99b6c; --accent-deep:#dbae7f; --accent-bg:#332a22 }
-[data-pal="b"][data-theme="dark"]{ --accent:#d07565; --accent-deep:#dd8d80; --accent-bg:#382622 }
+/* —— 各配色暗色主色 —— */
+[data-pal="a"][data-theme="dark"]{ --accent:#c8986a; --accent-deep:#ddb287; --accent-bg:#2c241d }
+[data-pal="b"][data-theme="dark"]{ --accent:#cf7266; --accent-deep:#e09186; --accent-bg:#2f201e }
 [data-pal="c"][data-theme="dark"]{
-  --paper:#171a1d; --card:#1f2429; --ink:#e5e8ea; --soft:#a9b3b9; --muted:#859097;
-  --line:#2f353a; --line-strong:#3f474d;
-  --accent:#7fa3bd; --accent-deep:#a2c1d6; --accent-bg:#232e37;
+  --paper:#13171a; --card:#1a2025; --panel:#161c20;
+  --ink:#e2e6e9; --soft:#a7b2b9; --muted:#828e95;
+  --line:rgba(226,230,233,.10); --line-strong:rgba(226,230,233,.20);
+  --accent:#7ea3be; --accent-deep:#a1c0d6; --accent-bg:#1e2a33;
 }
 [data-pal="d"][data-theme="dark"]{
-  --paper:#161a17; --card:#1e241f; --ink:#e5eae3; --soft:#a8b4a7; --muted:#859185;
-  --line:#2f352e; --line-strong:#404840;
-  --accent:#86a98d; --accent-deep:#a6c3ab; --accent-bg:#243027;
+  --paper:#131714; --card:#1a201b; --panel:#161c17;
+  --ink:#e3e8e1; --soft:#a6b2a4; --muted:#828f81;
+  --line:rgba(227,232,225,.10); --line-strong:rgba(227,232,225,.20);
+  --accent:#84a88b; --accent-deep:#a6c4ab; --accent-bg:#1f2b22;
 }

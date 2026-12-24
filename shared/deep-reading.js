@@ -48,7 +48,7 @@
     booksList: null,
     bookCache: {},
     activeFocus: null, // { bookKey, bookName, chapterN, chapterLabel, paraIndex }
-    activeTab: 'probe', // 'probe' | 'echo' | 'note' | 'ai'
+    activeTab: 'gloss', // 'gloss' | 'probe' | 'echo' | 'note' | 'ai'
     aiConfig: null,
     aiConfigLoading: null,
     aiMode: 'probe',
@@ -663,19 +663,20 @@
       + '<div class="cp-grab" id="cpGrab" title="切换高度"><span></span></div>'
       + '<div class="cp-head">'
       + '  <div class="cp-title-wrap">'
-      + '    <div class="cp-title" id="cpTitle">思考与笔记</div>'
-      + '    <div class="cp-sub" id="cpSub">轻点正文任意段落切换当前经文</div>'
+      + '    <div class="cp-title" id="cpTitle">案头边批</div>'
+      + '    <div class="cp-sub" id="cpSub">轻点左侧段落联动批注与伴读</div>'
       + '  </div>'
       + '  <div class="cp-head-acts">'
       + '    <button type="button" class="cp-icon-btn" id="cpSnapBtn" style="display:none">全屏</button>'
-      + '    <button type="button" class="cp-icon-btn" id="cpCloseBtn" aria-label="收起">收起</button>'
+      + '    <button type="button" class="cp-icon-btn" id="cpCloseBtn" aria-label="收起边批">收起</button>'
       + '  </div>'
       + '</div>'
-      + '<div class="cp-tabs" role="tablist">'
-      + '  <button type="button" class="cp-tab active" data-cp-tab="probe" role="tab">思考题</button>'
-      + '  <button type="button" class="cp-tab" data-cp-tab="echo" role="tab">相关原文</button>'
-      + '  <button type="button" class="cp-tab" data-cp-tab="note" role="tab">写笔记</button>'
-      + '  <button type="button" class="cp-tab" data-cp-tab="ai" role="tab">AI 伴读</button>'
+      + '<div class="cp-tabs cp-tabs--5" role="tablist">'
+      + '  <button type="button" class="cp-tab active" data-cp-tab="gloss" role="tab">译注</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="ai" role="tab">伴读</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="probe" role="tab">思考</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="note" role="tab">笔记</button>'
+      + '  <button type="button" class="cp-tab" data-cp-tab="echo" role="tab">对照</button>'
       + '</div>'
       + '<div class="cp-body" id="cpBody"></div>';
 
@@ -787,7 +788,8 @@
     state.sidebarTouchedInAutoPanel = false;
   }
 
-  function setCompanionOpen(open) {
+  function setCompanionOpen(open, opts) {
+    opts = opts || {};
     var next = !!open;
     if (!next) stopAi();
     if (next) {
@@ -798,6 +800,14 @@
       closeCompare();
     }
     document.body.classList.toggle('companion-open', state.companionOpen);
+    var toggleBtn = $('companionToggleBtn');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('is-open', state.companionOpen);
+      toggleBtn.setAttribute('aria-pressed', state.companionOpen ? 'true' : 'false');
+    }
+    if (opts.persist && !isMobile()) {
+      try { localStorage.setItem('guoxue_cp_pref', next ? 'open' : 'closed'); } catch (e) {}
+    }
     var snapBtn = $('cpSnapBtn');
     if (snapBtn) snapBtn.style.display = isMobile() ? 'inline-flex' : 'none';
     if (!state.companionOpen) {
@@ -1383,11 +1393,81 @@
       tabs[i].classList.toggle('active', tabs[i].getAttribute('data-cp-tab') === state.activeTab);
     }
 
-    if (state.activeTab === 'probe') renderProbeTab(body, ctx);
+    if (state.activeTab === 'gloss') renderGlossTab(body, ctx);
+    else if (state.activeTab === 'probe') renderProbeTab(body, ctx);
     else if (state.activeTab === 'echo') renderEchoTab(body, ctx);
     else if (state.activeTab === 'ai') renderAiTab(body, ctx);
     else renderNoteTab(body, ctx);
     body.scrollTop = 0;
+  }
+
+  function renderGlossTab(body, ctx) {
+    var reader = window.GuoxueReader;
+    var data = reader && reader.getData ? reader.getData() : null;
+    var ch = data && data.chapters ? data.chapters[ctx.chapterN - 1] : null;
+    var totalParas = (ch && Array.isArray(ch.paras)) ? ch.paras.length : 1;
+    var panels = (ch && ch.panels && typeof ch.panels === 'object') ? ch.panels : {};
+
+    var html = '<div class="cp-quote">' + esc(ctx.text || '（本段暂无原文）') + '</div>';
+
+    if (ctx.translation) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>本段译文</span></div>'
+        + '<p class="cp-prose">' + esc(ctx.translation) + '</p></div>';
+    } else if (Array.isArray(panels.yi) && panels.yi.length) {
+      var yiList = panels.yi.slice(0, 6).map(function (it) {
+        if (!it || typeof it !== 'object') return '';
+        return '<div class="cp-gloss-row">'
+          + (it.src ? '<div class="cp-gloss-src">' + esc(stripHtmlStr(it.src)) + '</div>' : '')
+          + (it.tr ? '<div class="cp-gloss-tr">' + esc(stripHtmlStr(it.tr)) + '</div>' : '')
+          + '</div>';
+      }).join('');
+      if (yiList) {
+        html += '<div class="cp-sec"><div class="cp-sec-h"><span>本章译文</span></div>' + yiList + '</div>';
+      }
+    }
+
+    if (ctx.insight) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>本段要义</span></div>'
+        + '<p class="cp-prose">' + esc(ctx.insight) + '</p></div>';
+    }
+
+    if (ctx.notes) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>随句注释</span></div>'
+        + '<p class="cp-prose">' + esc(ctx.notes) + '</p></div>';
+    } else if (Array.isArray(panels.zhu) && panels.zhu.length) {
+      var zhuList = panels.zhu.slice(0, 8).map(function (z) {
+        if (!z || typeof z !== 'object') return '';
+        return '<div class="cp-zhu-item"><b>' + esc(stripHtmlStr(z.term || '')) + '</b>：' + esc(stripHtmlStr(z.text || '')) + '</div>';
+      }).join('');
+      if (zhuList) {
+        html += '<div class="cp-sec"><div class="cp-sec-h"><span>本章注释</span></div>' + zhuList + '</div>';
+      }
+    }
+
+    if (!ctx.insight && !ctx.translation && panels.chuan && Array.isArray(panels.chuan.paras) && panels.chuan.paras.length) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>章旨串讲</span></div>'
+        + '<p class="cp-prose">' + esc(stripHtmlStr(panels.chuan.paras[0])) + '</p></div>';
+    } else if (Array.isArray(panels.dao) && panels.dao.length) {
+      html += '<div class="cp-sec"><div class="cp-sec-h"><span>导读提示</span></div>'
+        + '<p class="cp-prose">' + esc(stripHtmlStr(panels.dao[0])) + '</p></div>';
+    }
+
+    var aiMsgs = getAiMessages(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
+    var aiLabel = aiMsgs.length ? ('续聊 AI 伴读（' + aiMsgs.length + '）→') : 'AI 伴读此句 →';
+    html += '<div class="cp-gloss-actions">'
+      + '<button type="button" class="btn cp-btn-primary" data-cp-jump="ai">' + esc(aiLabel) + '</button>'
+      + '<button type="button" class="btn ghost" data-cp-jump="note">写下笔记</button>'
+      + '</div>';
+
+    if (totalParas > 1) {
+      html += '<div class="cp-para-nav">'
+        + '<button type="button" class="cp-para-btn" data-cp-para-step="-1"' + (ctx.paraIndex <= 0 ? ' disabled' : '') + '>← 上一段</button>'
+        + '<span class="cp-para-cnt">' + (ctx.paraIndex + 1) + ' / ' + totalParas + '</span>'
+        + '<button type="button" class="cp-para-btn" data-cp-para-step="1"' + (ctx.paraIndex >= totalParas - 1 ? ' disabled' : '') + '>下一段 →</button>'
+        + '</div>';
+    }
+
+    body.innerHTML = html;
   }
 
   function renderProbeTab(body, ctx) {
@@ -2413,7 +2493,13 @@
       if (document.body.classList.contains('compare-open')) closeCompare();
       else setCompanionOpen(false);
     });
-    if ($('cpCloseBtn')) $('cpCloseBtn').addEventListener('click', function () { setCompanionOpen(false); });
+    if ($('cpCloseBtn')) $('cpCloseBtn').addEventListener('click', function () { setCompanionOpen(false, { persist: true }); });
+    var topCpBtn = $('companionToggleBtn');
+    if (topCpBtn) topCpBtn.addEventListener('click', function () {
+      var next = !state.companionOpen;
+      setCompanionOpen(next, { persist: true });
+      if (next) renderCompanion();
+    });
     if ($('cpSnapBtn')) $('cpSnapBtn').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
     if ($('cpGrab')) $('cpGrab').addEventListener('click', function () { setSheetFull(!state.sheetFull); });
     document.addEventListener('fullscreenchange', syncSheetWithNativeFullscreen);
@@ -2430,6 +2516,22 @@
 
       cpPanel.addEventListener('click', function (e) {
         var t = e.target;
+        var jump = t.closest('[data-cp-jump]');
+        if (jump) {
+          stopAi();
+          state.activeTab = jump.getAttribute('data-cp-jump');
+          renderCompanion();
+          return;
+        }
+        var pStep = t.closest('[data-cp-para-step]');
+        if (pStep && !pStep.disabled) {
+          var ctxStep = getFocusedContext();
+          if (ctxStep) {
+            var delta = Number(pStep.getAttribute('data-cp-para-step')) || 0;
+            focusParagraph(ctxStep.bookKey, ctxStep.chapterN, Math.max(0, ctxStep.paraIndex + delta), { scroll: true, tab: 'gloss' });
+          }
+          return;
+        }
         var tab = t.closest('[data-cp-tab]');
         if (tab) {
           stopAi();
@@ -3091,26 +3193,33 @@
 
   // ----------------------------------------- 首页入口（我的笔记 / 伴读记录） ---
   function mountHomeFeatures() {
+    var navLinks = document.querySelector('.nav .nav-links');
     var navRight = document.querySelector('.nav .nav-right');
-    if (navRight && !$('homeCardBoxBtn')) {
+    var host = navLinks || navRight;
+    var isLinkBar = !!navLinks;
+    if (host && !$('homeCardBoxBtn')) {
       var cardBtn = document.createElement('button');
-      cardBtn.className = 'icon-btn';
+      cardBtn.className = isLinkBar ? 'nav-link' : 'icon-btn';
       cardBtn.id = 'homeCardBoxBtn';
       cardBtn.type = 'button';
       cardBtn.innerHTML = '我的笔记<span data-card-count></span>';
       cardBtn.addEventListener('click', function () { openMyNotes(); });
-      navRight.insertBefore(cardBtn, navRight.firstChild);
+      if (isLinkBar) host.appendChild(cardBtn);
+      else host.insertBefore(cardBtn, host.firstChild);
     }
-    if (navRight && !$('homeAiHistoryBtn')) {
+    if (host && !$('homeAiHistoryBtn')) {
       var aiBtn = document.createElement('button');
-      aiBtn.className = 'icon-btn';
+      aiBtn.className = isLinkBar ? 'nav-link' : 'icon-btn';
       aiBtn.id = 'homeAiHistoryBtn';
       aiBtn.type = 'button';
       aiBtn.textContent = '伴读记录';
       aiBtn.addEventListener('click', function () { openAiHistoryModal(); });
-      var afterNode = $('homeCardBoxBtn');
-      if (afterNode && afterNode.nextSibling) navRight.insertBefore(aiBtn, afterNode.nextSibling);
-      else navRight.insertBefore(aiBtn, navRight.firstChild);
+      if (isLinkBar) host.appendChild(aiBtn);
+      else {
+        var afterNode = $('homeCardBoxBtn');
+        if (afterNode && afterNode.nextSibling) host.insertBefore(aiBtn, afterNode.nextSibling);
+        else host.insertBefore(aiBtn, host.firstChild);
+      }
     }
     try { document.dispatchEvent(new CustomEvent('guoxue:home-nav-ready')); } catch (e) {}
     updateNoteCountBadges();
@@ -3207,8 +3316,17 @@
           chapterLabel: (d.chapterData && (d.chapterData.label || d.chapterData.title)) || ('第' + d.chapter + '章'),
           paraIndex: 0,
         };
-        if (state.companionOpen) renderCompanion();
       }
+      // 宽屏双栏沉浸阅读：进入章节时默认展开右侧宣纸边批栏（除非用户显式收起）
+      if (!isMobile() && window.innerWidth >= 1200 && !state.companionOpen && !state.compareTarget) {
+        var cpPref = null;
+        try { cpPref = localStorage.getItem('guoxue_cp_pref'); } catch (err) {}
+        if (cpPref !== 'closed') setCompanionOpen(true);
+      }
+      if (state.companionOpen) renderCompanion();
+    } else if (d.view === 'cover' && state.companionOpen && !isMobile()) {
+      // 封面保持开阔仪式感，不覆盖右侧边批
+      setCompanionOpen(false);
     }
   });
 

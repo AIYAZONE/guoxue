@@ -1014,3 +1014,15 @@
   .acct-plan-stats .acct-stat:last-child{border-bottom:0}
   .acct-redeem-row{flex-direction:column;align-items:stretch}
 }
+
+/* ── 东方典雅书局风 · 个人中心精修层 ── */
+.acct-nav{background:color-mix(in srgb,var(--paper) 94%,transparent);border-bottom:1px solid var(--border)}
+.acct-brand{font-family:var(--font-display);font-weight:600;letter-spacing:.1em}
+.acct-hero,.acct-sec{box-shadow:none;background:var(--surface);border-color:var(--border);border-radius:var(--r-card)}
+.acct-page-h1,.acct-sec-t,.acct-hero-title,.acct-acc-title,.acct-title{font-family:var(--font-reading);letter-spacing:.03em}
+.acct-seal{border-radius:var(--r-seal);font-family:var(--font-display)}
+.acct-seal.lg{border-radius:4px}
+.acct-stat-val{font-family:var(--font-reading)}
+.acct-nav-btn{border-radius:var(--r-sm);font-family:var(--font-ui)}
+.acct-pal-menu{box-shadow:var(--shadow-popover);border-color:var(--border-strong);border-radius:var(--r-md)}
+

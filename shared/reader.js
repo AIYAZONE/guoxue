@@ -163,13 +163,14 @@
       + '      <button class="btn ghost nav-btn" id="studyBtn" title="研读专区">研读</button>'
       + '      <button class="btn nav-btn" id="todayBtn" title="跳到今日共读">今日</button>'
       + '      <span class="top-sep" aria-hidden="true"></span>'
+      + '      <button class="btn ghost" id="companionToggleBtn" type="button" title="展开或收起右侧边批与伴读" aria-pressed="false">边批</button>'
       + '      <button class="btn ghost" id="focusBtn" type="button" title="沉浸阅读（Esc 退出）" aria-pressed="false">沉浸</button>'
       + '      <details class="pal-pick" id="palPickTop">'
       + '        <summary class="btn ghost" id="palBtnTop" title="主题配色"><span class="pal-dot" aria-hidden="true"></span>配色</summary>'
       + '        <div class="pal-menu" id="palMenuTop" role="menu"></div>'
       + '      </details>'
       + '      <button class="btn ghost" id="themeBtn" type="button" title="夜览开关" aria-pressed="false">夜览</button>'
-      + '      <button class="btn ghost" id="toolsBtn" title="工具箱（笔记·设置）">工具箱</button>'
+      + '      <button class="btn ghost" id="toolsBtn" title="设置与更多工具">设置</button>'
       + '    </div>'
       + '  </div></header>'
       + '  <div class="readbar" id="readbar"></div>'
@@ -1520,7 +1521,8 @@
         applyPaged();
         applyPy();
         applyFocus();
-        setSidebarCollapsed(lsGet(LS_SB) === '1', { persist: false });
+        var savedSb = lsGet(LS_SB);
+        setSidebarCollapsed(savedSb !== '0', { persist: false });
         refreshTocDates();
         buildSearchIndex();
         bind();

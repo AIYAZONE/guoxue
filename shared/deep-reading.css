@@ -1462,3 +1462,129 @@ body.compare-open .compare-pane{display:flex;flex-direction:column}
   .cp-tab{min-height:30px;padding:4px 8px}
   .cp-body{padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px))}
 }
+
+/* ================================================================
+   东方典雅书局风 · 宣纸边批栏 / 译注 / 伴读 / 全局弹层精修层
+   ================================================================ */
+.companion-panel{
+  background:var(--panel);
+  color:var(--ink);
+  font-family:var(--font-ui);
+}
+.cp-head{
+  padding:12px 18px;
+  border-bottom:1px solid var(--line);
+  background:var(--panel);
+}
+.cp-title{
+  font-family:var(--font-reading);
+  font-size:15.5px;
+  font-weight:600;
+  letter-spacing:.02em;
+}
+.cp-sub{font-family:var(--font-ui);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.cp-icon-btn{
+  font-family:var(--font-ui);font-size:12px;min-height:30px;padding:0 10px;
+  border:1px solid var(--line-strong);border-radius:6px;background:transparent;color:var(--soft);
+}
+.cp-icon-btn:hover{border-color:var(--accent);color:var(--accent-deep);background:var(--accent-bg)}
+
+.cp-tabs,.cp-tabs--5{
+  display:flex;align-items:center;gap:0;
+  padding:0 14px;
+  border-bottom:1px solid var(--line);
+  background:var(--panel);
+}
+.cp-tabs--5 .cp-tab{flex:1 1 0}
+.cp-tab{
+  font-family:var(--font-ui);font-size:13px;font-weight:400;
+  min-height:40px;padding:8px 4px;border:0;border-bottom:2px solid transparent;
+  border-radius:0;background:transparent;color:var(--muted);
+  transition:color .15s,border-color .15s;
+}
+.cp-tab:hover{color:var(--ink)}
+.cp-tab.active{
+  background:transparent;border:0;border-bottom:2px solid var(--accent);
+  color:var(--accent-deep);font-weight:600;
+}
+
+.cp-body{padding:18px 20px 28px}
+.cp-quote{
+  font-family:var(--font-reading);
+  font-size:15.5px;line-height:1.8;color:var(--ink);
+  padding:12px 0 14px;
+  background:transparent;
+  border:0;border-bottom:1px solid var(--line);
+  border-radius:0;margin-bottom:18px;
+}
+.cp-sec{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.cp-sec-h{font-family:var(--font-ui);font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;margin-bottom:10px}
+.cp-prose{font-family:var(--font-reading);font-size:14.5px;line-height:1.88;color:var(--soft);text-align:justify}
+.cp-gloss-row{padding:8px 0;border-bottom:1px solid var(--line)}
+.cp-gloss-row:last-child{border-bottom:0;padding-bottom:0}
+.cp-gloss-src{font-family:var(--font-reading);font-size:13.5px;color:var(--ink);line-height:1.65;margin-bottom:3px;font-weight:500}
+.cp-gloss-tr{font-family:var(--font-reading);font-size:13.5px;color:var(--soft);line-height:1.75}
+.cp-zhu-item{font-family:var(--font-reading);font-size:13.5px;line-height:1.78;color:var(--soft);margin-bottom:8px}
+.cp-zhu-item:last-child{margin-bottom:0}
+.cp-zhu-item b{color:var(--ink);font-weight:600}
+.cp-gloss-actions{
+  display:flex;align-items:center;gap:8px;margin-top:14px;
+}
+.cp-gloss-actions .btn{min-height:38px;font-size:13px;font-family:var(--font-ui)}
+.cp-gloss-actions .cp-btn-primary{flex:1 1 auto;background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cp-gloss-actions .cp-btn-primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
+.cp-para-nav{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  margin-top:18px;padding-top:14px;border-top:1px solid var(--line);
+  font-family:var(--font-ui);
+}
+.cp-para-btn{
+  font-family:var(--font-ui);font-size:12.5px;color:var(--soft);
+  background:none;border:0;padding:4px 0;cursor:pointer;
+}
+.cp-para-btn:hover:not(:disabled){color:var(--accent-deep)}
+.cp-para-btn:disabled{opacity:.35;cursor:not-allowed}
+.cp-para-cnt{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.cp-textarea,.cp-input{
+  font-family:var(--font-ui);background:var(--card);border-color:var(--line-strong);border-radius:6px;
+}
+.cp-question{background:var(--card);border:1px solid var(--line);border-radius:6px;font-family:var(--font-reading)}
+.cp-ai-quick-btn{border-style:solid;border-color:var(--line-strong);background:var(--card);font-family:var(--font-ui)}
+.cp-ai-mode{background:var(--card);border-color:var(--line);border-radius:6px}
+.cp-ai-mode.active{background:var(--accent-bg);border-color:var(--accent)}
+
+/* 段落去框精修：实细线分隔，极轻留痕 */
+.ch-map{border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-family:var(--font-ui)}
+.para-inline-bar{border-top:1px solid var(--line);font-family:var(--font-ui)}
+.reading-paragraph.has-ai-chat::before{width:2px;background:var(--accent);opacity:.42}
+.reading-paragraph.is-focused{background:color-mix(in srgb,var(--panel) 72%,transparent)}
+.reading-paragraph.is-focused::before{
+  content:"";position:absolute;left:1px;top:8px;bottom:8px;width:2px;border-radius:1px;
+  background:var(--accent);opacity:.9;pointer-events:none;
+}
+
+/* 全局弹层：宣纸绵纸 + 锐利细线 */
+.deep-modal{background:var(--card);border-color:var(--line-strong);border-radius:12px;font-family:var(--font-ui)}
+.dm-head{background:var(--card);border-bottom:1px solid var(--line)}
+.dm-tab{font-family:var(--font-reading);letter-spacing:.03em}
+.dm-sync-strip,.dm-toolbar{border-bottom:1px solid var(--line)}
+.dm-more-menu{background:var(--card);border-color:var(--line-strong);border-radius:8px;box-shadow:var(--shadow-popover)}
+.echo-item,.note-card,.cm-card,.ah-card{border-color:var(--line);border-radius:8px;background:var(--paper)}
+.ah-quote,.echo-src,.note-quote{font-family:var(--font-reading)}
+
+/* 宽屏双栏比例优化：留出舒展边批宽度 */
+@media (min-width:1200px){
+  body.companion-open .layout{max-width:none}
+  body.companion-open .content{flex:1 1 auto;min-width:0}
+  body.companion-open .companion-panel{
+    flex:0 0 var(--cp-w,420px);
+    width:var(--cp-w,420px);
+    border-left:1px solid var(--line);
+  }
+}
+@media (max-width:640px){
+  .cp-tabs,.cp-tabs--5{padding:0 6px}
+  .cp-tab{font-size:12.5px;min-height:38px}
+}
+
