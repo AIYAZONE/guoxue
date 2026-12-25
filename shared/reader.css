@@ -1132,21 +1132,13 @@ body.immersive .deep-dive{margin-top:72px}
   color:var(--muted);letter-spacing:.02em;font-variant-numeric:tabular-nums;
 }
 @media (max-width:640px){
-  .ch-head{
-    grid-template-columns:auto minmax(0,1fr);
-    grid-template-areas:
-      "seal title"
-      "meta meta"
-      "acts acts";
-    gap:10px 11px;
-    padding-bottom:14px;
-    margin-bottom:18px;
-  }
+  /* 移动端沿用桌面「印章-标题-操作」三栏，分享按钮贴右缘；元信息整行置底 */
+  .ch-head{gap:8px 12px;padding-bottom:14px;margin-bottom:18px}
   .ch-head .seal-lg{min-width:30px;height:30px;padding:0 6px;font-size:15px}
   .ch-head .ch-heading,.ch-head h2{font-size:21px;line-height:1.28}
   .ch-meta-line{font-size:12px}
   .ch-meta-hint{display:none}
-  .ch-head-acts{justify-self:start;gap:8px;margin-top:2px}
+  .ch-head-acts{gap:8px}
   .share-btn,.listen-btn{height:34px;padding:0 14px;font-size:12.5px}
 }
 
