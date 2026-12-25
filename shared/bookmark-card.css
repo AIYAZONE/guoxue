@@ -138,7 +138,11 @@
   padding-top:4px;
 }
 .bm-acts.has-share{
-  grid-template-columns:1fr 1fr 1.6fr;
+  /* 两个次要按钮按内容宽度自适应，主按钮吃掉剩余空间，避免文字被压折行 */
+  grid-template-columns:auto auto minmax(0,1fr);
+}
+.bm-acts.has-share .bm-btn.ghost{
+  padding:0 13px;
 }
 .bm-btn{
   height:42px;
@@ -148,6 +152,7 @@
   font-size:14px;
   font-weight:500;
   cursor:pointer;
+  white-space:nowrap;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -185,5 +190,15 @@
   }
   .bm-canvas{
     max-height:42vh;
+  }
+}
+
+/* 极窄屏：三个按钮横排放不下时，主按钮独占一行，避免任何文字被挤压折行 */
+@media (max-width:380px){
+  .bm-acts.has-share{
+    grid-template-columns:1fr 1fr;
+  }
+  .bm-acts.has-share .bm-btn.primary{
+    grid-column:1 / -1;
   }
 }

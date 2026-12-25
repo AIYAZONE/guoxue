@@ -49,7 +49,7 @@ SHELL = '''<!DOCTYPE html>
 <link rel="stylesheet" href="/shared/deep-reading.css?v=23">
 <link rel="stylesheet" href="/shared/account.css?v=12">
 <link rel="stylesheet" href="/shared/audio-player.css?v=1">
-<link rel="stylesheet" href="/shared/bookmark-card.css?v=2">
+<link rel="stylesheet" href="/shared/bookmark-card.css?v=3">
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js" defer></script>
