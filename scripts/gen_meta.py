@@ -53,7 +53,7 @@ SHELL = '''<!DOCTYPE html>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js?v=2" defer></script>
 <script src="/shared/bookmark-card.js?v=4" defer></script>
-<script src="/shared/reader.js?v=44" defer></script>
+<script src="/shared/reader.js?v=45" defer></script>
 <script src="/shared/deep-reading.js?v=22" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
 <script src="/shared/account.js?v=14" defer></script>
