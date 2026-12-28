@@ -1,6 +1,6 @@
 /* 国学经典共读 · Service Worker
    策略：外壳预缓存；页面与数据网络优先（改版即时可见）；静态资源缓存优先 + 后台更新 */
-var VERSION = 'guoxue-v97';
+var VERSION = 'guoxue-v98';
 
 var SHELL = [
   '/',
@@ -13,12 +13,12 @@ var SHELL = [
   '/shared/reader.css?v=54',
   '/shared/palette.css?v=8',
   '/shared/tokens.css?v=3',
-  '/shared/site-shell.css?v=4',
+  '/shared/site-shell.css?v=5',
   '/shared/topics.css?v=4',
-  '/shared/topics.js?v=3',
+  '/shared/topics.js?v=4',
   '/shared/routes.css?v=2',
   '/shared/me.css?v=6',
-  '/shared/me.js?v=7',
+  '/shared/me.js?v=8',
   '/shared/learning-routes.js?v=5',
   '/shared/bookmark-card.css?v=4',
   '/shared/bookmark-card.js?v=4',
@@ -31,8 +31,8 @@ var SHELL = [
   '/shared/pwa.js?v=2',
   '/shared/reader.js?v=45',
   '/shared/deep-reading.css?v=24',
-  '/shared/deep-reading.js?v=24',
-  '/shared/kb-export.js?v=1',
+  '/shared/deep-reading.js?v=25',
+  '/shared/kb-export.js?v=2',
   '/shared/account.css?v=14',
   '/shared/account.js?v=16',
   '/shared/reading-stats.js?v=2',
@@ -120,6 +120,11 @@ self.addEventListener('fetch', function (e) {
   var url;
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
+  // 跨书索引（轻量索引 / 按需正文 / 相关原文）：缓存优先 + 后台更新，保证离线仍可读
+  if (url.pathname === '/api/cross-index') {
+    e.respondWith(staleWhileRevalidate(req));
+    return;
+  }
   if (/^\/(api|admin)\b/.test(url.pathname) || /^\/shared\/admin\./.test(url.pathname)) return;
 
   // 页面导航：网络优先，断网时回退同地址缓存，再退回首页

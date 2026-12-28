@@ -45,6 +45,7 @@
   var state = {
     crossIndex: null,
     crossLoading: null,
+    relatedCache: {},
     booksList: null,
     bookCache: {},
     activeFocus: null, // { bookKey, bookName, chapterN, chapterLabel, paraIndex }
@@ -300,20 +301,45 @@
       .then(function (idx) {
         state.crossIndex = idx;
         if (idx && Array.isArray(idx.books)) state.booksList = idx.books;
-        try { sessionStorage.setItem('guoxue_cross_idx_cache', JSON.stringify(idx)); } catch (e) {}
+        try { sessionStorage.setItem('guoxue_cross_idx_cache_v2', JSON.stringify(idx)); } catch (e) {}
         return idx;
       })
       .catch(function () {
         try {
-          var cached = sessionStorage.getItem('guoxue_cross_idx_cache');
+          var cached = sessionStorage.getItem('guoxue_cross_idx_cache_v2');
           if (cached) {
             state.crossIndex = JSON.parse(cached);
             return state.crossIndex;
           }
         } catch (e) {}
-        return { books: [], concepts: [], passages: [] };
+        return { books: [], concepts: [], pmeta: {} };
       });
     return state.crossLoading;
+  }
+
+  // 按需取段落正文（专题页清单、跳读等）
+  function fetchPassages(ids) {
+    if (!ids || !ids.length) return Promise.resolve([]);
+    return fetch('/api/cross-index?ids=' + encodeURIComponent(ids.join(',')))
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { return (d && d.passages) || []; })
+      .catch(function () { return []; });
+  }
+
+  // 服务端计算跨书相关段落（替代前端全量扫描），带内存缓存
+  function fetchRelated(pid, queryText) {
+    var q = String(queryText || '').trim();
+    var key = pid + '\u0000' + q;
+    if (state.relatedCache[key]) return Promise.resolve(state.relatedCache[key]);
+    var url = '/api/cross-index?related=' + encodeURIComponent(pid) + (q ? '&q=' + encodeURIComponent(q) : '');
+    return fetch(url)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) {
+        var list = (d && d.related) || [];
+        state.relatedCache[key] = list;
+        return list;
+      })
+      .catch(function () { return []; });
   }
 
   function fetchBookData(bookKey) {
@@ -353,73 +379,42 @@
   }
 
   // ------------------------------------------------ 动态跨书关联推荐 ------
-  function findRelatedPassages(bookKey, chN, paraIdx, queryText) {
-    if (!state.crossIndex || !state.crossIndex.passages) return [];
-    var targetId = anchorKey(bookKey, chN, paraIdx);
-    var passages = state.crossIndex.passages;
-    var cur = null;
-    for (var i = 0; i < passages.length; i++) {
-      if (passages[i].id === targetId) { cur = passages[i]; break; }
+  function conceptById(cid) {
+    var list = (state.crossIndex && state.crossIndex.concepts) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === cid) return list[i];
     }
-    var concepts = cur ? cur.concepts : [];
-    var curText = cur ? (cur.text + ' ' + cur.insight) : (queryText || '');
-    var q = (queryText || '').trim();
+    return null;
+  }
 
-    var scored = [];
-    for (var j = 0; j < passages.length; j++) {
-      var p = passages[j];
-      if (p.id === targetId) continue;
+  // 段落 → 母题（服务端下发的反向映射，避免逐段全量扫描）
+  function conceptsOf(pid) {
+    var pm = state.crossIndex && state.crossIndex.pmeta;
+    return (pm && pm[pid]) || [];
+  }
 
-      if (q) {
-        var hay = p.text + ' ' + p.translation + ' ' + p.insight + ' ' + p.bookName + ' ' + p.chapterLabel;
-        if (hay.indexOf(q) < 0) continue;
-        scored.push({ p: p, score: p.bookKey !== bookKey ? 10 : 6, shared: p.concepts });
-        continue;
+  // 入口角标：依据反向映射估算相关条目数（真实清单在「相关原文」按需拉取）
+  function relatedCountFor(pid) {
+    var cids = conceptsOf(pid);
+    if (!cids.length) return 0;
+    var seen = {}, n = 0;
+    for (var i = 0; i < cids.length; i++) {
+      var c = conceptById(cids[i]);
+      if (!c) continue;
+      var pids = c.passageIds || [];
+      for (var j = 0; j < pids.length; j++) {
+        var op = pids[j];
+        if (op === pid || seen[op]) continue;
+        seen[op] = 1;
+        n++;
       }
-
-      var shared = [];
-      for (var k = 0; k < concepts.length; k++) {
-        if (p.concepts.indexOf(concepts[k]) >= 0) shared.push(concepts[k]);
-      }
-
-      // 即使新书或某段未命中预设主题，也检查常见二字义理词共现
-      var termScore = 0;
-      var keywords = ['知止', '修身', '诚意', '慎独', '中和', '正心', '格物', '致知', '义利', '刚柔', '用势', '识人', '神骨', '气色', '谦', '讷言', '释怨', '道德', '仁义', '知足', '无为', '自然'];
-      for (var b = 0; b < keywords.length; b++) {
-        if (curText.indexOf(keywords[b]) >= 0 && (p.text + p.insight).indexOf(keywords[b]) >= 0) {
-          termScore += 3;
-        }
-      }
-
-      if (!shared.length && termScore === 0) continue;
-
-      var score = shared.length * 4 + termScore;
-      if (p.bookKey !== bookKey) score += 5;
-      if (p.insight) score += 1;
-      scored.push({ p: p, score: score, shared: shared });
     }
-
-    scored.sort(function (a, b) { return b.score - a.score; });
-
-    var out = [];
-    var perBook = {};
-    for (var m = 0; m < scored.length && out.length < 10; m++) {
-      var item = scored[m];
-      if (!q) {
-        perBook[item.p.bookKey] = (perBook[item.p.bookKey] || 0) + 1;
-        if (perBook[item.p.bookKey] > 2) continue;
-      }
-      out.push(item);
-    }
-    return out;
+    return Math.min(n, 10);
   }
 
   function themeNameById(cid) {
-    if (!state.crossIndex || !state.crossIndex.concepts) return cid;
-    for (var i = 0; i < state.crossIndex.concepts.length; i++) {
-      if (state.crossIndex.concepts[i].id === cid) return state.crossIndex.concepts[i].name;
-    }
-    return cid;
+    var c = conceptById(cid);
+    return c ? c.name : cid;
   }
 
   // ----------------------------------------- 章首导读（默认折叠收起） ----
@@ -494,7 +489,7 @@
       } else if (markEl) {
         markEl.remove();
       }
-      var relatedCount = state.crossIndex ? findRelatedPassages(bookKey, chData.n, idx).length : 0;
+      var relatedCount = state.crossIndex ? relatedCountFor(anchorKey(bookKey, chData.n, idx)) : 0;
 
       // 移除旧版常驻 footer（若存在）
       var oldFoot = pEl.querySelector('.para-footer');
@@ -1157,17 +1152,6 @@
     var history = fullHistory.slice(-8).map(function (item) {
       return { role: item.role, content: item.content };
     }); // 仅给模型做上下文，完整对话仍保留
-    var related = findRelatedPassages(ctx.bookKey, ctx.chapterN, ctx.paraIndex, '');
-    var relatedPassages = [];
-    for (var i = 0; i < related.length; i++) {
-      var p = related[i].p || {};
-      relatedPassages.push({
-        bookName: p.bookName || '',
-        chapterLabel: p.chapterLabel || '',
-        text: stripHtmlStr(p.text || ''),
-        translation: stripHtmlStr(p.translation || ''),
-      });
-    }
 
     var payload = {
       mode: activeMode,
@@ -1176,7 +1160,7 @@
       paraText: ctx.text,
       translation: ctx.translation,
       insight: ctx.insight,
-      relatedPassages: relatedPassages,
+      relatedPassages: [],
       userMessage: promptMessage,
       history: history,
     };
@@ -1283,7 +1267,22 @@
       ? window.GuoxueAccount.getAccessToken()
       : Promise.resolve('');
 
-    tokenPromise.then(function (token) {
+    // 跨书相关段落由服务端按需计算，注入系统提示词
+    var relatedPromise = state.crossIndex
+      ? fetchRelated(k, '')
+      : fetchCrossIndex().then(function () { return fetchRelated(k, ''); });
+
+    Promise.all([tokenPromise, relatedPromise]).then(function (arr) {
+      var token = arr[0];
+      var related = arr[1] || [];
+      payload.relatedPassages = related.map(function (p) {
+        return {
+          bookName: p.bookName || '',
+          chapterLabel: p.chapterLabel || '',
+          text: stripHtmlStr(p.text || ''),
+          translation: stripHtmlStr(p.translation || ''),
+        };
+      });
       var headers = { 'Content-Type': 'application/json' };
       if (token) headers.Authorization = 'Bearer ' + token;
       return fetch('/api/socratic', {
@@ -1534,28 +1533,29 @@
       return;
     }
 
+    var pid = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
     var searchQ = state.echoQuery || '';
-    var matches = findRelatedPassages(ctx.bookKey, ctx.chapterN, ctx.paraIndex, searchQ);
-    var curPassage = state.crossIndex.passages.filter(function (p) {
-      return p.id === anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex);
-    })[0];
-    var conceptLine = curPassage && curPassage.concepts.length
-      ? curPassage.concepts.map(themeNameById).join(' · ')
-      : '全书检索';
+    var cids = conceptsOf(pid);
+    var conceptLine = cids.length ? cids.map(themeNameById).join(' · ') : '全书检索';
 
-    var html = '<div class="cp-sec" style="padding-bottom:10px;margin-bottom:10px">'
+    body.innerHTML = '<div class="cp-sec" style="padding-bottom:10px;margin-bottom:10px">'
       + '<div class="cp-sec-h"><span>跨书相关原文</span><span style="font-weight:400;color:var(--muted)">' + esc(conceptLine) + '</span></div>'
       + '<input type="search" class="cp-input" id="cpEchoSearch" value="' + esc(searchQ) + '" placeholder="在全部书目中搜索原句、主题或词句…">'
-      + '</div>';
+      + '</div>'
+      + '<div id="cpEchoList"><p class="cp-prose" style="color:var(--muted)">正在检索相关原文…</p></div>';
 
-    if (!matches.length) {
-      state.lastEchoItems = [];
-      html += '<p class="cp-prose" style="color:var(--muted)">暂无直接匹配的其他书句段，可尝试在上方输入关键词（如「止」「诚」「心」「德」）检索全站经典。</p>';
-    } else {
-      state.lastEchoItems = matches.map(function (m) {
-        var p = m.p;
-        var reasonTxt = m.shared && m.shared.length
-          ? '共有主题：' + m.shared.map(themeNameById).join(' · ')
+    var listEl = body.querySelector('#cpEchoList');
+    var seq = (state._echoSeq = (state._echoSeq || 0) + 1);
+    fetchRelated(pid, searchQ).then(function (matches) {
+      if (seq !== state._echoSeq || !listEl || !listEl.isConnected) return;
+      if (!matches.length) {
+        state.lastEchoItems = [];
+        listEl.innerHTML = '<p class="cp-prose" style="color:var(--muted)">暂无直接匹配的其他书句段，可尝试在上方输入关键词（如「止」「诚」「心」「德」）检索全站经典。</p>';
+        return;
+      }
+      state.lastEchoItems = matches.map(function (p) {
+        var reasonTxt = p.shared && p.shared.length
+          ? '共有主题：' + p.shared.map(themeNameById).join(' · ')
           : (searchQ ? '关键词检索：' + searchQ : '相关义理互参');
         return {
           bookKey: p.bookKey,
@@ -1566,9 +1566,8 @@
           reason: reasonTxt,
         };
       });
-      html += matches.map(function (m, idx) {
-        var p = m.p;
-        var tagsTxt = m.shared && m.shared.length ? m.shared.map(themeNameById).join(' · ') : p.cat;
+      listEl.innerHTML = matches.map(function (p, idx) {
+        var tagsTxt = p.shared && p.shared.length ? p.shared.map(themeNameById).join(' · ') : p.cat;
         return '<div class="echo-item">'
           + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>' + esc(tagsTxt) + '</span></div>'
           + '<div class="echo-src">' + esc(p.text) + '</div>'
@@ -1579,9 +1578,7 @@
           + '  <button type="button" class="btn ghost" data-echo-jump="' + esc(p.bookKey) + ':' + p.chapterN + ':' + p.paraIndex + '">前往阅读</button>'
           + '</div></div>';
       }).join('');
-    }
-
-    body.innerHTML = html;
+    });
   }
 
   function renderNoteTab(body, ctx) {
@@ -1590,11 +1587,9 @@
       return c.bookKey === ctx.bookKey && c.chapterN === ctx.chapterN && c.paraIndex === ctx.paraIndex;
     });
 
-    var curPassage = state.crossIndex && state.crossIndex.passages
-      ? state.crossIndex.passages.filter(function (p) { return p.id === anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex); })[0]
-      : null;
-    var suggestedTags = curPassage && curPassage.concepts.length
-      ? curPassage.concepts.map(themeNameById).slice(0, 3)
+    var noteCids = conceptsOf(anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex));
+    var suggestedTags = noteCids.length
+      ? noteCids.map(themeNameById).slice(0, 3)
       : ['修身', '体会', '疑问'];
 
     var html = '<div class="cp-sec">'
@@ -2182,7 +2177,9 @@
       var selectedId = concepts[0] ? concepts[0].id : '';
       var bookNameMap = {};
       (idx.books || []).forEach(function (b) { bookNameMap[b.key] = b.book; });
+      var themeSeq = 0;
 
+      // 骨架渲染：母题卡片网格即时可见，经文清单按需拉取正文后填充
       function renderThemesModal() {
         var cur = concepts.filter(function (c) { return c.id === selectedId; })[0] || concepts[0];
         var grid = '<div class="concept-map-grid">' + concepts.map(function (c) {
@@ -2194,11 +2191,20 @@
             + '</button>';
         }).join('') + '</div>';
 
-        var listHtml = '';
-        if (cur) {
-          var pidSet = {};
-          (cur.passageIds || []).forEach(function (id) { pidSet[id] = true; });
-          var hits = (idx.passages || []).filter(function (p) { return pidSet[p.id]; }).slice(0, 18);
+        if (!cur) {
+          state.lastThemeItems = [];
+          $('dmBody').innerHTML = grid;
+          return;
+        }
+
+        state.lastThemeItems = [];
+        $('dmBody').innerHTML = grid + '<div id="dmThemeList"><p class="cp-prose">正在检索「' + esc(cur.name) + '」相关经文…</p></div>';
+
+        var mySeq = ++themeSeq;
+        fetchPassages((cur.passageIds || []).slice(0, 18)).then(function (hits) {
+          if (mySeq !== themeSeq) return;
+          var host = $('dmThemeList');
+          if (!host) return;
           state.lastThemeItems = hits.map(function (p) {
             return {
               bookKey: p.bookKey,
@@ -2209,7 +2215,11 @@
               reason: '主题索引：' + cur.name,
             };
           });
-          listHtml = '<div class="cp-sec"><div class="cp-sec-h"><span>「' + esc(cur.name) + '」相关经文（' + hits.length + ' 处）</span></div>'
+          if (!hits.length) {
+            host.innerHTML = '<p class="cp-prose">暂无收录经文。</p>';
+            return;
+          }
+          host.innerHTML = '<div class="cp-sec"><div class="cp-sec-h"><span>「' + esc(cur.name) + '」相关经文（' + hits.length + ' 处）</span></div>'
             + hits.map(function (p, hIdx) {
                 return '<div class="echo-item">'
                   + '<div class="echo-meta"><span class="echo-book">《' + esc(p.bookName) + '》· ' + esc(p.chapterLabel) + '</span><span>第 ' + (p.paraIndex + 1) + ' 段</span></div>'
@@ -2222,8 +2232,7 @@
                   + '</div></div>';
               }).join('')
             + '</div>';
-        }
-        $('dmBody').innerHTML = grid + listHtml;
+        });
       }
 
       renderThemesModal();

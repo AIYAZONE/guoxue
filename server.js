@@ -12,6 +12,8 @@ import {
   getAdminStatus,
   getAiConfig,
   getCrossIndex,
+  getCrossPassages,
+  getCrossRelated,
   getPublicAiLimits,
   getPublicUserEntitlements,
   getSupabaseConfig,
@@ -296,6 +298,26 @@ function getCrossIndexPayload() {
 
 app.get('/api/cross-index', (req, res) => {
   try {
+    // 按需取段落正文：/api/cross-index?ids=book:ch:para,...
+    if (req.query.ids) {
+      const ids = String(req.query.ids)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
+      res.json({ passages: getCrossPassages(ids) });
+      return;
+    }
+
+    // 服务端计算跨书相关段落：/api/cross-index?related=book:ch:para&q=关键词
+    if (req.query.related) {
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=3600');
+      res.json({ related: getCrossRelated(String(req.query.related), req.query.q || '') });
+      return;
+    }
+
     const payload = getCrossIndexPayload();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');

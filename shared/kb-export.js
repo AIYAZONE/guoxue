@@ -67,8 +67,8 @@
       if (c && c.id) conceptMap[c.id] = c;
       if (c && c.name) conceptByName[c.name] = c;
     });
-    var passageConcepts = {};
-    (idx.passages || []).forEach(function (p) { if (p && p.id) passageConcepts[p.id] = p.concepts || []; });
+    // 段落 → 母题：轻量索引以 pmeta 提供（pid → cids），无需正文
+    var passageConcepts = (idx.pmeta && typeof idx.pmeta === 'object') ? idx.pmeta : {};
 
     var bookMeta = {};
     var themeMeta = {};

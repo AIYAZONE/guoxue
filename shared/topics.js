@@ -27,10 +27,21 @@
     bookNameMap: {},
     selectedId: '',
     bookFilter: 'all',
-    showAll: false
+    showAll: false,
+    detailSeq: 0,
+    passageCache: {}
   };
 
   function $(id) { return document.getElementById(id); }
+
+  // 轻量索引不含段落正文，专题清单按 concept.passageIds 按需拉取
+  function fetchPassages(ids) {
+    if (!ids || !ids.length) return Promise.resolve([]);
+    return fetch('/api/cross-index?ids=' + encodeURIComponent(ids.join(',')))
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { return (d && d.passages) || []; })
+      .catch(function () { return []; });
+  }
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -117,7 +128,7 @@
 
     var conceptsHtml = concepts.map(function (c) {
       var active = c.id === state.selectedId;
-      var cnt = (c.passageIds || []).length;
+      var cnt = (c.count != null ? c.count : (c.passageIds || []).length);
       return '<button type="button" class="tp-item' + (active ? ' is-active' : '') + '" data-topic-id="' + esc(c.id) + '">'
         + '  <span class="tp-item-main">'
         + '    <span class="tp-item-name">' + esc(c.name) + '</span>'
@@ -136,15 +147,27 @@
   function renderDetail() {
     var root = $('topicsDetail');
     if (!root || !state.index) return;
+    var mySeq = ++state.detailSeq;
     var cur = conceptById(state.selectedId);
     if (!cur) {
       root.innerHTML = '<div class="topics-empty">暂无可展示的专题内容。</div>';
       return;
     }
+    if (state.passageCache[cur.id]) {
+      renderDetailHtml(cur, state.passageCache[cur.id]);
+      return;
+    }
+    root.innerHTML = '<div class="topics-empty">正在加载「' + esc(cur.name) + '」相关原文…</div>';
+    fetchPassages((cur.passageIds || []).slice()).then(function (hits) {
+      if (mySeq !== state.detailSeq) return;
+      state.passageCache[cur.id] = hits;
+      renderDetailHtml(cur, hits);
+    });
+  }
 
-    var pidSet = {};
-    (cur.passageIds || []).forEach(function (id) { pidSet[id] = true; });
-    var allHits = (state.index.passages || []).filter(function (p) { return !!pidSet[p.id]; });
+  function renderDetailHtml(cur, allHits) {
+    var root = $('topicsDetail');
+    if (!root) return;
 
     // 涉及书目（保持 books.json 顺序）
     var bookSet = {};

@@ -504,9 +504,9 @@
   function ensureCrossIndex() {
     if (state.crossIndex) return Promise.resolve(state.crossIndex);
     return fetch('/api/cross-index')
-      .then(function (r) { return r.ok ? r.json() : { passages: [], concepts: [] }; })
+      .then(function (r) { return r.ok ? r.json() : { books: [], concepts: [], pmeta: {} }; })
       .then(function (d) { state.crossIndex = d; return d; })
-      .catch(function () { return { passages: [], concepts: [] }; });
+      .catch(function () { return { books: [], concepts: [], pmeta: {} }; });
   }
 
   function exportKnowledgeBase(sampleOnly) {
