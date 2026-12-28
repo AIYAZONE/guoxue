@@ -1402,6 +1402,10 @@
     });
   }
 
+  // 记录上次渲染对应的「段落 + 页签」。后台事件（同步应用、数据加载等）触发的
+  // 重渲染若锚点未变，则保留当前滚动位置，避免边批内容被弹回顶部。
+  var cpRenderKey = '';
+
   function renderCompanion() {
     var body = $('cpBody');
     if (!body) return;
@@ -1419,12 +1423,18 @@
       tabs[i].classList.toggle('active', tabs[i].getAttribute('data-cp-tab') === state.activeTab);
     }
 
+    var nextKey = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex) + '\n' + state.activeTab;
+    var keepScroll = nextKey === cpRenderKey;
+    var prevScroll = body.scrollTop;
+
     if (state.activeTab === 'gloss') renderGlossTab(body, ctx);
     else if (state.activeTab === 'probe') renderProbeTab(body, ctx);
     else if (state.activeTab === 'echo') renderEchoTab(body, ctx);
     else if (state.activeTab === 'ai') renderAiTab(body, ctx);
     else renderNoteTab(body, ctx);
-    body.scrollTop = 0;
+
+    body.scrollTop = keepScroll ? prevScroll : 0;
+    cpRenderKey = nextKey;
   }
 
   function renderGlossTab(body, ctx) {

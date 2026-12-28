@@ -385,8 +385,13 @@
         if (row.deleted) return;
         if (!remoteWins) return;
         var v = row.payload && row.payload.v;
-        if (v != null) lsSetRaw('guoxue_' + row.item_key, v);
-        kinds.setting = 1; applied = true; tsSet(rk, remoteTs || nowIso());
+        // 仅在本地值确实不同时才视为「已应用」，避免 theme/pal 因缺本地时间戳
+        // 每次同步都误判远端更新，进而反复派发 guoxue:sync-applied 造成页面自刷新。
+        if (v != null && lsGet('guoxue_' + row.item_key) !== v) {
+          lsSetRaw('guoxue_' + row.item_key, v);
+          kinds.setting = 1; applied = true;
+        }
+        tsSet(rk, remoteTs || nowIso());
       }
     });
 
