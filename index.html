@@ -171,13 +171,6 @@ button{font-family:inherit}
   padding-top:14px;
   border-top:1px solid var(--line);
 }
-.daily-kicker-days{
-  margin-left:auto;
-  font-size:12px;
-  color:var(--accent-deep);
-  letter-spacing:.03em;
-  font-variant-numeric:tabular-nums;
-}
 .daily-lesson-bar{
   margin-top:16px;
   display:flex;align-items:center;flex-wrap:wrap;gap:8px;
@@ -212,6 +205,11 @@ button{font-family:inherit}
 .daily-checkin-btn.is-done{
   border-style:solid;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
   background:var(--accent-bg);color:var(--accent-deep);cursor:default;
+}
+.daily-checkin{display:inline-flex;align-items:center;gap:8px}
+.daily-checkin-days{
+  font-family:var(--font-ui);font-size:12px;color:var(--muted);
+  letter-spacing:.03em;font-variant-numeric:tabular-nums;white-space:nowrap;
 }
 .daily-drawer{
   margin-top:12px;
@@ -554,7 +552,6 @@ button{font-family:inherit}
   .daily-sec-btns .action-link{height:38px;padding:0 6px;font-size:12.5px}
   .daily-lesson-bar{gap:7px}
   .daily-kicker{gap:6px 8px;margin-bottom:14px}
-  .daily-kicker-days{margin-left:0;width:100%;margin-top:2px}
   .shelf{padding:36px 0 32px}
   .shelf-head{margin-bottom:22px;gap:10px}
   .shelf-grid{gap:30px 14px}
@@ -602,14 +599,16 @@ button{font-family:inherit}
             <span class="daily-kicker-label">今日一读</span>
             <span aria-hidden="true">·</span>
             <span id="dailySource">正在展卷…</span>
-            <span class="daily-kicker-days" id="dailyDays" hidden></span>
           </div>
           <blockquote class="daily-quote" id="dailyQuote">知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。</blockquote>
           <p class="daily-note" id="dailyNote">在最高远的目标面前，从最近的自己开始。</p>
           <div class="daily-lesson-bar" id="dailyLessonBar">
             <button type="button" class="daily-tab" data-daily-tab="tr" aria-expanded="false">白话译解 <span class="dt-caret" aria-hidden="true">▾</span></button>
             <button type="button" class="daily-tab" data-daily-tab="ins" aria-expanded="false">今日启发 <span class="dt-caret" aria-hidden="true">▾</span></button>
-            <button type="button" class="daily-checkin-btn" id="dailyCheckinBtn">记今日一读</button>
+            <span class="daily-checkin">
+              <button type="button" class="daily-checkin-btn" id="dailyCheckinBtn">记今日一读</button>
+              <span class="daily-checkin-days" id="dailyDays" hidden></span>
+            </span>
           </div>
           <div class="daily-drawer" id="dailyDrawer" hidden></div>
           <div class="daily-actions">
