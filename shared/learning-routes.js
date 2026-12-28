@@ -218,7 +218,8 @@
     var openMap = getOpenMap();
     return ROUTES.map(function (rt, idx) {
       var prog = getRouteProgress(rt);
-      var defOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
+      // 默认展开：首条路线，或已开始阅读（含已读完 100%）的路线；完全未读的路线默认折叠
+      var defOpen = idx === 0 || prog.done > 0;
       var isOpen = Object.prototype.hasOwnProperty.call(openMap, rt.id) ? !!openMap[rt.id] : defOpen;
       var stepsHtml = prog.steps.map(function (st, si) {
         return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + escKey(st.bookKey) + '/#ch-' + st.n + '">'
