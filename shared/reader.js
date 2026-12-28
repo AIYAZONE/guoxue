@@ -90,13 +90,13 @@
   var preserveImmersiveNav = false; // 通过沉浸底部链接跳转时保持底栏收起
 
   function lsKey(name) { return (V[name] || BOOK + '_' + name); }
-  var LS_START, LS_LAST, LS_SHENG, LS_READ, LS_PY, LS_THEME, LS_PAGED, LS_PAL, LS_FOCUS, LS_SB, LS_GLOSS;
+  var LS_LAST, LS_SHENG, LS_READ, LS_DWELL, LS_PY, LS_THEME, LS_PAGED, LS_PAL, LS_FOCUS, LS_SB, LS_GLOSS;
 
   function initKeys() {
-    LS_START = lsKey('LS_KEY') || (BOOK + '_start_v1');
     LS_LAST = lsKey('LAST_KEY') || (BOOK + '_last_v1');
     LS_SHENG = lsKey('SHENG_KEY') || (BOOK + '_sheng_v1');
     LS_READ = BOOK + '_read_v1';
+    LS_DWELL = BOOK + '_dwell_v1';
     LS_PY = BOOK + '_py';
     LS_GLOSS = BOOK + '_gloss';
     LS_PAGED = BOOK + '_paged';
@@ -106,21 +106,202 @@
     LS_SB = 'guoxue_sb_collapsed';
   }
 
-  function dayIndex() {
-    var s = lsGet(LS_START) || dateStr(new Date());
-    var diff = Math.round((parseDate(dateStr(new Date())) - parseDate(s)) / 86400000) + 1;
-    return Math.min(Math.max(diff, 1), TOTAL);
+  function anshenIndex() {
+    if (!data || !data.anshen || !data.anshen.length) return 0;
+    var now = new Date();
+    var dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
+    return ((dayOfYear % data.anshen.length) + data.anshen.length) % data.anshen.length;
   }
-
-  function startDate() { return lsGet(LS_START) || dateStr(new Date()); }
 
   function readSet() {
     try { return JSON.parse(lsGet(LS_READ) || '{}'); } catch (e) { return {}; }
   }
-  function markRead(n) {
+  function countRead(r) {
+    r = r || readSet();
+    var c = 0;
+    for (var i = 1; i <= TOTAL; i++) {
+      if (r[i]) c++;
+    }
+    return c;
+  }
+  function emitReadChanged() {
+    try {
+      document.dispatchEvent(new CustomEvent('guoxue:reading-stats-changed', {
+        detail: { book: BOOK, readCount: countRead() }
+      }));
+    } catch (e) {}
+  }
+  function markRead(n, opts) {
+    opts = opts || {};
     var r = readSet();
-    if (!r[n]) { r[n] = 1; lsSet(LS_READ, JSON.stringify(r)); }
+    var changed = false;
+    if (!r[n]) {
+      r[n] = 1;
+      lsSet(LS_READ, JSON.stringify(r));
+      changed = true;
+    }
     syncTocMarks();
+    syncReadButtons(n);
+    refreshCoverProgressOnly();
+    if (changed) {
+      emitReadChanged();
+      if (opts.toast) toast(opts.toast, 2200);
+    }
+  }
+  function toggleRead(n) {
+    var r = readSet();
+    if (r[n]) {
+      delete r[n];
+      lsSet(LS_READ, JSON.stringify(r));
+      toast('已取消本章已读标记', 1800);
+    } else {
+      r[n] = 1;
+      lsSet(LS_READ, JSON.stringify(r));
+      toast('已标为已读', 1800);
+    }
+    syncTocMarks();
+    syncReadButtons(n);
+    refreshCoverProgressOnly();
+    emitReadChanged();
+  }
+  function isChapterRead(n) {
+    return !!readSet()[n];
+  }
+  function syncReadButtons(n) {
+    var targetN = n || currentChapter;
+    var r = readSet();
+    var btns = document.querySelectorAll('.read-toggle-btn[data-n]');
+    for (var i = 0; i < btns.length; i++) {
+      var bn = parseInt(btns[i].getAttribute('data-n'), 10);
+      var on = !!r[bn];
+      btns[i].classList.toggle('is-read', on);
+      btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+      btns[i].textContent = on ? '已读 ✓' : '标为已读';
+    }
+    var pagerBtn = $('pagerReadBtn');
+    if (pagerBtn) {
+      var pon = !!r[targetN];
+      pagerBtn.classList.toggle('is-read', pon);
+      pagerBtn.setAttribute('aria-pressed', pon ? 'true' : 'false');
+      pagerBtn.textContent = pon ? '本章已读 ✓' : '标为已读';
+      pagerBtn.setAttribute('data-n', String(targetN));
+    }
+    var psBtn = $('psToggleRead');
+    if (psBtn) {
+      var pson = !!r[currentChapter];
+      psBtn.classList.toggle('is-read', pson);
+      psBtn.textContent = pson ? '已读 ✓' : '标为已读';
+    }
+  }
+
+  // -------- 轻量真实阅读进度：动态时长（60s–300s）+ 滚动 >= 75% --------
+  var dwellMapCache = null;
+  var dwellState = { chapter: 0, maxScroll: 0, lastActivity: Date.now(), timer: null, saveTick: 0 };
+
+  function loadDwellMap() {
+    if (dwellMapCache) return dwellMapCache;
+    try { dwellMapCache = JSON.parse(lsGet(LS_DWELL) || '{}') || {}; } catch (e) { dwellMapCache = {}; }
+    return dwellMapCache;
+  }
+  function saveDwellMap() {
+    if (!dwellMapCache) return;
+    lsSet(LS_DWELL, JSON.stringify(dwellMapCache));
+  }
+  function chapterMinDwellSec(c) {
+    if (!c) return 60;
+    var cc = typeof c.charCount === 'number' && c.charCount > 0 ? c.charCount : chapterCharCount(c);
+    var est = Math.round((cc / 180) * 60);
+    return Math.min(300, Math.max(60, est));
+  }
+  function computeChapterScrollRatio(n) {
+    var art = $('ch-' + n);
+    if (!art) return 0;
+    if (bodyClass('paged')) {
+      var rect = art.getBoundingClientRect();
+      var totalH = Math.max(art.scrollHeight, rect.height);
+      var vh = window.innerHeight || document.documentElement.clientHeight || 720;
+      if (totalH <= vh + 48) return 1;
+      var seen = Math.min(totalH, Math.max(0, vh - rect.top));
+      return Math.max(0, Math.min(1, seen / totalH));
+    }
+    var r2 = art.getBoundingClientRect();
+    var h2 = Math.max(art.scrollHeight, r2.height);
+    var vh2 = window.innerHeight || document.documentElement.clientHeight || 720;
+    if (h2 <= vh2 + 48) return 1;
+    var seen2 = Math.min(h2, Math.max(0, vh2 - r2.top));
+    return Math.max(0, Math.min(1, seen2 / h2));
+  }
+  function markUserActive() {
+    dwellState.lastActivity = Date.now();
+  }
+  function updateDwellScrollHint() {
+    var hint = $('pagerReadHint');
+    if (!hint) return;
+    var n = currentChapter;
+    if (isChapterRead(n)) {
+      hint.textContent = '已记入阅读进度，也可点击取消';
+      return;
+    }
+    var c = data && data.chapters ? data.chapters[n - 1] : null;
+    if (!c || c._stub) { hint.textContent = ''; return; }
+    var req = chapterMinDwellSec(c);
+    var dm = loadDwellMap();
+    var sec = dm[n] || 0;
+    var left = Math.max(0, req - sec);
+    if (left > 0) {
+      var mins = Math.ceil(left / 60);
+      hint.textContent = left >= 60 ? ('静读约 ' + mins + ' 分钟并读过正文大半自动记已读') : ('再静读 ' + left + ' 秒并滚过正文自动记已读');
+    } else if (dwellState.maxScroll < 0.75) {
+      hint.textContent = '滚过正文大半即自动记为已读';
+    } else {
+      hint.textContent = '';
+    }
+  }
+  function maybeAutoMarkRead(n) {
+    if (!n || isChapterRead(n)) return;
+    var c = data && data.chapters ? data.chapters[n - 1] : null;
+    if (!c || c._stub) return;
+    var req = chapterMinDwellSec(c);
+    var dm = loadDwellMap();
+    var sec = dm[n] || 0;
+    var ratio = Math.max(dwellState.maxScroll, computeChapterScrollRatio(n));
+    dwellState.maxScroll = ratio;
+    if (sec >= req && ratio >= 0.75) {
+      markRead(n, { toast: '本章已记为已读' });
+    }
+  }
+  function startDwellTracker() {
+    if (dwellState.timer) clearInterval(dwellState.timer);
+    ['pointerdown', 'keydown', 'scroll', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, markUserActive, { passive: true });
+    });
+    dwellState.timer = setInterval(function () {
+      if (currentView() !== 'ch') return;
+      if (document.hidden) return;
+      if (Date.now() - dwellState.lastActivity > 90000) return;
+      var n = currentChapter;
+      if (dwellState.chapter !== n) {
+        dwellState.chapter = n;
+        dwellState.maxScroll = computeChapterScrollRatio(n);
+      } else {
+        dwellState.maxScroll = Math.max(dwellState.maxScroll, computeChapterScrollRatio(n));
+      }
+      if (!isChapterRead(n)) {
+        var dm = loadDwellMap();
+        dm[n] = (dm[n] || 0) + 1;
+        dwellState.saveTick++;
+        if (dwellState.saveTick >= 5) {
+          dwellState.saveTick = 0;
+          saveDwellMap();
+        }
+        maybeAutoMarkRead(n);
+      }
+      updateDwellScrollHint();
+    }, 1000);
+    window.addEventListener('beforeunload', saveDwellMap);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) saveDwellMap();
+    });
   }
 
   // ------------------------------------------------------ html builders --
@@ -136,7 +317,7 @@
       + '        <a class="sb-cover" href="#cover" title="回到本书封面">' + coverMarkup(currentBook(), { size: 'mini' }) + '</a>'
       + '        <div class="sb-text">'
       + '          <a class="sb-title" href="#cover" title="回到本书封面">' + esc(m.book) + '</a>'
-      + '          <div class="sb-meta">共' + esc(cnNum(TOTAL)) + '章 · 一天一章</div>'
+      + '          <div class="sb-meta">共' + esc(cnNum(TOTAL)) + '章 · 随缘展卷</div>'
       + '        </div>'
       + '      </div>'
       + '      <button class="sb-icon-btn sb-collapse-btn" id="sbCollapseBtn" type="button" title="收起目录" aria-label="收起目录">'
@@ -148,7 +329,7 @@
       + '    <a href="/" class="sb-qn-btn">首页</a>'
       + '    <a href="#cover" class="sb-qn-btn">封面</a>'
       + '    <a href="#study" class="sb-qn-btn">研读</a>'
-      + '    <button type="button" class="sb-qn-btn" id="sbTodayBtn">今日</button>'
+      + '    <button type="button" class="sb-qn-btn" id="sbReadBtn">续读</button>'
       + '    <button type="button" class="sb-qn-btn" id="sbToolsBtn">设置</button>'
       + '  </div>'
       + '  <a href="#study" class="study-nav"><span class="sn-ico">研</span><span class="sn-t">研读专区</span><span class="sn-ar">›</span></a>'
@@ -161,7 +342,7 @@
       + '  <details class="toc-details" id="tocDetails" open><summary>目 录</summary>'
       + '    <nav class="toc" id="toc"><ol id="tocList">' + tocHtml() + '</ol></nav>'
       + '  </details>'
-      + '  <div class="sidebar-foot">' + (m.sidebar_foot || '') + '</div>'
+      + '  <div class="sidebar-foot">' + String(m.sidebar_foot || '').replace(/一天一章[^<·。]*[·。]?/g, '').trim() + '</div>'
       + '</aside>'
       + '<div class="content">'
       + '  <header class="topbar"><div class="topbar-inner">'
@@ -176,7 +357,7 @@
       + '    <div class="top-actions">'
       + '      <button class="btn ghost nav-btn" id="homeBtn" title="回到本书封面">封面</button>'
       + '      <button class="btn ghost nav-btn" id="studyBtn" title="研读专区">研读</button>'
-      + '      <button class="btn nav-btn" id="todayBtn" title="跳到今日共读">今日</button>'
+      + '      <button class="btn nav-btn" id="readNavBtn" title="回到正文阅读">正文</button>'
       + '      <span class="top-sep" aria-hidden="true"></span>'
       + '      <button class="btn ghost" id="companionToggleBtn" type="button" title="展开或收起右侧边批与伴读" aria-pressed="false">边批</button>'
       + '      <button class="btn ghost" id="focusBtn" type="button" title="沉浸阅读（Esc 退出）" aria-pressed="false">沉浸</button>'
@@ -216,6 +397,10 @@
       + '        <span class="pager-info" id="pagerInfo"></span>'
       + '        <button class="btn" id="pNext"><span class="plabel">下一章</span><svg class="par" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button>'
       + '      </div>'
+      + '      <div class="pager-read-wrap">'
+      + '        <button class="btn ghost read-toggle-btn" id="pagerReadBtn" type="button" data-n="1" aria-pressed="false">标为已读</button>'
+      + '        <span class="pager-read-hint" id="pagerReadHint"></span>'
+      + '      </div>'
       + '    </nav>'
       + '  </div>'
       + '</div></div>'
@@ -232,7 +417,7 @@
       + '    </div>'
       + '    <div class="tp-row"><span class="tp-label">云端同步<small id="acctCloudHint">登录后可多端同步</small></span>'
       + '      <button class="btn ghost" id="acctCloudBtn" type="button">登录</button></div>'
-      + '    <button class="btn block" id="exportSheng" type="button">导出我的' + esc(cnNum(TOTAL)) + '天自省</button>'
+      + '    <button class="btn block" id="exportSheng" type="button">导出本书省察手记</button>'
       + '    <div class="tp-note">本地优先保存；登录后可多端同步，未登录数据只留在本机。</div>'
       + '    <div class="tp-note" id="exportTip"></div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">阅读设置</div>'
@@ -247,9 +432,6 @@
       + '      <button class="tp-switch" id="modeBtn" type="button" role="switch" aria-checked="true" aria-label="分页阅读"><span class="tp-switch-txt">分页</span><i></i></button></div>'
       + '    <div class="tp-row desk-hide"><span class="tp-label">沉浸阅读<small>开：只留正文 · 关：显示完整</small></span>'
       + '      <button class="tp-switch" id="focusBtn2" type="button" role="switch" aria-checked="false" aria-label="沉浸阅读"><span class="tp-switch-txt">关闭</span><i></i></button></div></div>'
-      + '  <div class="tp-sec"><div class="tp-sec-t">共读设置</div>'
-      + '    <div class="tp-row"><span>开始日期</span><input type="date" id="startDate" class="tp-date"></div>'
-      + '    <div class="tp-note">改日期自动跳到对应章节</div></div>'
       + '  <div class="tp-sec"><div class="tp-sec-t">今日安心签</div>'
       + '    <div class="tp-anshen" id="tpAnshenText"></div>'
       + '    <button class="btn block ghost" id="shareAnshen" type="button">分享这句</button></div>'
@@ -266,7 +448,7 @@
       + '  <input type="range" class="ps-range" id="psRange" min="1" max="' + Math.max(1, TOTAL) + '" value="1" aria-label="切换章节">'
       + '  <div class="ps-nav">'
       + '    <button type="button" class="btn ghost" id="psPrev">← 上一章</button>'
-      + '    <button type="button" class="btn ghost" id="psToday">今日共读</button>'
+      + '    <button type="button" class="btn ghost read-toggle-btn" id="psToggleRead" aria-pressed="false">标为已读</button>'
       + '    <button type="button" class="btn ghost" id="psNext">下一章 →</button>'
       + '  </div>'
       + '  <div class="ps-actions">'
@@ -294,15 +476,13 @@
   function cnNum(n) { return CN[n - 1] || String(n); }
 
   function tocHtml() {
-    var s = lsGet(LS_START) || dateStr(new Date());
     var html = '';
     for (var i = 0; i < data.chapters.length; i++) {
       var c = data.chapters[i];
-      var d = addDays(s, c.n - 1);
       html += '<li><a href="#ch-' + c.n + '" data-n="' + c.n + '">'
         + '<span class="seal">' + esc(c.seal || cnNum(c.n)) + '</span>'
         + '<span class="t">' + esc(c.label) + '</span>'
-        + '<span class="d">第' + c.n + '天 · ' + mdStr(d) + '</span></a></li>';
+        + '<span class="d">第' + esc(cnNum(c.n)) + '章</span></a></li>';
     }
     return html;
   }
@@ -321,16 +501,15 @@
       + '  </div>'
       + '</section>'
       + '<section class="plan">'
-      + '  <div class="plan-head"><h2>今日共读</h2><span class="chip" id="dayChip"></span></div>'
+      + '  <div class="plan-head"><h2>阅读进度</h2><span class="chip" id="readChip"></span></div>'
       + '  <div class="plan-body">'
       + '    <p class="today-line" id="todayLine"></p>'
       + '    <div class="progress"><i id="progressBar"></i></div>'
       + '    <div class="plan-actions">'
-      + '      <span class="plan-date">开始日期：<b id="planDateLabel"></b></span>'
-      + '      <span class="hint">在「工具箱 · 共读设置」中修改</span>'
+      + '      <span class="hint" id="readProgressHint">静读并读过正文大半，或手动点击「标为已读」计入进度</span>'
       + '      <span class="spacer"></span>'
-      + '      <button class="btn" id="resumeBtn" hidden>继续阅读</button>'
-      + '      <button class="btn" id="jumpBtn">跳到本章</button>'
+      + '      <button class="btn ghost" id="resumeBtn" hidden>继续阅读</button>'
+      + '      <button class="btn" id="jumpBtn">从第一章开始</button>'
       + '    </div>'
       + '    <noscript><p class="noscript-tip" style="display:block">当前环境未启用脚本：需启用脚本才能阅读。</p></noscript>'
       + '  </div>'
@@ -700,6 +879,7 @@
       + '<span class="seal seal-lg">' + esc(c.seal || cnNum(c.n)) + '</span>'
       + '<h2 class="ch-heading">' + esc(c.label || c.title || ('第' + c.n + '章')) + '</h2>'
       + '<div class="ch-head-acts">'
+      + '<button class="btn ghost read-toggle-btn' + (isChapterRead(c.n) ? ' is-read' : '') + '" type="button" data-n="' + c.n + '" aria-pressed="' + (isChapterRead(c.n) ? 'true' : 'false') + '">' + (isChapterRead(c.n) ? '已读 ✓' : '标为已读') + '</button>'
       + '<button class="btn ghost share-btn" type="button" data-n="' + c.n + '">分享</button>'
       + '</div>'
       + '<div class="ch-meta-line">' + esc(metaParts.join(' · ')) + (glossHits > 0 ? '<span class="ch-meta-hint">（点按虚线字词查看释义）</span>' : '') + '</div>'
@@ -1078,14 +1258,12 @@
 
   function showChapter(n, opts) {
     opts = opts || {};
-    if (!opts.fromAudio && window.GuoxueAudio && window.GuoxueAudio.isActive && window.GuoxueAudio.isActive()) {
-      window.GuoxueAudio.stop();
-    }
     n = Math.min(Math.max(n, 1), TOTAL);
     currentChapter = n;
+    dwellState.chapter = n;
+    dwellState.maxScroll = 0;
     lsSet(LS_LAST, String(n));
     try { localStorage.setItem(BOOK + '_last_at', new Date().toISOString()); } catch (e) {}
-    markRead(n);
     if (isChapterLoaded(n)) {
       ensureChapter(n);
       finishShowChapter(n, opts);
@@ -1127,6 +1305,8 @@
     if (info) info.textContent = '第' + cnNum(currentChapter) + '章 · ' + data.chapters[currentChapter - 1].label;
     $('pPrev').disabled = currentChapter <= 1;
     $('pNext').disabled = currentChapter >= TOTAL;
+    syncReadButtons(currentChapter);
+    updateDwellScrollHint();
     updateMobileCtxBar();
     updateProgressUi();
   }
@@ -1174,8 +1354,7 @@
   }
 
   function syncNav(view) {
-    var ids = { homeBtn: 0, studyBtn: 0, todayBtn: 0, bnHome: 0, bnStudy: 0, bnToday: 0 };
-    var map = { cover: ['homeBtn', 'bnHome'], study: ['studyBtn', 'bnStudy'], ch: ['todayBtn', 'bnToday'] };
+    var map = { cover: ['homeBtn', 'bnHome'], study: ['studyBtn', 'bnStudy'], ch: ['readNavBtn', 'bnToday'] };
     for (var k in map) {
       for (var i = 0; i < map[k].length; i++) {
         var el = $(map[k][i]);
@@ -1188,39 +1367,42 @@
   }
 
   // -------------------------------------------------------- cover sync ---
+  function refreshCoverProgressOnly() {
+    var chip = $('readChip');
+    if (!chip) return;
+    var r = readSet();
+    var readCnt = countRead(r);
+    var pct = TOTAL > 0 ? Math.round((readCnt / TOTAL) * 100) : 0;
+    chip.textContent = '已读 ' + readCnt + ' / ' + TOTAL + ' 章 · ' + pct + '%';
+    var bar = $('progressBar');
+    if (bar) bar.style.width = pct + '%';
+  }
   function refreshCover() {
-    var d = dayIndex();
-    var c = data.chapters[d - 1];
-    $('dayChip').textContent = '第 ' + d + ' / ' + TOTAL + ' 天';
-    $('todayLine').textContent = '第' + cnNum(d) + '章 · ' + c.label;
-    $('progressBar').style.width = Math.round(d / TOTAL * 100) + '%';
-    $('planDateLabel').textContent = startDate();
     var last = parseInt(lsGet(LS_LAST) || '0', 10) || 0;
+    var targetN = (last >= 1 && last <= TOTAL) ? last : 1;
+    var c = data.chapters[targetN - 1];
+    refreshCoverProgressOnly();
+    $('todayLine').textContent = last > 0
+      ? ('上次浏览至：第' + cnNum(targetN) + '章 · ' + (c ? c.label : ''))
+      : ('从第一章「' + (c ? c.label : '') + '」启卷');
     $('resumeBtn').hidden = !(last > 1 && last <= TOTAL);
     $('resumeBtn').textContent = '继续阅读 · 第' + cnNum(last) + '章';
-    var an = data.anshen && data.anshen.length ? data.anshen[Math.min(d, data.anshen.length) - 1] : '';
-    $('anshenText').textContent = an || '今日无安心签，径直读书。';
+    $('jumpBtn').textContent = last > 1 ? '回到第一章' : '开始阅读';
+    var ai = anshenIndex();
+    var an = data.anshen && data.anshen.length ? data.anshen[ai] : '';
+    $('anshenText').textContent = an || '开卷有益，径直读书。';
     $('tpAnshenText').textContent = $('anshenText').textContent;
-  }
-
-  function refreshTocDates() {
-    var s = startDate();
-    var links = document.querySelectorAll('#tocList a .d');
-    for (var i = 0; i < links.length; i++) {
-      var n = i + 1;
-      links[i].textContent = '第' + n + '天 · ' + mdStr(addDays(s, n - 1));
-    }
   }
 
   function syncTocMarks() {
     var reads = readSet();
-    var today = dayIndex();
     var links = document.querySelectorAll('#tocList a');
     for (var i = 0; i < links.length; i++) {
       var n = parseInt(links[i].getAttribute('data-n'), 10);
       links[i].classList.toggle('read', !!reads[n]);
-      links[i].classList.toggle('today', n === today);
       links[i].classList.toggle('active', n === currentChapter && currentView() === 'ch');
+      var dEl = links[i].querySelector('.d');
+      if (dEl) dEl.textContent = reads[n] ? ('已读 · 第' + cnNum(n) + '章') : ('第' + cnNum(n) + '章');
     }
   }
 
@@ -1250,30 +1432,6 @@
       title: title,
       text: '「' + snip + '……」',
       url: location.origin + '/' + BOOK + '/#ch-' + n
-    });
-  }
-
-  function startChapterAudio(n) {
-    if (!window.GuoxueAudio) { toast('听读模块尚未载入'); return; }
-    var c = data.chapters[n - 1];
-    if (!c) return;
-    var art = $('ch-' + n);
-    if (!art) return;
-    var label = c.label || c.title || ('第' + n + '章');
-    window.GuoxueAudio.startChapter({
-      title: '《' + data.meta.book + '》· ' + label,
-      containerEl: art,
-      onChapterEnd: function () {
-        if (n < TOTAL) {
-          toast('正在连播下一章…', 1400);
-          showChapter(n + 1, { fromAudio: true });
-          location.hash = '#ch-' + (n + 1);
-          setTimeout(function () { startChapterAudio(n + 1); }, 360);
-        } else {
-          window.GuoxueAudio.stop();
-          toast('全书已听读完毕');
-        }
-      }
     });
   }
 
@@ -1550,13 +1708,19 @@
       }
       if (best !== currentChapter) {
         currentChapter = best;
+        dwellState.chapter = best;
+        dwellState.maxScroll = computeChapterScrollRatio(best);
         lsSet(LS_LAST, String(best));
         try { localStorage.setItem(BOOK + '_last_at', new Date().toISOString()); } catch (e) {}
-        markRead(best);
         syncTocMarks();
+        syncReadButtons(best);
+        updateDwellScrollHint();
         updateFlowNav();
         updateMobileCtxBar();
         scrollSidebarTo(best);
+      } else if (currentView() === 'ch') {
+        dwellState.maxScroll = Math.max(dwellState.maxScroll, computeChapterScrollRatio(currentChapter));
+        maybeAutoMarkRead(currentChapter);
       }
     });
   }
@@ -1790,7 +1954,7 @@
       return;
     }
     var store = shengStore();
-    var lines = ['《' + data.meta.book + '》我的 ' + TOTAL + ' 天自省', '导出于 ' + dateStr(new Date()), ''];
+    var lines = ['《' + data.meta.book + '》省察手记', '导出于 ' + dateStr(new Date()), ''];
     var count = 0;
     for (var i = 0; i < data.chapters.length; i++) {
       var c = data.chapters[i];
@@ -1809,10 +1973,10 @@
     var blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = data.meta.book + '自省笔记.txt';
+    a.download = data.meta.book + '省察手记.txt';
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
-    $('exportTip').textContent = '已导出 ' + count + ' 天的笔记。';
+    $('exportTip').textContent = '已导出 ' + count + ' 章的省察记录。';
   }
 
   // --------------------------------------------------------- books -------
@@ -1998,6 +2162,9 @@
       // 分享本章
       var sb = t.closest ? t.closest('.share-btn') : null;
       if (sb) { shareChapter(parseInt(sb.getAttribute('data-n'), 10)); return; }
+      // 手动标为已读 / 取消已读
+      var rtb = t.closest ? t.closest('.read-toggle-btn[data-n]') : null;
+      if (rtb) { toggleRead(parseInt(rtb.getAttribute('data-n'), 10)); return; }
       // 目录 / 路由锚点：仅接管阅读器自身的路由
       var a = t.closest ? t.closest('a[href^="#"]') : null;
       if (a) {
@@ -2036,8 +2203,17 @@
     var map = {
       homeBtn: function () { location.hash = '#cover'; },
       studyBtn: function () { location.hash = '#study'; },
-      todayBtn: function () { showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
-      sbTodayBtn: function () { openToc(false); showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
+      readNavBtn: function () {
+        var target = parseInt(lsGet(LS_LAST) || '1', 10) || 1;
+        showChapter(target);
+        location.hash = '#ch-' + target;
+      },
+      sbReadBtn: function () {
+        openToc(false);
+        var target = parseInt(lsGet(LS_LAST) || '1', 10) || 1;
+        showChapter(target);
+        location.hash = '#ch-' + target;
+      },
       sbToolsBtn: function () { openToc(false); openTools(true); },
       bnToc: function () { openToc(true); },
       bnGloss: toggleCurrentGloss,
@@ -2056,7 +2232,7 @@
       progressMask: function () { openProgress(false); },
       psPrev: function () { openProgress(false); showChapter(currentChapter - 1); location.hash = '#ch-' + currentChapter; },
       psNext: function () { openProgress(false); showChapter(currentChapter + 1); location.hash = '#ch-' + currentChapter; },
-      psToday: function () { openProgress(false); showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
+      psToggleRead: function () { toggleRead(currentChapter); },
       psBookmark: function () { openProgress(false); openChapterBookmark(currentChapter); },
       psFocus: function () { openProgress(false); toggleFocus({ requestFullscreen: true }); },
       psStudy: function () { openProgress(false); location.hash = '#study'; },
@@ -2104,15 +2280,15 @@
       },
       palSwatches: setPalFromClick,
       palMenuTop: setPalFromMenu,
-      resumeBtn: function () { showChapter(parseInt(lsGet(LS_LAST) || '1', 10) || 1); location.hash = '#ch-' + (parseInt(lsGet(LS_LAST) || '1', 10) || 1); },
-      jumpBtn: function () { showChapter(dayIndex()); location.hash = '#ch-' + dayIndex(); },
+      resumeBtn: function () { var t = parseInt(lsGet(LS_LAST) || '1', 10) || 1; showChapter(t); location.hash = '#ch-' + t; },
+      jumpBtn: function () { showChapter(1); location.hash = '#ch-1'; },
       anshenShare: function () {
         var el = $('anshenText');
         if (!el) return;
         shareSocial({
           title: '今日安心签 · ' + data.meta.book,
           text: el.textContent,
-          url: location.origin + '/' + BOOK + '/#ch-' + dayIndex()
+          url: location.origin + '/' + BOOK + '/#ch-' + (currentChapter || 1)
         });
       },
       shareAnshen: function () {
@@ -2121,7 +2297,7 @@
         shareSocial({
           title: '今日安心签 · ' + data.meta.book,
           text: el.textContent,
-          url: location.origin + '/' + BOOK + '/#ch-' + dayIndex()
+          url: location.origin + '/' + BOOK + '/#ch-' + (currentChapter || 1)
         });
       },
       exportSheng: exportSheng,
@@ -2148,20 +2324,6 @@
         if (el) el.addEventListener('click', fn);
       })(k, map[k]);
     }
-
-    // 开始日期
-    var sd = $('startDate');
-    sd.value = startDate();
-    sd.addEventListener('change', function () {
-      if (!sd.value) return;
-      lsSet(LS_START, sd.value);
-      refreshTocDates();
-      refreshCover();
-      syncTocMarks();
-      showChapter(dayIndex());
-      location.hash = '#ch-' + dayIndex();
-      toast('共读从 ' + sd.value + ' 开始');
-    });
 
     // 搜索
     var si = $('searchInput');
@@ -2297,11 +2459,11 @@
         applyFocus();
         var savedSb = lsGet(LS_SB);
         setSidebarCollapsed(savedSb !== '0', { persist: false });
-        refreshTocDates();
         buildSearchIndex();
         bind();
         refreshCover();
         applyLook();
+        startDwellTracker();
         document.addEventListener('guoxue:sync-applied', function () {
           refreshCover();
           refreshShengInputs();

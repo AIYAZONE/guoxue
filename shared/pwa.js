@@ -88,9 +88,50 @@
     updateButtons();
   });
 
+  var TIP_KEY = 'guoxue_install_tip_dismissed_v1';
+  var tipEl = null;
+
+  function dismissTip() {
+    try { localStorage.setItem(TIP_KEY, '1'); } catch (e) {}
+    if (tipEl && tipEl.parentNode) tipEl.parentNode.removeChild(tipEl);
+    tipEl = null;
+  }
+
+  function maybeShowFirstVisitTip() {
+    if (isStandalone()) return;
+    try { if (localStorage.getItem(TIP_KEY) === '1') return; } catch (e) { return; }
+    if (tipEl) return;
+    // 阅读器内避免打扰静读，仅在首页/专题/我的页面轻柔提示
+    if (document.body && document.body.getAttribute('data-book')) return;
+    tipEl = document.createElement('aside');
+    tipEl.className = 'pwa-tip';
+    tipEl.setAttribute('role', 'region');
+    tipEl.setAttribute('aria-label', '安装应用提示');
+    tipEl.innerHTML = ''
+      + '<div class="pwa-tip-copy">'
+      + '<strong>装到主屏幕</strong>'
+      + '<span>离线也能随时展卷阅读，启动如原生应用般清静</span>'
+      + '</div>'
+      + '<div class="pwa-tip-acts">'
+      + '<button type="button" class="pwa-tip-no" data-pwa-tip-dismiss>暂不</button>'
+      + '<button type="button" class="pwa-tip-go" data-pwa-install data-pwa-tip-install>安装</button>'
+      + '</div>';
+    document.body.appendChild(tipEl);
+    requestAnimationFrame(function () {
+      if (tipEl) tipEl.classList.add('is-show');
+    });
+  }
+
   document.addEventListener('click', function (e) {
     var target = e.target.closest ? e.target : e.target.parentElement;
     if (!target) return;
+    if (target.closest('[data-pwa-tip-dismiss]')) {
+      dismissTip();
+      return;
+    }
+    if (target.closest('[data-pwa-tip-install]')) {
+      dismissTip();
+    }
     if (target.closest('[data-pwa-install]')) {
       e.preventDefault();
       install();
@@ -101,6 +142,7 @@
 
   function init() {
     updateButtons();
+    setTimeout(maybeShowFirstVisitTip, 4000);
     // 阅读器目录在数据加载后生成，首次出现时同步安装状态。
     if (document.querySelector('[data-pwa-install]') || !window.MutationObserver) return;
     var app = document.getElementById('app');

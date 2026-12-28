@@ -60,8 +60,32 @@
     configured: false,
     redeemAvailable: false,
   };
+  var LS_ENT_CACHE = 'guoxue_ent_cache_v1';
   var entitlements = Object.assign({}, defaultEntitlements);
+  var entitlementsLoading = false;
   var currentAccessToken = '';
+
+  function readEntCache(uid) {
+    if (!uid) return null;
+    try {
+      var raw = localStorage.getItem(LS_ENT_CACHE);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.userId === uid && parsed.data && parsed.data.plan) {
+        return parsed.data;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function writeEntCache(uid, data) {
+    if (!uid || !data || !data.plan) return;
+    try {
+      localStorage.setItem(LS_ENT_CACHE, JSON.stringify({ userId: uid, data: data, savedAt: Date.now() }));
+    } catch (e) {}
+  }
+  function clearEntCache() {
+    try { localStorage.removeItem(LS_ENT_CACHE); } catch (e) {}
+  }
 
   var client = null;
   var books = [];
@@ -516,7 +540,9 @@
 
   function setEntitlements(next) {
     if (!next || typeof next !== 'object') return;
+    entitlementsLoading = false;
     entitlements = Object.assign({}, defaultEntitlements, next);
+    if (state.user && state.user.id) writeEntCache(state.user.id, entitlements);
     emitEntitlement();
     if ($('acctMask') && $('acctMask').classList.contains('open') && isSignedIn()) {
       renderAuthBody();
@@ -540,10 +566,14 @@
     return getAccessToken().then(function (token) {
       var headers = token ? { Authorization: 'Bearer ' + token } : undefined;
       return fetchJson(ENTITLEMENTS_URL, 3500, headers).then(function (data) {
+        entitlementsLoading = false;
         if (data && typeof data === 'object' && data.plan) setEntitlements(data);
+        else if ($('acctPageRoot')) renderAccountPage();
         return getEntitlements();
       });
     }).catch(function () {
+      entitlementsLoading = false;
+      if ($('acctPageRoot')) renderAccountPage();
       return getEntitlements();
     });
   }
@@ -575,13 +605,26 @@
 
   // --------------------------------------------------------------- auth ---
   function handleAuth(session) {
+    var prevUid = state.user && state.user.id ? state.user.id : '';
     state.user = (session && session.user) ? session.user : null;
     currentAccessToken = (session && session.access_token) ? String(session.access_token) : '';
     if (state.user) {
+      var uid = state.user.id;
+      if (prevUid && prevUid !== uid) clearEntCache();
+      var cached = readEntCache(uid);
+      if (cached) {
+        entitlements = Object.assign({}, defaultEntitlements, cached);
+        entitlementsLoading = false;
+      } else {
+        entitlementsLoading = true;
+      }
       setStatus('signed-in');
       startSchedulers();
       loadBooks().then(function () { syncNow(); });
     } else {
+      clearEntCache();
+      entitlements = Object.assign({}, defaultEntitlements);
+      entitlementsLoading = false;
       stopSchedulers();
       if (state.status !== 'unconfigured' && state.status !== 'offline') setStatus('anonymous');
       else renderStatus();
@@ -1317,21 +1360,102 @@
     });
   }
 
+  function openEntitlementGuide() {
+    var existing = document.getElementById('acctPlanModal');
+    if (existing) { existing.classList.add('open'); return; }
+    var mask = document.createElement('div');
+    mask.className = 'acct-plan-mask open';
+    mask.id = 'acctPlanModal';
+    mask.setAttribute('role', 'dialog');
+    mask.setAttribute('aria-modal', 'true');
+    mask.setAttribute('aria-label', '权益清单与参考价格');
+    mask.innerHTML = ''
+      + '<div class="acct-plan-dialog">'
+      + '  <div class="acct-plan-head">'
+      + '    <h3>权益清单与参考价格</h3>'
+      + '    <button type="button" class="acct-close" id="acctPlanClose" aria-label="关闭">×</button>'
+      + '  </div>'
+      + '  <div class="acct-plan-body">'
+      + '    <p class="acct-note sm">所有版本均免费开放 6 部经典原文、注音、逐句译文、词释、本地笔记、标准 Markdown 导出与二维码书签图。</p>'
+      + '    <div class="acct-tier-grid">'
+      + '      <div class="acct-tier">'
+      + '        <div class="acct-tier-top"><strong>基础共读版</strong><span class="acct-tier-price">¥0</span></div>'
+      + '        <div class="acct-tier-sub">永久免费 · 默认开放</div>'
+      + '        <ul>'
+      + '          <li>全站 6 部典籍精校原文与译注</li>'
+      + '          <li>AI 伴读：<b>每日 5 次</b>（北京时间 00:00 刷新）</li>'
+      + '          <li>本地笔记与标准 Markdown / JSON 导出</li>'
+      + '          <li>多端账号云端同步与二维码书签图</li>'
+      + '        </ul>'
+      + '      </div>'
+      + '      <div class="acct-tier is-featured">'
+      + '        <div class="acct-tier-top"><strong>修身智囊 Pro</strong><span class="acct-tier-price">¥19/月 · ¥128/年</span></div>'
+      + '        <div class="acct-tier-sub">按月 / 按年兑换激活</div>'
+      + '        <ul>'
+      + '          <li>包含基础共读版全部能力</li>'
+      + '          <li>AI 伴读：<b>每日 100 次</b>（职场推演等全模式）</li>'
+      + '          <li>Obsidian / Notion 双链知识库完整导出</li>'
+      + '          <li>专属进阶深度解读优先体验</li>'
+      + '        </ul>'
+      + '      </div>'
+      + '      <div class="acct-tier">'
+      + '        <div class="acct-tier-top"><strong>终身版</strong><span class="acct-tier-price">¥298 一次买断</span></div>'
+      + '        <div class="acct-tier-sub">永久有效 · 免续费</div>'
+      + '        <ul>'
+      + '          <li>包含修身智囊 Pro 全部权益</li>'
+      + '          <li>AI 伴读：<b>每日高额 / 策略不限次</b></li>'
+      + '          <li>永久双链知识库导出</li>'
+      + '          <li>后续典籍与研读新功能持续开放</li>'
+      + '        </ul>'
+      + '      </div>'
+      + '      <div class="acct-tier">'
+      + '        <div class="acct-tier-top"><strong>AI 加油包</strong><span class="acct-tier-price">¥9.9 / 50 次</span></div>'
+      + '        <div class="acct-tier-sub">永久不过期 · 可叠加</div>'
+      + '        <ul>'
+      + '          <li>仅在当日免费 / 会员额度用尽后扣减</li>'
+      + '          <li>不清零、不过期、支持多次兑换叠加</li>'
+      + '        </ul>'
+      + '      </div>'
+      + '    </div>'
+      + '    <div class="acct-rule-box">'
+      + '      <strong>额度刷新规则说明</strong>'
+      + '      <p>伴读次数按<b>自然日（北京时间 00:00，Asia/Shanghai）</b>自动刷新重置，而非滚动 24 小时。加油包额度永久有效，不会随每日刷新清零。</p>'
+      + '      <p class="acct-note sm">注：当前阶段暂未开通在线支付，上述价格为参考方案；获取兑换码后可直接在「账号」页输入激活。</p>'
+      + '    </div>'
+      + '  </div>'
+      + '</div>';
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask || (e.target.closest && e.target.closest('#acctPlanClose'))) {
+        mask.classList.remove('open');
+      }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && mask.classList.contains('open')) mask.classList.remove('open');
+    });
+    document.body.appendChild(mask);
+  }
+
   function entitlementSectionHtml() {
     var ent = entitlements;
-    var planShort = ent.plan === 'lifetime' ? '终身版' : ent.plan === 'pro' ? 'Pro 会员' : '基础共读';
-    var quotaVal = ent.unlimited
-      ? '不限次'
-      : ((ent.remainingToday != null ? ent.remainingToday : 0) + ' / ' + ent.dailyLimit + ' 次');
-    var expText = ent.plan === 'lifetime'
-      ? '永久有效'
-      : ent.plan === 'pro'
-        ? (ent.expiresAt ? ('至 ' + fmtDate(ent.expiresAt)) : '长期有效')
-        : (ent.expired ? '已到期 · 恢复免费版' : '基础阅读永久免费');
-    if (ent.aiCredits > 0) expText += ' · 加油包 ' + ent.aiCredits + ' 次';
+    var signedIn = isSignedIn();
+    var isPending = signedIn && entitlementsLoading;
+    var planShort = isPending ? '核对中…' : (ent.plan === 'lifetime' ? '终身版' : ent.plan === 'pro' ? 'Pro 会员' : '基础共读');
+    var metaTxt = isPending ? '正在核对权益…' : (ent.planLabel || '基础共读版');
+    var quotaVal = isPending
+      ? '—'
+      : ent.unlimited
+        ? '不限次'
+        : ((ent.remainingToday != null ? ent.remainingToday : 0) + ' / ' + ent.dailyLimit + ' 次');
+    var expText = isPending
+      ? '正在从云端同步您的最新权益状态'
+      : ent.plan === 'lifetime'
+        ? '永久有效'
+        : ent.plan === 'pro'
+          ? (ent.expiresAt ? ('至 ' + fmtDate(ent.expiresAt)) : '长期有效')
+          : (ent.expired ? '已到期 · 恢复免费版' : '基础阅读永久免费');
+    if (!isPending && ent.aiCredits > 0) expText += ' · 加油包 ' + ent.aiCredits + ' 次';
 
     var unavailable = state.status === 'unconfigured';
-    var signedIn = isSignedIn();
     var redeemHint = !signedIn
       ? (unavailable
         ? '当前未接入云端账号服务，仍可免费阅读全站典籍与管理本机笔记。'
@@ -1339,13 +1463,19 @@
       : '激活「修身智囊 Pro」可解锁每日高额度 AI 职场推演与 Obsidian / Notion 双链知识库完整导出。';
 
     return '<section class="acct-sec" id="acctEntitlementSec">'
-      + '  <div class="acct-sec-head"><span class="acct-sec-t">阅读权益与 AI 额度</span><span class="acct-sec-meta">' + esc(ent.planLabel || '基础共读版') + '</span></div>'
-      + '  <div class="acct-plan-stats">'
+      + '  <div class="acct-sec-head">'
+      + '    <span class="acct-sec-t">阅读权益与 AI 额度</span>'
+      + '    <div class="acct-ent-head-r">'
+      + '      <span class="acct-sec-meta">' + esc(metaTxt) + '</span>'
+      + '      <button type="button" class="acct-link acct-ent-guide-btn" id="acctEntGuideBtn">查看权益清单与价格</button>'
+      + '    </div>'
+      + '  </div>'
+      + '  <div class="acct-plan-stats' + (isPending ? ' is-loading' : '') + '">'
       + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + esc(planShort) + '</span><span class="acct-stat-lbl">当前版本</span></div>'
       + '    <div class="acct-stat"><span class="acct-stat-val">' + esc(quotaVal) + '</span><span class="acct-stat-lbl">今日 AI 伴读</span></div>'
-      + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + esc(ent.aiCredits) + ' 次</span><span class="acct-stat-lbl">永久加油包</span></div>'
+      + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + (isPending ? '—' : esc(ent.aiCredits + ' 次')) + '</span><span class="acct-stat-lbl">永久加油包</span></div>'
       + '  </div>'
-      + '  <p class="acct-note sm">' + esc(expText) + '。全站 6 部经典原文、注音、逐句译文、多视角解读、本地笔记与标准导出永久免费。</p>'
+      + '  <p class="acct-note sm">' + esc(expText) + ' · 每日伴读额度按<b>北京时间 00:00</b> 自动刷新重置（非滚动 24 小时）。</p>'
       + (unavailable ? '' : (
         '<div class="acct-redeem-box">'
         + '  <div class="acct-field-head"><label for="acctRedeemCode">权益兑换码</label>'
@@ -1363,6 +1493,8 @@
   }
 
   function bindEntitlementSection(root) {
+    var guideBtn = root.querySelector('#acctEntGuideBtn');
+    if (guideBtn) guideBtn.addEventListener('click', openEntitlementGuide);
     var loginBtn = root.querySelector('#acctRedeemLoginBtn');
     if (loginBtn) loginBtn.addEventListener('click', function () { openAccountOrAuth('signin'); });
     var btn = root.querySelector('#acctRedeemBtn');
@@ -1617,7 +1749,6 @@
     var root = $('acctPageRoot');
     if (!root) return;
     var st = collectLocalStats();
-    var footprintHtml = readingFootprintHtml();
 
     var pageHead = '<div class="acct-page-head">'
       + '  <h1 class="acct-page-h1">用户中心</h1>'
@@ -1645,7 +1776,6 @@
         + '  </div>'
         + '</section>'
         + entitlementSectionHtml()
-        + footprintHtml
         + '<section class="acct-sec">'
         + '  <div class="acct-sec-head"><span class="acct-sec-t">本机数据</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
         + localDataHtml(st)
@@ -1653,7 +1783,6 @@
       if ($('acctPageAuthBtn')) $('acctPageAuthBtn').addEventListener('click', function () { openAccountOrAuth('signin'); });
       bindEntitlementSection(root);
       bindLocalData(root);
-      bindReadingFootprint(root);
       return;
     }
 
@@ -1685,7 +1814,6 @@
       + '  </div>'
       + '</section>'
       + entitlementSectionHtml()
-      + footprintHtml
       + '<section class="acct-sec">'
       + '  <div class="acct-sec-head"><span class="acct-sec-t">本机与同步记录</span><span class="acct-sec-meta">' + st.total + ' 条 · 约 ' + st.kb + ' KB</span></div>'
       + localDataHtml(st)
@@ -1921,6 +2049,9 @@
     changePassword: changePassword,
     signOutAll: signOutAll,
     deleteAccount: deleteAccount,
+    readingFootprintHtml: readingFootprintHtml,
+    bindReadingFootprint: bindReadingFootprint,
+    openEntitlementGuide: openEntitlementGuide,
   };
 
   window.GuoxueAccount = api;

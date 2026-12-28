@@ -469,12 +469,45 @@
     return { encode: encode };
   })();
 
+  var LS_BM_SHOW_AUTHOR = 'guoxue_bm_show_author';
+  var LS_BM_AUTHOR_NAME = 'guoxue_bm_author_name';
+
+  function loadShowAuthor() {
+    try { return localStorage.getItem(LS_BM_SHOW_AUTHOR) === '1'; } catch (e) { return false; }
+  }
+  function defaultAuthorName() {
+    try {
+      var saved = (localStorage.getItem(LS_BM_AUTHOR_NAME) || '').trim();
+      if (saved) return saved;
+    } catch (e) {}
+    try {
+      var u = window.GuoxueAccount && window.GuoxueAccount.getUser ? window.GuoxueAccount.getUser() : null;
+      if (u && u.email) return String(u.email).split('@')[0].slice(0, 18);
+      if (u && u.user_metadata && u.user_metadata.name) return String(u.user_metadata.name).trim().slice(0, 18);
+    } catch (e) {}
+    return '共读读者';
+  }
+  function formatCnFolioDate(d) {
+    var digits = '〇一二三四五六七八九';
+    var y = String(d.getFullYear()).split('').map(function (ch) { return digits[+ch] || ch; }).join('');
+    var months = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+    var day = d.getDate();
+    var dayStr = day <= 10 ? ('初' + ['','一','二','三','四','五','六','七','八','九','十'][day])
+      : day < 20 ? ('十' + digits[day - 10])
+      : day === 20 ? '二十'
+      : day < 30 ? ('廿' + digits[day - 20])
+      : day === 30 ? '三十' : '三十一';
+    return y + ' · ' + months[d.getMonth()] + '月' + dayStr;
+  }
+
   var state = {
     open: false,
     theme: 'xuan',
     layout: 'vertical', // 'vertical' | 'horizontal'
     showNote: true,
     showQr: true,
+    showAuthor: loadShowAuthor(),
+    authorName: defaultAuthorName(),
     payload: null,
     modalEl: null,
     canvasEl: null
@@ -652,19 +685,25 @@
     ctx.lineWidth = 1;
     ctx.strokeRect(66, 66, W - 132, H - 132);
 
-    ctx.fillStyle = T.muted;
-    ctx.font = '400 24px ' + SANS;
+    // 典雅刊头日期（双细线夹汉字年号式排版，去生硬数字横杠）
+    var folioDate = formatCnFolioDate(new Date());
+    ctx.font = '400 22px ' + SERIF;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var d = new Date();
-    var dateStr = d.getFullYear() + ' · ' + String(d.getMonth() + 1).padStart(2, '0') + ' · ' + String(d.getDate()).padStart(2, '0');
-    ctx.fillText(dateStr, W / 2, 122);
-
+    var dateW = ctx.measureText(folioDate).width;
+    var flankGap = 24;
+    var flankLen = Math.min(110, Math.max(48, (W - 220 - dateW) / 2 - flankGap));
     ctx.strokeStyle = T.line;
+    ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 58, 154);
-    ctx.lineTo(W / 2 + 58, 154);
+    ctx.moveTo(W / 2 - dateW / 2 - flankGap - flankLen, 126);
+    ctx.lineTo(W / 2 - dateW / 2 - flankGap, 126);
+    ctx.moveTo(W / 2 + dateW / 2 + flankGap, 126);
+    ctx.lineTo(W / 2 + dateW / 2 + flankGap + flankLen, 126);
     ctx.stroke();
+
+    ctx.fillStyle = T.muted;
+    ctx.fillText(folioDate, W / 2, 126);
 
     // 3. 主体金句排版（开启二维码时略微上收，为落款留出从容呼吸空间）
     var quote = cleanText(p.quote);
@@ -745,13 +784,13 @@
       }
     }
 
-    // 5. 落款区：有二维码则「左印章出处 · 右素雅二维码」，无二维码则回归居中对称落款
-    var sealChar = (p.seal || (p.bookName || '读').charAt(0)).slice(0, 1);
-    var bookTitle = '《' + cleanText(p.bookName || '国学经典') + '》';
-    var chLabel = cleanText(p.chapterLabel || '');
+    // 5. 落款区：去除红底章节印章，统一素雅《书名·章节》格式 + 可选署名
+    var rawBook = cleanText(p.bookName || '国学经典').replace(/[《》]/g, '');
+    var rawCh = cleanText(p.chapterLabel || '');
+    var srcLine = rawCh ? ('《' + rawBook + '·' + rawCh + '》') : ('《' + rawBook + '》');
+    var authorTxt = state.showAuthor ? cleanText(state.authorName || defaultAuthorName()).slice(0, 18) : '';
 
     if (qrObj) {
-      // 落款区细分隔线
       var colophonLineY = 1172;
       ctx.strokeStyle = T.line;
       ctx.lineWidth = 1;
@@ -771,36 +810,26 @@
       ctx.textBaseline = 'middle';
       ctx.fillText('扫码共读此篇', qrBox.x + qrBox.size / 2, qrBox.y + qrBox.size + 24);
 
-      // 左侧朱砂印 + 书名篇目 + 品牌落款
+      // 左侧素雅《书名·章节》+ 可选读者署名 + 品牌落款
       var leftX = 112;
-      var maxLeftW = Math.max(240, qrBox.x - leftX - 44);
-      var sealSize = 54;
-      var textX = leftX + sealSize + 20;
-      var textMaxW = Math.max(160, maxLeftW - sealSize - 20);
-      var topRowY = qrBox.y + 44;
-
-      drawRoundedRect(ctx, leftX, topRowY - sealSize / 2, sealSize, sealSize, 7);
-      ctx.fillStyle = T.sealBg;
-      ctx.fill();
-      ctx.fillStyle = T.sealFg;
-      ctx.font = '600 30px ' + SERIF;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(sealChar, leftX + sealSize / 2, topRowY + 1);
+      var textMaxW = Math.max(240, qrBox.x - leftX - 42);
+      var srcY = authorTxt ? (qrBox.y + 42) : (qrBox.y + 56);
 
       ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = T.ink;
-      ctx.font = '500 31px ' + SERIF;
-      var combined = chLabel ? (bookTitle + ' · ' + chLabel) : bookTitle;
-      if (ctx.measureText(combined).width <= textMaxW) {
-        ctx.fillText(combined, textX, topRowY + 1);
-      } else {
-        ctx.fillText(fitTextEllipsis(ctx, bookTitle, textMaxW), textX, topRowY - 12);
-        if (chLabel) {
-          ctx.fillStyle = T.soft;
-          ctx.font = '400 23px ' + SERIF;
-          ctx.fillText(fitTextEllipsis(ctx, chLabel, textMaxW), textX, topRowY + 24);
-        }
+      var srcFontSize = 31;
+      ctx.font = '600 ' + srcFontSize + 'px ' + SERIF;
+      while (srcFontSize > 22 && ctx.measureText(srcLine).width > textMaxW) {
+        srcFontSize -= 2;
+        ctx.font = '600 ' + srcFontSize + 'px ' + SERIF;
+      }
+      ctx.fillText(fitTextEllipsis(ctx, srcLine, textMaxW), leftX, srcY);
+
+      if (authorTxt) {
+        ctx.fillStyle = T.soft;
+        ctx.font = '400 22px ' + SERIF;
+        ctx.fillText(fitTextEllipsis(ctx, '— ' + authorTxt + ' 摘录', textMaxW), leftX, srcY + 46);
       }
 
       // 与右侧「扫码共读此篇」基线呼应
@@ -809,28 +838,23 @@
       ctx.textAlign = 'left';
       ctx.fillText('国 学 共 读  ·  开 卷 有 益', leftX, qrBox.y + qrBox.size + 24);
     } else {
-      var footY = noteText ? 1296 : 1230;
-      var srcLine = bookTitle + (chLabel ? ' · ' + chLabel : '');
-
-      ctx.font = '500 30px ' + SERIF;
-      var sealSz = 56;
-      var textW = ctx.measureText(srcLine).width;
-      var groupW = sealSz + 22 + textW;
-      var groupX = (W - groupW) / 2;
-
-      drawRoundedRect(ctx, groupX, footY - sealSz / 2, sealSz, sealSz, 8);
-      ctx.fillStyle = T.sealBg;
-      ctx.fill();
-      ctx.fillStyle = T.sealFg;
-      ctx.font = '600 32px ' + SERIF;
+      var footY = noteText ? 1272 : 1218;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(sealChar, groupX + sealSz / 2, footY + 1);
-
       ctx.fillStyle = T.ink;
-      ctx.font = '500 29px ' + SERIF;
-      ctx.textAlign = 'left';
-      ctx.fillText(srcLine, groupX + sealSz + 22, footY + 1);
+      var cFontSize = 31;
+      ctx.font = '600 ' + cFontSize + 'px ' + SERIF;
+      while (cFontSize > 22 && ctx.measureText(srcLine).width > W - 220) {
+        cFontSize -= 2;
+        ctx.font = '600 ' + cFontSize + 'px ' + SERIF;
+      }
+      ctx.fillText(fitTextEllipsis(ctx, srcLine, W - 220), W / 2, footY);
+
+      if (authorTxt) {
+        ctx.fillStyle = T.soft;
+        ctx.font = '400 22px ' + SERIF;
+        ctx.fillText('— ' + authorTxt + ' 摘录', W / 2, footY + 48);
+      }
 
       ctx.fillStyle = T.muted;
       ctx.font = '400 21px ' + SANS;
@@ -892,7 +916,12 @@
       + '      <div class="bm-swatches">'
       + '        <button type="button" class="bm-chip" data-bm="toggle-note" id="bmNoteToggle">含启发</button>'
       + '        <button type="button" class="bm-chip" data-bm="toggle-qr" id="bmQrToggle">含二维码</button>'
+      + '        <button type="button" class="bm-chip" data-bm="toggle-author" id="bmAuthorToggle">含署名</button>'
       + '      </div>'
+      + '    </div>'
+      + '    <div class="bm-opt-row" id="bmAuthorRow" hidden>'
+      + '      <span class="bm-lbl">署名</span>'
+      + '      <input type="text" id="bmAuthorInput" class="bm-author-input" maxlength="18" placeholder="输入署名（留空用账号名）" aria-label="书签署名">'
       + '    </div>'
       + '  </div>'
       + '  <div class="bm-acts">'
@@ -935,6 +964,12 @@
         state.showQr = next;
         syncControls();
         renderCanvas();
+      } else if (act === 'toggle-author') {
+        state.showAuthor = !state.showAuthor;
+        try { localStorage.setItem(LS_BM_SHOW_AUTHOR, state.showAuthor ? '1' : '0'); } catch (err) {}
+        if (state.showAuthor && !state.authorName) state.authorName = defaultAuthorName();
+        syncControls();
+        renderCanvas();
       } else if (act === 'copy') {
         copyQuote();
       } else if (act === 'share') {
@@ -943,6 +978,15 @@
         downloadPng();
       }
     });
+
+    var ai = el.querySelector('#bmAuthorInput');
+    if (ai) {
+      ai.addEventListener('input', function () {
+        state.authorName = ai.value.trim().slice(0, 18);
+        try { localStorage.setItem(LS_BM_AUTHOR_NAME, state.authorName); } catch (err) {}
+        renderCanvas();
+      });
+    }
 
     document.body.appendChild(el);
     state.modalEl = el;
@@ -970,6 +1014,14 @@
     if (qb) {
       qb.classList.toggle('is-active', !!state.showQr);
     }
+    var ab = state.modalEl.querySelector('#bmAuthorToggle');
+    if (ab) {
+      ab.classList.toggle('is-active', !!state.showAuthor);
+    }
+    var ar = state.modalEl.querySelector('#bmAuthorRow');
+    var ai = state.modalEl.querySelector('#bmAuthorInput');
+    if (ar) ar.hidden = !state.showAuthor;
+    if (ai && document.activeElement !== ai) ai.value = state.authorName || defaultAuthorName();
     var shb = state.modalEl.querySelector('#bmShareBtn');
     if (shb) {
       var canShare = canShareImage();
@@ -1048,6 +1100,8 @@
     state.payload = payload;
     state.showNote = !!cleanText(payload.note);
     state.showQr = true;
+    state.showAuthor = loadShowAuthor();
+    state.authorName = defaultAuthorName();
     state.open = true;
     if (!open._initedTheme) {
       open._initedTheme = true;

@@ -131,6 +131,21 @@
   color:var(--accent-deep,var(--accent));
   font-weight:500;
 }
+.bm-author-input{
+  flex:1;
+  min-width:0;
+  max-width:220px;
+  height:32px;
+  padding:0 10px;
+  border:1px solid var(--line-strong,var(--border));
+  border-radius:6px;
+  background:var(--paper,transparent);
+  color:var(--ink);
+  font-family:var(--font-ui,system-ui,sans-serif);
+  font-size:12.5px;
+  outline:none;
+}
+.bm-author-input:focus{border-color:var(--accent)}
 .bm-acts{
   display:grid;
   grid-template-columns:1fr 1.5fr;

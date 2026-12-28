@@ -20,23 +20,21 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
-<link rel="stylesheet" href="/shared/site-shell.css?v=2">
+<link rel="stylesheet" href="/shared/site-shell.css?v=3">
 <link rel="stylesheet" href="/shared/book-cover.css?v=14">
 <link rel="stylesheet" href="/shared/book-open.css?v=14">
-<link rel="stylesheet" href="/shared/pwa.css">
+<link rel="stylesheet" href="/shared/pwa.css?v=2">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=23">
-<link rel="stylesheet" href="/shared/account.css?v=12">
-<link rel="stylesheet" href="/shared/audio-player.css?v=1">
-<link rel="stylesheet" href="/shared/bookmark-card.css?v=3">
+<link rel="stylesheet" href="/shared/account.css?v=13">
+<link rel="stylesheet" href="/shared/bookmark-card.css?v=4">
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
-<script src="/shared/pwa.js" defer></script>
+<script src="/shared/pwa.js?v=2" defer></script>
 <script src="/shared/learning-routes.js?v=2" defer></script>
-<script src="/shared/audio-player.js?v=1" defer></script>
-<script src="/shared/bookmark-card.js?v=3" defer></script>
+<script src="/shared/bookmark-card.js?v=4" defer></script>
 <script src="/shared/deep-reading.js?v=22" defer></script>
 <script src="/shared/vendor/supabase-js@2.js" defer></script>
-<script src="/shared/account.js?v=13" defer></script>
+<script src="/shared/account.js?v=14" defer></script>
 <script src="/shared/reading-stats.js?v=2" defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -181,26 +179,40 @@ button{font-family:inherit}
   font-variant-numeric:tabular-nums;
 }
 .daily-lesson-bar{
-  margin-top:14px;
-  display:flex;align-items:center;flex-wrap:wrap;gap:18px;
+  margin-top:16px;
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
 }
 .daily-tab{
-  font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1.4;
-  color:var(--muted);background:none;border:0;border-bottom:1.5px solid transparent;
-  padding:4px 0;cursor:pointer;white-space:nowrap;
-  transition:color var(--dur-fast),border-color var(--dur-fast);
+  font-family:var(--font-ui);font-size:12.5px;font-weight:500;line-height:1;
+  color:var(--soft);
+  background:color-mix(in srgb,var(--surface) 65%,transparent);
+  border:1px solid var(--line-strong);
+  border-radius:var(--r-sm);
+  height:32px;padding:0 12px;cursor:pointer;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:5px;
+  transition:color var(--dur-fast),border-color var(--dur-fast),background var(--dur-fast);
 }
-.daily-tab:hover{color:var(--ink)}
-.daily-tab[aria-expanded="true"]{color:var(--accent-deep);border-bottom-color:var(--accent)}
+.daily-tab .dt-caret{font-size:10px;opacity:.7;transition:transform var(--dur-fast)}
+.daily-tab:hover{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-bg)}
+.daily-tab[aria-expanded="true"]{
+  color:var(--accent-deep);border-color:var(--accent);background:var(--accent-bg);font-weight:600;
+}
+.daily-tab[aria-expanded="true"] .dt-caret{transform:rotate(180deg)}
 .daily-checkin-btn{
-  margin-left:4px;
-  font-family:var(--font-ui);font-size:13px;font-weight:500;line-height:1.4;
-  color:var(--soft);background:none;border:0;padding:4px 0;cursor:pointer;
+  font-family:var(--font-ui);font-size:12.5px;font-weight:500;line-height:1;
+  color:var(--accent-deep);
+  background:color-mix(in srgb,var(--accent-bg) 55%,transparent);
+  border:1px dashed color-mix(in srgb,var(--accent) 48%,var(--line-strong));
+  border-radius:var(--r-sm);
+  height:32px;padding:0 12px;cursor:pointer;
   display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
-  transition:color var(--dur-fast);
+  transition:color var(--dur-fast),border-color var(--dur-fast),background var(--dur-fast);
 }
-.daily-checkin-btn:hover{color:var(--accent-deep)}
-.daily-checkin-btn.is-done{color:var(--accent-deep);cursor:default}
+.daily-checkin-btn:hover{border-style:solid;border-color:var(--accent);background:var(--accent-bg)}
+.daily-checkin-btn.is-done{
+  border-style:solid;border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
+  background:var(--accent-bg);color:var(--accent-deep);cursor:default;
+}
 .daily-drawer{
   margin-top:12px;
   padding:14px 16px;
@@ -215,7 +227,7 @@ button{font-family:inherit}
 .daily-drawer[hidden]{display:none}
 @keyframes dailyReveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 .daily-actions{
-  margin-top:24px;display:flex;align-items:center;flex-wrap:wrap;gap:14px 20px;
+  margin-top:20px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;
 }
 .btn-primary{
   display:inline-flex;align-items:center;justify-content:center;gap:6px;
@@ -227,16 +239,22 @@ button{font-family:inherit}
 }
 .btn-primary:hover{background:var(--accent-deep);border-color:var(--accent-deep)}
 .btn-primary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.daily-sec-btns{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .action-link{
-  display:inline-flex;align-items:center;gap:4px;
-  font-family:var(--font-ui);font-size:13.5px;font-weight:500;
-  color:var(--soft);background:none;border:0;padding:8px 0;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  height:40px;padding:0 14px;
+  font-family:var(--font-ui);font-size:13px;font-weight:500;
+  color:var(--ink);
+  background:var(--surface);
+  border:1px solid var(--line-strong);
+  border-radius:var(--r-sm);
   text-decoration:none;cursor:pointer;white-space:nowrap;
-  border-bottom:1px solid transparent;
-  transition:color var(--dur-fast),border-color var(--dur-fast);
+  transition:color var(--dur-fast),border-color var(--dur-fast),background var(--dur-fast);
 }
-.action-link:hover{color:var(--accent-deep);border-bottom-color:var(--accent)}
-.action-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.action-link svg{width:14px;height:14px;flex:none;opacity:.82}
+.action-link:hover{color:var(--accent-deep);border-color:var(--accent);background:var(--accent-bg)}
+.action-link:hover svg{opacity:1}
+.action-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .daily-art{
   width:100%;max-width:214px;margin-left:auto;
 }
@@ -530,9 +548,11 @@ button{font-family:inherit}
   .nav-more{display:block}
   .nav-right{gap:8px}
   .band{padding-left:16px;padding-right:16px}
-  .daily-actions{gap:10px 16px;margin-top:20px}
+  .daily-actions{gap:8px;margin-top:18px}
   .daily-actions .btn-primary{width:100%;height:42px}
-  .daily-lesson-bar{gap:14px}
+  .daily-sec-btns{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .daily-sec-btns .action-link{height:38px;padding:0 6px;font-size:12.5px}
+  .daily-lesson-bar{gap:7px}
   .daily-kicker{gap:6px 8px;margin-bottom:14px}
   .daily-kicker-days{margin-left:0;width:100%;margin-top:2px}
   .shelf{padding:36px 0 32px}
@@ -562,6 +582,13 @@ button{font-family:inherit}
       <a class="site-link" href="/topics">专题</a>
       <a class="site-link" href="/account">我的</a>
     </nav>
+    <div class="site-nav-tools" aria-label="外观设置">
+      <details class="site-pal-pick" id="palPick">
+        <summary class="site-nav-tool" id="palBtn" title="主题配色"><span class="site-pal-dot"></span><span class="site-nav-tool-lbl">配色</span></summary>
+        <div class="site-pal-menu" id="palMenu"></div>
+      </details>
+      <button class="site-nav-tool" id="themeBtn" type="button" title="切换夜览 / 日间">夜览</button>
+    </div>
   </div>
 </header>
 
@@ -580,16 +607,18 @@ button{font-family:inherit}
           <blockquote class="daily-quote" id="dailyQuote">知止而后有定，定而后能静，静而后能安，安而后能虑，虑而后能得。</blockquote>
           <p class="daily-note" id="dailyNote">在最高远的目标面前，从最近的自己开始。</p>
           <div class="daily-lesson-bar" id="dailyLessonBar">
-            <button type="button" class="daily-tab" data-daily-tab="tr" aria-expanded="false">白话译解</button>
-            <button type="button" class="daily-tab" data-daily-tab="ins" aria-expanded="false">今日启发</button>
+            <button type="button" class="daily-tab" data-daily-tab="tr" aria-expanded="false">白话译解 <span class="dt-caret" aria-hidden="true">▾</span></button>
+            <button type="button" class="daily-tab" data-daily-tab="ins" aria-expanded="false">今日启发 <span class="dt-caret" aria-hidden="true">▾</span></button>
             <button type="button" class="daily-checkin-btn" id="dailyCheckinBtn">记今日一读</button>
           </div>
           <div class="daily-drawer" id="dailyDrawer" hidden></div>
           <div class="daily-actions">
             <a class="btn-primary" id="dailyReadBtn" href="/daxue/#ch-1">展卷精读 →</a>
-            <button type="button" class="action-link" id="dailyCardBtn">书签图</button>
-            <button type="button" class="action-link" id="dailyAiBtn">AI 伴读</button>
-            <button type="button" class="action-link" id="dailyShuffleBtn">换一则</button>
+            <div class="daily-sec-btns">
+              <button type="button" class="action-link" id="dailyCardBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>书签图</button>
+              <button type="button" class="action-link" id="dailyAiBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5z"/></svg>AI 伴读</button>
+              <button type="button" class="action-link" id="dailyShuffleBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>换一则</button>
+            </div>
           </div>
         </div>
         <div class="daily-art" id="dailyArt" aria-hidden="true"></div>
@@ -639,7 +668,7 @@ button{font-family:inherit}
         </nav>
       </div>
       <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
-        <a class="topics-strip-all" href="/account?tab=progress">进阶学习路线 →</a>
+        <a class="topics-strip-all" href="/account?tab=routes">学习路线 →</a>
         <a class="topics-strip-all" href="/topics">浏览全部专题 →</a>
       </div>
     </div>
@@ -652,13 +681,6 @@ button{font-family:inherit}
       各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
     </div>
     <div class="site-footer-tools">
-      <details class="site-pal-pick" id="palPick">
-        <summary class="site-foot-btn" id="palBtn" title="主题配色"><span class="site-pal-dot"></span>配色</summary>
-        <div class="site-pal-menu" id="palMenu"></div>
-      </details>
-      <span class="site-foot-sep" aria-hidden="true"></span>
-      <button class="site-foot-btn" id="themeBtn" type="button" title="夜间 / 日间">夜览</button>
-      <span class="site-foot-sep" aria-hidden="true"></span>
       <button class="site-foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
     </div>
   </div>
