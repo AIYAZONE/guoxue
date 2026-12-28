@@ -193,6 +193,50 @@
     return sum;
   }
 
+  function escKey(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  /* 生成 4 条进阶路线的可展开列表 HTML（进度取自本地已读数据） */
+  function routeListHtml() {
+    return ROUTES.map(function (rt, idx) {
+      var prog = getRouteProgress(rt);
+      var isOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
+      var stepsHtml = prog.steps.map(function (st, si) {
+        return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + escKey(st.bookKey) + '/#ch-' + st.n + '">'
+          + '  <span class="me-step-mark">' + (st.done ? '✓' : (si + 1)) + '</span>'
+          + '  <span class="me-step-main">'
+          + '    <span class="me-step-name">《' + escKey(st.bookName) + '》· ' + escKey(st.label) + '</span>'
+          + '    <span class="me-step-tip">' + escKey(st.tip) + '</span>'
+          + '  </span>'
+          + '  <span class="me-step-go">' + (st.done ? '重温' : '去读 →') + '</span>'
+          + '</a>';
+      }).join('');
+      return '<details class="me-route"' + (isOpen ? ' open' : '') + '>'
+        + '  <summary>'
+        + '    <div class="me-route-head">'
+        + '      <div class="me-route-title-wrap">'
+        + '        <span class="me-route-title">' + escKey(rt.title) + '</span>'
+        + '        <span class="me-route-tag">' + escKey(rt.tag) + '</span>'
+        + '      </div>'
+        + '      <span class="me-route-meta">' + prog.done + ' / ' + prog.total + ' 站 · ' + prog.pct + '%</span>'
+        + '    </div>'
+        + '    <div class="me-route-desc">' + escKey(rt.desc) + '</div>'
+        + '    <div class="me-prog-bar"><i style="width:' + prog.pct + '%"></i></div>'
+        + '  </summary>'
+        + '  <div class="me-route-steps">' + stepsHtml + '</div>'
+        + '</details>';
+    }).join('');
+  }
+
+  /* 挂载到指定容器（/routes 独立页调用） */
+  function mountRoutes(rootEl) {
+    if (!rootEl) return;
+    rootEl.innerHTML = '<div class="me-route-list">' + routeListHtml() + '</div>';
+  }
+
   window.GuoxueLearning = {
     LS_CHECKIN: LS_CHECKIN,
     ROUTES: ROUTES,
@@ -200,6 +244,8 @@
     markToday: markToday,
     getRouteProgress: getRouteProgress,
     getTotalChaptersRead: getTotalChaptersRead,
-    isStepRead: isStepRead
+    isStepRead: isStepRead,
+    routeListHtml: routeListHtml,
+    mountRoutes: mountRoutes
   };
 })();

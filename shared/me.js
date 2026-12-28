@@ -1,5 +1,5 @@
-/* 国学经典共读 · 统一「我的」个人空间控制器（5 栏重构版）
- * - 栏目：学习路线 / 阅读 / 笔记 / 伴读 / 账号（兼容 ?tab=progress → reading）
+/* 国学经典共读 · 统一「我的」个人空间控制器（4 栏版）
+ * - 栏目：阅读 / 笔记 / 伴读 / 账号（兼容 ?tab=progress → reading；?tab=routes → /routes）
  * - 安全零依赖 Markdown 渲染（先 HTML 转义再解析）
  * - 大量笔记与伴读记录：桌面端左列表右详情（主从视图），移动端折叠卡片 + 分页加载
  * - 100% 复用原有 localStorage 键值、删除标记(deleteIntent)与云端同步协议
@@ -435,14 +435,12 @@
       stEl.textContent = (signedIn ? '已开启多端同步' : '本机保存') + ' · 已熏陶 ' + ck.totalDays + ' 天';
     }
 
-    var routesCnt = (GL && Array.isArray(GL.ROUTES)) ? GL.ROUTES.length : 0;
     var notesCnt = getNotes().length;
     var aiCnt = getAiList().length;
     var totalRealCh = state.books.reduce(function (sum, b) {
       return sum + realReadCount(b.key, parseInt(b.total, 10) || 0);
     }, 0);
 
-    if ($('meCountRoutes')) $('meCountRoutes').textContent = routesCnt > 0 ? String(routesCnt) : '';
     if ($('meCountReading')) $('meCountReading').textContent = totalRealCh > 0 ? String(totalRealCh) : '';
     if ($('meCountNotes')) $('meCountNotes').textContent = notesCnt > 0 ? String(notesCnt) : '';
     if ($('meCountAi')) $('meCountAi').textContent = aiCnt > 0 ? String(aiCnt) : '';
@@ -581,54 +579,7 @@
     });
   }
 
-  /* ── 面板一：学习路线（独立栏目） ── */
-  function renderRoutesPanel() {
-    var root = $('mePanelRoutes');
-    if (!root) return;
-    var GL = window.GuoxueLearning;
-    if (!GL || !Array.isArray(GL.ROUTES) || !GL.ROUTES.length) {
-      root.innerHTML = '<div class="me-empty"><p>正在载入学习路线…</p></div>';
-      return;
-    }
-    var routesHtml = GL.ROUTES.map(function (rt, idx) {
-      var prog = GL.getRouteProgress(rt);
-      var isOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
-      var stepsHtml = prog.steps.map(function (st, si) {
-        return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + esc(st.bookKey) + '/#ch-' + st.n + '">'
-          + '  <span class="me-step-mark">' + (st.done ? '✓' : (si + 1)) + '</span>'
-          + '  <span class="me-step-main">'
-          + '    <span class="me-step-name">《' + esc(st.bookName) + '》· ' + esc(st.label) + '</span>'
-          + '    <span class="me-step-tip">' + esc(st.tip) + '</span>'
-          + '  </span>'
-          + '  <span class="me-step-go">' + (st.done ? '重温' : '去读 →') + '</span>'
-          + '</a>';
-      }).join('');
-      return '<details class="me-route"' + (isOpen ? ' open' : '') + '>'
-        + '  <summary>'
-        + '    <div class="me-route-head">'
-        + '      <div class="me-route-title-wrap">'
-        + '        <span class="me-route-title">' + esc(rt.title) + '</span>'
-        + '        <span class="me-route-tag">' + esc(rt.tag) + '</span>'
-        + '      </div>'
-        + '      <span class="me-route-meta">' + prog.done + ' / ' + prog.total + ' 站 · ' + prog.pct + '%</span>'
-        + '    </div>'
-        + '    <div class="me-route-desc">' + esc(rt.desc) + '</div>'
-        + '    <div class="me-prog-bar"><i style="width:' + prog.pct + '%"></i></div>'
-        + '  </summary>'
-        + '  <div class="me-route-steps">' + stepsHtml + '</div>'
-        + '</details>';
-    }).join('');
-
-    root.innerHTML = ''
-      + '<div class="me-sec-head">'
-      + '  <h2 class="me-sec-title">学习路线</h2>'
-      + '  <span class="me-sec-meta">共 ' + GL.ROUTES.length + ' 条进阶路线 · 自动同步真实已读进度</span>'
-      + '</div>'
-      + '<p class="me-lead">按处境与修身阶次编排跨书精读次序，每章完成静读或手动标为已读后自动点亮。</p>'
-      + '<div class="me-route-list">' + routesHtml + '</div>';
-  }
-
-  /* ── 面板二：阅读（整合典籍真实进度 + 足迹仪表盘 + 省察手记） ── */
+  /* ── 面板一：阅读（整合典籍真实进度 + 足迹仪表盘 + 省察手记） ── */
   function renderReadingPanel() {
     var root = $('mePanelReading');
     if (!root) return;
@@ -1060,13 +1011,13 @@
 
   /* ── 切换面板与 URL 同步 ── */
   function setTab(nextTab, opts) {
+    if (nextTab === 'routes') { location.replace('/routes'); return; } // 学习路线已独立为顶层页面
     if (nextTab === 'progress') nextTab = 'reading'; // 兼容旧链接
-    var allowed = { routes: 1, reading: 1, notes: 1, ai: 1, account: 1 };
+    var allowed = { reading: 1, notes: 1, ai: 1, account: 1 };
     if (!allowed[nextTab]) nextTab = 'reading';
     state.tab = nextTab;
 
     var panels = {
-      routes: $('mePanelRoutes'),
       reading: $('mePanelReading'),
       notes: $('mePanelNotes'),
       ai: $('mePanelAi'),
@@ -1077,8 +1028,7 @@
     });
 
     renderRail();
-    if (nextTab === 'routes') renderRoutesPanel();
-    else if (nextTab === 'reading') renderReadingPanel();
+    if (nextTab === 'reading') renderReadingPanel();
     else if (nextTab === 'notes') renderNotesPanel();
     else if (nextTab === 'ai') renderAiPanel();
 
@@ -1093,8 +1043,7 @@
 
   function refreshActive() {
     renderRail();
-    if (state.tab === 'routes') renderRoutesPanel();
-    else if (state.tab === 'reading') renderReadingPanel();
+    if (state.tab === 'reading') renderReadingPanel();
     else if (state.tab === 'notes') renderNotesPanel();
     else if (state.tab === 'ai') renderAiPanel();
   }
@@ -1104,8 +1053,9 @@
     if (/type=recovery|access_token=|error_code=/i.test(hash)) return 'account';
     var sp = new URLSearchParams(location.search);
     var t = sp.get('tab');
+    if (t === 'routes') { location.replace('/routes'); return 'reading'; } // 旧链接重定向
     if (t === 'progress') return 'reading';
-    if (t === 'routes' || t === 'reading' || t === 'notes' || t === 'ai' || t === 'account') return t;
+    if (t === 'reading' || t === 'notes' || t === 'ai' || t === 'account') return t;
     return 'reading';
   }
 
@@ -1307,7 +1257,6 @@
     document.addEventListener('guoxue:reading-stats-changed', function () {
       renderRail();
       if (state.tab === 'reading') renderReadingPanel();
-      if (state.tab === 'routes') renderRoutesPanel();
     });
     window.addEventListener('storage', function (e) {
       if (!e || !e.key || e.key === LS_CARDS || e.key === LS_AI_CHATS || e.key === 'guoxue_daily_checkin_v1' || /_last_v1$|_read_v1$|_sheng_/.test(e.key)) {

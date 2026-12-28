@@ -681,17 +681,6 @@
   color:var(--muted);
   font-variant-numeric:tabular-nums;
 }
-.me-prog-bar{
-  width:100%;
-  height:2px;
-  background:var(--border);
-  overflow:hidden;
-}
-.me-prog-bar i{
-  display:block;
-  height:100%;
-  background:var(--accent);
-}
 .me-prog-sub{
   font-size:12.5px;
   color:var(--muted);
@@ -756,113 +745,8 @@
   cursor:default;
 }
 
-/* ── 进阶学习路线 ── */
-.me-routes-sec{
-  margin-bottom:40px;
-}
-.me-route-list{
-  display:flex;
-  flex-direction:column;
-}
-.me-route{
-  border-bottom:1px solid var(--border);
-  padding:18px 0;
-}
-.me-route:last-child{border-bottom:0}
-.me-route > summary{
-  list-style:none;
-  cursor:pointer;
-  display:flex;
-  flex-direction:column;
-  gap:8px;
-}
-.me-route > summary::-webkit-details-marker{display:none}
-.me-route-head{
-  display:flex;
-  align-items:baseline;
-  justify-content:space-between;
-  gap:12px;
-  flex-wrap:wrap;
-}
-.me-route-title-wrap{
-  display:flex;
-  align-items:baseline;
-  gap:10px;
-  flex-wrap:wrap;
-}
-.me-route-title{
-  font-family:var(--font-reading,"Noto Serif SC",serif);
-  font-size:17.5px;
-  font-weight:600;
-  color:var(--ink);
-}
-.me-route-tag{
-  font-size:12px;
-  color:var(--accent-deep);
-}
-.me-route-meta{
-  font-size:12.5px;
-  color:var(--muted);
-  font-variant-numeric:tabular-nums;
-}
-.me-route-desc{
-  font-size:13.5px;
-  line-height:1.7;
-  color:var(--soft);
-  max-width:62ch;
-}
-.me-route-steps{
-  margin-top:14px;
-  padding-top:10px;
-  border-top:1px dashed var(--border);
-  display:flex;
-  flex-direction:column;
-}
-.me-step{
-  display:grid;
-  grid-template-columns:22px minmax(0,1fr) auto;
-  align-items:center;
-  gap:10px;
-  padding:10px 4px;
-  border-bottom:1px solid color-mix(in srgb,var(--border) 60%,transparent);
-  text-decoration:none;
-  transition:background .14s ease;
-}
-.me-step:last-child{border-bottom:0}
-.me-step:hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
-.me-step-mark{
-  font-size:13px;
-  color:var(--muted);
-  text-align:center;
-}
-.me-step.is-done .me-step-mark{
-  color:var(--accent-deep);
-  font-weight:600;
-}
-.me-step-main{
-  min-width:0;
-  display:flex;
-  flex-direction:column;
-  gap:2px;
-}
-.me-step-name{
-  font-size:14px;
-  color:var(--ink);
-  font-weight:500;
-}
-.me-step.is-done .me-step-name{color:var(--soft)}
-.me-step-tip{
-  font-size:12.5px;
-  color:var(--muted);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.me-step-go{
-  font-size:12.5px;
-  color:var(--accent-deep);
-  white-space:nowrap;
-}
+/* ── 进阶学习路线样式已迁至 shared/routes.css（/routes 独立页与进度条共用） ── */
+
 .me-rail-days{
   font-size:12px;
   color:var(--accent-deep);
@@ -1041,12 +925,6 @@
   .me-ritual-num{font-size:22px}
   .me-ritual-lbl{font-size:11.5px;white-space:nowrap}
   .me-checkin-btn{width:100%;height:42px;font-size:13.5px}
-  .me-routes-sec{margin-bottom:30px}
-  .me-route{padding:14px 0}
-  .me-route-title{font-size:16px}
-  .me-step{grid-template-columns:20px minmax(0,1fr) auto;gap:8px;padding:10px 2px}
-  .me-step-name{font-size:13.5px;line-height:1.4}
-  .me-step-tip{font-size:12px}
   .me-prog-row{
     grid-template-columns:1fr;
     gap:10px;

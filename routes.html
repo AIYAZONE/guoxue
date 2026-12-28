@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f5f1e8">
+<meta name="application-name" content="国学共读">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="国学共读">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>try{var d=document.documentElement;d.setAttribute('data-theme',localStorage.getItem('guoxue_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));d.setAttribute('data-pal',localStorage.getItem('guoxue_pal')||'e')}catch(e){}</script>
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="国学经典共读 · 学习路线：按处境与修身阶次编排跨书精读次序，自动同步真实已读进度">
+<title>学习路线 · 国学经典共读</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/shared/palette.css?v=8">
+<link rel="stylesheet" href="/shared/tokens.css?v=3">
+<link rel="stylesheet" href="/shared/site-shell.css?v=4">
+<link rel="stylesheet" href="/shared/routes.css?v=1">
+<link rel="stylesheet" href="/shared/pwa.css?v=2">
+<script src="/shared/appearance.js"></script>
+<script src="/shared/pwa.js?v=2" defer></script>
+<script src="/shared/learning-routes.js?v=3" defer></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{
+  font-family:var(--font-ui,system-ui,sans-serif);
+  background:var(--paper);
+  color:var(--ink);
+  line-height:1.7;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+}
+a{color:inherit}
+button{font-family:inherit}
+::selection{background:var(--accent-bg);color:var(--accent-deep)}
+</style>
+</head>
+<body data-page="routes">
+
+<header class="site-nav">
+  <div class="site-nav-inner">
+    <a class="site-brand" href="/">国学共读</a>
+    <nav class="site-links" aria-label="主导航">
+      <a class="site-link" href="/">书架</a>
+      <a class="site-link" href="/topics">专题</a>
+      <a class="site-link is-active" href="/routes" aria-current="page">路线</a>
+      <a class="site-link" href="/account">我的</a>
+    </nav>
+    <div class="site-nav-tools" aria-label="外观设置">
+      <details class="site-pal-pick" id="palPick">
+        <summary class="site-nav-tool" id="palBtn" title="主题配色"><span class="site-pal-dot"></span><span class="site-nav-tool-lbl">配色</span></summary>
+        <div class="site-pal-menu" id="palMenu"></div>
+      </details>
+      <button class="site-nav-tool" id="themeBtn" type="button" title="切换夜览 / 日间">夜览</button>
+    </div>
+  </div>
+</header>
+
+<main class="ws-main">
+  <div class="ws-page-head">
+    <h1 class="ws-page-title">学习路线</h1>
+    <p class="ws-page-desc">按处境与修身阶次编排跨书精读次序，每章静读后自动点亮</p>
+  </div>
+
+  <div class="routes-body">
+    <p class="routes-meta" id="routesMeta"></p>
+    <div id="routesList" aria-live="polite">
+      <div class="routes-loading">正在载入学习路线…</div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="site-band site-footer-inner">
+    <div class="site-footer-note">
+      各书原文出自公有领域古籍底本精校 · 支持离线阅读与多端同步 · © 2026 <a href="https://github.com/AIYAZONE/guoxue">国学经典共读</a>
+    </div>
+    <div class="site-footer-tools">
+      <button class="site-foot-btn" type="button" data-pwa-install>安装 <span class="pwa-app-suffix">APP</span></button>
+    </div>
+  </div>
+</footer>
+
+<script>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
+<script>
+(function () {
+  'use strict';
+
+  var PALS = [
+    { id: 'e', name: '松烟朱印', c: '#9e2e26' },
+    { id: 'a', name: '纸墨褐', c: '#7a4d2b' },
+    { id: 'b', name: '朱砂', c: '#9c322b' },
+    { id: 'c', name: '黛青', c: '#2a4f66' },
+    { id: 'd', name: '竹绿', c: '#3c5f45' }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  function initAppearanceControls() {
+    function getPal() { try { return localStorage.getItem('guoxue_pal') || 'e'; } catch (e) { return 'e'; } }
+    function renderPal() {
+      var menu = $('palMenu');
+      if (!menu) return;
+      var cur = getPal();
+      menu.innerHTML = PALS.map(function (p) {
+        return '<button type="button" data-pal-id="' + p.id + '" class="' + (p.id === cur ? 'on' : '') + '">'
+          + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
+      }).join('');
+    }
+    function apply(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      document.documentElement.setAttribute('data-pal', getPal());
+      if (window.GuoxueAppearance) window.GuoxueAppearance.sync();
+      var b = $('themeBtn');
+      if (b) b.textContent = t === 'dark' ? '日间' : '夜览';
+      renderPal();
+    }
+    var tb = $('themeBtn');
+    if (tb) tb.addEventListener('click', function () {
+      var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
+      apply(cur);
+    });
+    var pm = $('palMenu');
+    if (pm) pm.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('button[data-pal-id]') : null;
+      if (!b) return;
+      try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
+      apply(document.documentElement.getAttribute('data-theme') || 'light');
+      var pick = $('palPick');
+      if (pick) pick.removeAttribute('open');
+    });
+    document.addEventListener('click', function (e) {
+      var pick = $('palPick');
+      if (pick && pick.open && !pick.contains(e.target)) pick.removeAttribute('open');
+    });
+    apply(document.documentElement.getAttribute('data-theme') || 'light');
+  }
+
+  function mount() {
+    var GL = window.GuoxueLearning;
+    var list = $('routesList');
+    if (!GL || !list) return false;
+    GL.mountRoutes(list);
+    var meta = $('routesMeta');
+    if (meta) {
+      var parts = [];
+      if (Array.isArray(GL.ROUTES)) parts.push('共 ' + GL.ROUTES.length + ' 条进阶路线');
+      var ck = GL.getCheckin ? GL.getCheckin() : null;
+      if (ck && ck.totalDays > 0) parts.push('已熏陶 ' + ck.totalDays + ' 天');
+      meta.textContent = parts.join(' · ');
+    }
+    return true;
+  }
+
+  function boot() {
+    initAppearanceControls();
+    if (mount()) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      if (mount() || tries > 20) clearInterval(timer);
+    }, 100);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  document.addEventListener('guoxue:checkin-change', function () {
+    var GL = window.GuoxueLearning;
+    if (GL && $('routesList')) GL.mountRoutes($('routesList'));
+  });
+  document.addEventListener('guoxue:reading-stats-changed', function () {
+    var GL = window.GuoxueLearning;
+    if (GL && $('routesList')) GL.mountRoutes($('routesList'));
+  });
+  window.addEventListener('storage', function (e) {
+    if (!e || !e.key) return;
+    if (e.key === 'guoxue_daily_checkin_v1' || /_read_v1$|_last_v1$/.test(e.key)) {
+      var GL = window.GuoxueLearning;
+      if (GL && $('routesList')) GL.mountRoutes($('routesList'));
+    }
+  });
+})();
+</script>
+</body>
+</html>
