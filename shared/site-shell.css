@@ -254,6 +254,13 @@
   margin:0 auto;
   padding:40px calc(32px + env(safe-area-inset-right,0px)) 72px calc(32px + env(safe-area-inset-left,0px));
 }
+@media (min-width:1180px){
+  body[data-page="me"] .site-nav-inner,
+  body[data-page="me"] .site-band,
+  body[data-page="me"] .ws-main{
+    max-width:1320px;
+  }
+}
 .ws-page-head{
   display:flex;
   align-items:baseline;

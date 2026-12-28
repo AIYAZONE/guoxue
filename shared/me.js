@@ -750,7 +750,7 @@
       + '  </div>'
       + (c.quote ? '<div class="me-entry-quote">「' + esc(c.quote) + '」</div>' : '')
       + '  <div class="me-entry-note">' + renderNoteHtml(c.note) + '</div>'
-      + (c.tags && c.tags.length ? '<div class="me-entry-tags">' + esc(c.tags.map(function (t) { return '#' + t; }).join('  ')) + '</div>' : '')
+      + (c.tags && c.tags.length ? '<div class="me-entry-tags">' + esc(c.tags.map(function (t) { return '#' + t; }).join(' · ')) + '</div>' : '')
       + (c.compareRef ? '<div class="me-entry-compare">对照：《' + esc(c.compareRef.bookName) + '》' + esc(c.compareRef.chapterLabel) + '</div>' : '')
       + '  <div class="me-entry-foot">'
       + '    <span class="me-entry-time">' + esc(formatShortTime(c.createdAt)) + '</span>'
@@ -796,13 +796,13 @@
       var listItemsHtml = visible.map(function (c) {
         var isActive = activeItem && c.id === activeItem.id;
         var preview = plainSnippet(c.note || c.quote, 56);
-        return '<button type="button" class="me-idx-item' + (isActive ? ' is-active' : '') + '" data-select-note="' + esc(c.id) + '">'
+        return '<button type="button" class="me-idx-item' + (isActive ? ' is-active' : '') + '" aria-pressed="' + (isActive ? 'true' : 'false') + '" data-select-note="' + esc(c.id) + '">'
           + '  <div class="me-idx-top">'
           + '    <span class="me-idx-title">《' + esc(c.bookName) + '》· ' + esc(c.chapterLabel) + '</span>'
           + '    <span class="me-idx-time">' + esc(formatShortTime(c.createdAt)) + '</span>'
           + '  </div>'
           + '  <div class="me-idx-snip">' + esc(preview || '（无正文）') + '</div>'
-          + (c.tags && c.tags.length ? '<div class="me-idx-tags">' + esc(c.tags.slice(0, 3).map(function (t) { return '#' + t; }).join(' ')) + '</div>' : '')
+          + (c.tags && c.tags.length ? '<div class="me-idx-tags">' + esc(c.tags.slice(0, 3).map(function (t) { return '#' + t; }).join(' · ')) + '</div>' : '')
           + '</button>';
       }).join('');
 
@@ -992,7 +992,7 @@
         var chLbl = rec.chapterLabel || ('第' + (rec.chapterN || 1) + '章');
         var isActive = activeRec && rec._k === activeRec._k;
         var modeName = rec.mode && AI_MODE_LABELS[rec.mode] ? AI_MODE_LABELS[rec.mode] : '伴读';
-        return '<button type="button" class="me-idx-item' + (isActive ? ' is-active' : '') + '" data-select-ai="' + esc(rec._k) + '">'
+        return '<button type="button" class="me-idx-item' + (isActive ? ' is-active' : '') + '" aria-pressed="' + (isActive ? 'true' : 'false') + '" data-select-ai="' + esc(rec._k) + '">'
           + '  <div class="me-idx-top">'
           + '    <span class="me-idx-title">《' + esc(bName) + '》· ' + esc(chLbl) + '</span>'
           + '    <span class="me-idx-time">' + esc(formatShortTime(rec.updatedAt)) + '</span>'
@@ -1109,6 +1109,19 @@
     return 'reading';
   }
 
+  function scrollDetailTopIfNeeded(detailEl) {
+    if (!detailEl) return;
+    var rect = detailEl.getBoundingClientRect();
+    var navOffset = 72;
+    if (rect.top < navOffset - 8) {
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + rect.top - navOffset),
+        behavior: reduce ? 'auto' : 'smooth'
+      });
+    }
+  }
+
   function bindEvents() {
     var nav = $('meNav');
     if (nav) {
@@ -1139,11 +1152,16 @@
           state.activeNoteId = sel.getAttribute('data-select-note');
           var items = notesPanel.querySelectorAll('[data-select-note]');
           for (var i = 0; i < items.length; i++) {
-            items[i].classList.toggle('is-active', items[i].getAttribute('data-select-note') === state.activeNoteId);
+            var on = items[i].getAttribute('data-select-note') === state.activeNoteId;
+            items[i].classList.toggle('is-active', on);
+            items[i].setAttribute('aria-pressed', on ? 'true' : 'false');
           }
           var found = getNotes().find(function (x) { return x && x.id === state.activeNoteId; });
           var dHost = $('meNoteDetail');
-          if (dHost) dHost.innerHTML = noteDetailHtml(found);
+          if (dHost) {
+            dHost.innerHTML = noteDetailHtml(found);
+            scrollDetailTopIfNeeded(dHost);
+          }
           return;
         }
         if (t.id === 'meNotesMoreBtn' || t.getAttribute('data-more-notes')) {
@@ -1205,11 +1223,16 @@
           state.activeAiKey = sel.getAttribute('data-select-ai');
           var items = aiPanel.querySelectorAll('[data-select-ai]');
           for (var i = 0; i < items.length; i++) {
-            items[i].classList.toggle('is-active', items[i].getAttribute('data-select-ai') === state.activeAiKey);
+            var on = items[i].getAttribute('data-select-ai') === state.activeAiKey;
+            items[i].classList.toggle('is-active', on);
+            items[i].setAttribute('aria-pressed', on ? 'true' : 'false');
           }
           var found = getAiList().find(function (x) { return x && x._k === state.activeAiKey; });
           var dHost = $('meAiDetail');
-          if (dHost) dHost.innerHTML = aiDetailHtml(found);
+          if (dHost) {
+            dHost.innerHTML = aiDetailHtml(found);
+            scrollDetailTopIfNeeded(dHost);
+          }
           return;
         }
         if (t.id === 'meAiMoreBtn' || t.getAttribute('data-more-ai')) {
