@@ -12,6 +12,7 @@ import {
   getAdminStatus,
   getAiConfig,
   getCrossIndex,
+  getPublicAiLimits,
   getPublicUserEntitlements,
   getSupabaseConfig,
   grantTrialAiCredits,
@@ -330,6 +331,7 @@ app.get('/api/ai-config', (req, res) => {
     reason: cfg.reason || null,
     providerName: cfg.providerName,
     model: cfg.model,
+    limits: getPublicAiLimits(),
   });
 });
 
