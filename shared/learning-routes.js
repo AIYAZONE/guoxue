@@ -6,6 +6,7 @@
   'use strict';
 
   var LS_CHECKIN = 'guoxue_daily_checkin_v1';
+  var LS_ROUTE_OPEN = 'guoxue_routes_open_v1';
 
   var ROUTES = [
     {
@@ -199,11 +200,26 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  /* 记住每条路线的展开 / 折叠状态（跨刷新保持，键为路线 id） */
+  function getOpenMap() {
+    try {
+      var raw = localStorage.getItem(LS_ROUTE_OPEN);
+      var o = raw ? JSON.parse(raw) : null;
+      return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    } catch (e) { return {}; }
+  }
+
+  function saveOpenMap(map) {
+    try { localStorage.setItem(LS_ROUTE_OPEN, JSON.stringify(map)); } catch (e) {}
+  }
+
   /* 生成 4 条进阶路线的可展开列表 HTML（进度取自本地已读数据） */
   function routeListHtml() {
+    var openMap = getOpenMap();
     return ROUTES.map(function (rt, idx) {
       var prog = getRouteProgress(rt);
-      var isOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
+      var defOpen = idx === 0 || (prog.done > 0 && prog.done < prog.total);
+      var isOpen = Object.prototype.hasOwnProperty.call(openMap, rt.id) ? !!openMap[rt.id] : defOpen;
       var stepsHtml = prog.steps.map(function (st, si) {
         return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + escKey(st.bookKey) + '/#ch-' + st.n + '">'
           + '  <span class="me-step-mark">' + (st.done ? '✓' : (si + 1)) + '</span>'
@@ -214,7 +230,7 @@
           + '  <span class="me-step-go">' + (st.done ? '重温' : '去读 →') + '</span>'
           + '</a>';
       }).join('');
-      return '<details class="me-route"' + (isOpen ? ' open' : '') + '>'
+      return '<details class="me-route" data-route-id="' + escKey(rt.id) + '"' + (isOpen ? ' open' : '') + '>'
         + '  <summary>'
         + '    <div class="me-route-head">'
         + '      <div class="me-route-title-wrap">'
@@ -235,6 +251,19 @@
   function mountRoutes(rootEl) {
     if (!rootEl) return;
     rootEl.innerHTML = '<div class="me-route-list">' + routeListHtml() + '</div>';
+    // 展开 / 折叠后写回本地，刷新后保持原状
+    var items = rootEl.querySelectorAll('details.me-route');
+    for (var i = 0; i < items.length; i++) {
+      (function (el) {
+        el.addEventListener('toggle', function () {
+          var id = el.getAttribute('data-route-id');
+          if (!id) return;
+          var map = getOpenMap();
+          map[id] = !!el.open;
+          saveOpenMap(map);
+        });
+      })(items[i]);
+    }
   }
 
   window.GuoxueLearning = {
