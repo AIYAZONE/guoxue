@@ -1,6 +1,6 @@
 /* 国学经典共读 · 统一专题页控制器
- * - 合并原首页「主题研读路径」与弹窗「主题索引」
- * - 左侧精选路径 + 母题分类目录，右侧实时经文清单与书目筛选
+ * - 左栏 13 个母题索引，右侧实时经文清单与书目筛选
+ * - 命中路线主题的母题，在详情给出「按学习路线顺序精读」入口
  * - 支持 ?topic=<id> 深链与精确跳读至原书原段
  */
 (function () {
@@ -15,36 +15,12 @@
     { id: 'd', name: '竹绿', c: '#3c5f45' }
   ];
 
-  // 精选研读路径：与 /api/cross-index 母题同源联动
-  var CURATED_PATHS = [
-    {
-      id: 'zhiren',
-      title: '知人识微，任贤察德',
-      kicker: '识人用人 · 冰鉴 × 长短经',
-      desc: '从神骨、情态与言行细微处辨清心术与格局，借助伴读剖析招聘与合作中的判断盲区。',
-      startBook: 'bingjian',
-      startCh: 1,
-      startLabel: '《冰鉴》首章'
-    },
-    {
-      id: 'yongshi',
-      title: '审势知机，经权相济',
-      kicker: '审势权变 · 素书 × 长短经',
-      desc: '看清局势强弱与进退分寸，在原则常道与灵活变通之间厘清关键取舍。',
-      startBook: 'sushu',
-      startCh: 1,
-      startLabel: '《素书》原始章'
-    },
-    {
-      id: 'zhizhi',
-      title: '知止而后定，反求诸己',
-      kicker: '修身定静 · 大学 × 止学',
-      desc: '在复杂局面里先定心神、辨本末、明止境，用逐句省察守住长期的边界与定力。',
-      startBook: 'daxue',
-      startCh: 1,
-      startLabel: '《大学》经一章'
-    }
-  ];
+  // 命中学习路线的母题：给出按序精读入口（标题与 learning-routes.js 对应路线一致）
+  var TOPIC_ROUTE = {
+    zhiren: '观人识微格局',
+    yongshi: '审势权变处世',
+    zhizhi: '修心定静安顿'
+  };
 
   var state = {
     index: null,
@@ -105,13 +81,6 @@
     apply(document.documentElement.getAttribute('data-theme') || 'light');
   }
 
-  function curatedById(id) {
-    for (var i = 0; i < CURATED_PATHS.length; i++) {
-      if (CURATED_PATHS[i].id === id) return CURATED_PATHS[i];
-    }
-    return null;
-  }
-
   function conceptById(id) {
     var list = (state.index && state.index.concepts) || [];
     for (var i = 0; i < list.length; i++) {
@@ -145,18 +114,6 @@
     var nav = $('topicsNav');
     if (!nav || !state.index) return;
     var concepts = state.index.concepts || [];
-    var availMap = {};
-    concepts.forEach(function (c) { availMap[c.id] = c; });
-
-    var pathsHtml = CURATED_PATHS.filter(function (p) { return !!availMap[p.id]; }).map(function (p) {
-      var active = p.id === state.selectedId;
-      return '<button type="button" class="tp-item' + (active ? ' is-active' : '') + '" data-topic-id="' + esc(p.id) + '">'
-        + '  <span class="tp-item-main">'
-        + '    <span class="tp-item-name">' + esc(p.title) + '</span>'
-        + '    <span class="tp-item-sub">' + esc(p.kicker) + '</span>'
-        + '  </span>'
-        + '</button>';
-    }).join('');
 
     var conceptsHtml = concepts.map(function (c) {
       var active = c.id === state.selectedId;
@@ -170,14 +127,7 @@
         + '</button>';
     }).join('');
 
-    nav.innerHTML = ''
-      + (pathsHtml ? (
-        '<div class="tp-group">'
-        + '  <div class="tp-group-title">精选研读路径</div>'
-        + '  <div class="tp-group-list">' + pathsHtml + '</div>'
-        + '</div>'
-      ) : '')
-      + '<div class="tp-group">'
+    nav.innerHTML = '<div class="tp-group">'
       + '  <div class="tp-group-title">全部母题索引</div>'
       + '  <div class="tp-group-list">' + conceptsHtml + '</div>'
       + '</div>';
@@ -192,7 +142,6 @@
       return;
     }
 
-    var curated = curatedById(cur.id);
     var pidSet = {};
     (cur.passageIds || []).forEach(function (id) { pidSet[id] = true; });
     var allHits = (state.index.passages || []).filter(function (p) { return !!pidSet[p.id]; });
@@ -219,10 +168,11 @@
           + esc(state.bookNameMap[bk] || bk) + '</button>';
       }).join('');
 
-    var startStrip = curated
-      ? '<div class="tp-start-strip">'
-        + '  <div class="tp-start-meta"><span>推荐起读</span>' + esc(curated.startLabel) + '</div>'
-        + '  <a class="ws-btn" href="/' + esc(curated.startBook) + '/#ch-' + curated.startCh + '">展卷精读 →</a>'
+    var rtTitle = TOPIC_ROUTE[cur.id];
+    var routeStrip = rtTitle
+      ? '<div class="tp-route-strip">'
+        + '  <div class="tp-route-meta"><span>学习路线</span>' + esc(rtTitle) + ' · 按序精读</div>'
+        + '  <a class="ws-btn" href="/routes">查看路线 →</a>'
         + '</div>'
       : '';
 
@@ -254,11 +204,11 @@
 
     root.innerHTML = ''
       + '<header class="tp-head">'
-      + '  <div class="tp-kicker">' + esc(curated ? curated.kicker : cur.category) + '</div>'
-      + '  <h2 class="tp-title">' + esc(curated ? curated.title : cur.name) + '</h2>'
-      + '  <p class="tp-desc">' + esc(curated ? curated.desc : cur.desc) + '</p>'
+      + '  <div class="tp-kicker">' + esc(cur.category) + '</div>'
+      + '  <h2 class="tp-title">' + esc(cur.name) + '</h2>'
+      + '  <p class="tp-desc">' + esc(cur.desc) + '</p>'
       + (bookNamesText ? '<div class="tp-books-line">涉及典籍：' + esc(bookNamesText) + '</div>' : '')
-      +    startStrip
+      +    routeStrip
       + '</header>'
       + '<div class="tp-filter-row">'
       + '  <nav class="tp-filter-tabs" aria-label="按典籍筛选">' + filterHtml + '</nav>'

@@ -126,8 +126,8 @@
   font-variant-numeric:tabular-nums;
 }
 
-/* 精选路径起读引导条（仅开放细线，无厚边框卡） */
-.tp-start-strip{
+/* 学习路线入口条（仅开放细线，无厚边框卡） */
+.tp-route-strip{
   margin-top:20px;
   padding:14px 0 0;
   border-top:1px solid var(--border);
@@ -137,11 +137,11 @@
   gap:16px;
   flex-wrap:wrap;
 }
-.tp-start-meta{
+.tp-route-meta{
   font-size:13.5px;
   color:var(--ink);
 }
-.tp-start-meta span{
+.tp-route-meta span{
   color:var(--muted);
   margin-right:6px;
 }
