@@ -14,6 +14,7 @@ import {
   getCrossIndex,
   getPublicUserEntitlements,
   getSupabaseConfig,
+  grantTrialAiCredits,
   handleSocraticRequest,
   listAdminRedemptionCodes,
   loginAdminWithPasscode,
@@ -443,6 +444,22 @@ app.post('/api/redeem', async (req, res) => {
     res.status(result.status).json(result.json);
   } catch (err) {
     res.status(502).json({ error: err?.message || '兑换服务请求失败' });
+  }
+});
+
+app.post('/api/trial', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const guard = assertAiRequestAllowed(req);
+  if (!guard.ok) {
+    res.status(guard.status).json({ error: guard.error });
+    return;
+  }
+  const accessToken = extractBearerToken(req);
+  try {
+    const result = await grantTrialAiCredits({ accessToken });
+    res.status(result.status).json(result.json);
+  } catch (err) {
+    res.status(502).json({ error: err?.message || '体验额度发放服务请求失败' });
   }
 });
 

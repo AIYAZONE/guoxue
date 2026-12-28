@@ -1,4 +1,4 @@
-import { getAiConfig } from '../lib/api-handlers.js';
+import { getAiConfig, getPublicAiLimits } from '../lib/api-handlers.js';
 
 export default function handler(req, res) {
   if (req.method !== 'GET') {
@@ -12,5 +12,6 @@ export default function handler(req, res) {
     reason: cfg.reason || null,
     providerName: cfg.providerName,
     model: cfg.model,
+    limits: getPublicAiLimits(),
   });
 }

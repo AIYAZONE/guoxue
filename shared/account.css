@@ -970,6 +970,16 @@
   flex:none;
   height:var(--ctl-h);
 }
+.acct-trial-box{
+  display:flex;
+  flex-direction:column;
+  gap:var(--sp-2);
+  padding:var(--sp-3) var(--sp-4);
+  border:1px solid var(--accent);
+  border-radius:8px;
+  background:var(--accent-bg);
+}
+.acct-trial-box .acct-btn{align-self:flex-start}
 
 /* ── 阅读足迹 ── */
 .rs-overview{grid-template-columns:repeat(3,minmax(0,1fr))}

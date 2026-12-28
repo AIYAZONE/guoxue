@@ -509,11 +509,8 @@
       .catch(function () { return { passages: [], concepts: [] }; });
   }
 
-  function quoteBlockLines(prefix, text) {
-    return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(function (ln) { return prefix + ln; });
-  }
-
   function exportKnowledgeBase(sampleOnly) {
+    if (!window.GuoxueKbExport) { toast('导出模块未加载，请刷新重试'); return; }
     ensureCrossIndex().then(function (idx) {
       var notesAll = getNotes();
       var reflects = getReflects();
@@ -533,49 +530,17 @@
 
       var notes = sampleOnly ? notesAll.slice(0, 3) : notesAll;
       var shengs = sampleOnly ? shengList.slice(0, 2) : shengList;
-      var conceptMap = {};
-      (idx.concepts || []).forEach(function (c) { conceptMap[c.id] = c.name; });
-      var passageConcepts = {};
-      (idx.passages || []).forEach(function (p) { if (p && p.id) passageConcepts[p.id] = p.concepts || []; });
 
-      var lines = [
-        '---',
-        'title: 国学经典共读 · 双链知识库' + (sampleOnly ? '（示例）' : ''),
-        'format: obsidian-notion-kb',
-        'exported_at: ' + new Date().toISOString(),
-        'notes_count: ' + notes.length,
-        '---',
-        '',
-        '# 国学经典共读 · 双链知识库' + (sampleOnly ? '（前 3 条示例）' : ''),
-        ''
-      ];
-      notes.forEach(function (c, i) {
-        var pid = c.bookKey + ':' + c.chapterN + ':' + c.paraIndex;
-        var bookLink = '[[' + c.bookName + '/' + c.chapterLabel + ']]';
-        var matchedNames = (passageConcepts[pid] || []).map(function (id) { return conceptMap[id] || id; });
-        lines.push('### ' + (i + 1) + '. ' + bookLink + ' · 第 ' + ((c.paraIndex || 0) + 1) + ' 段', '');
-        lines.push('> [!quote] 原文 · [[' + c.bookName + ']]');
-        quoteBlockLines('> ', c.quote).forEach(function (ln) { lines.push(ln); });
-        lines.push('', '> [!note] 思考札记');
-        quoteBlockLines('> ', c.note).forEach(function (ln) { lines.push(ln); });
-        var refObj = reflects[pid];
-        if (refObj && refObj.answer && String(refObj.answer).trim()) {
-          lines.push('', '> [!question] 本段自省');
-          quoteBlockLines('> ', String(refObj.answer).trim()).forEach(function (ln) { lines.push(ln); });
-        }
-        lines.push('');
-        if (matchedNames.length) lines.push('- 所属母题：' + matchedNames.map(function (n) { return '[[母题/' + n + ']]'; }).join(' · '));
-        if (c.tags && c.tags.length) lines.push('- 标签：' + c.tags.map(function (t) { return '#' + t; }).join(' '));
-        lines.push('');
+      var files = window.GuoxueKbExport.buildVaultFiles({
+        notes: notes,
+        shengList: shengs,
+        reflects: reflects,
+        crossIndex: idx,
+        books: state.books,
+        sampleOnly: sampleOnly,
       });
-      if (shengs.length) {
-        lines.push('## 章节省察档案', '');
-        shengs.forEach(function (s) {
-          lines.push('- [[' + s.bookName + '/第 ' + s.chN + ' 章]]：' + s.text.replace(/\r?\n+/g, ' '));
-        });
-      }
-      downloadFile(lines.join('\n'), sampleOnly ? '国学共读-双链知识库示例.md' : '国学共读-双链知识库.md', 'text/markdown;charset=utf-8');
-      toast(sampleOnly ? '已导出双链知识库示例（前 3 条）' : '已导出完整双链知识库');
+      window.GuoxueKbExport.downloadVaultZip(files, sampleOnly ? '国学共读-知识库示例.zip' : '国学共读-知识库.zip');
+      toast(sampleOnly ? '已导出双链知识库示例（前 3 条）' : '已导出完整双链知识库（Obsidian 库）');
     });
   }
 
@@ -806,7 +771,7 @@
       + '<div class="me-kb-gate" id="meKbGate"' + (state.kbGateOpen ? '' : ' hidden') + '>'
       + '  <div class="me-kb-gate-copy">'
       + '    <strong>双链知识库导出为修身智囊 Pro 工具</strong>'
-      + '    <span>普通 Markdown 与 JSON 备份永久免费；双链版自动生成书名章节双链、Callout 卡片与母题聚合索引。</span>'
+      + '    <span>普通 Markdown 与 JSON 备份永久免费；双链版导出为多文件 Obsidian 库（.zip），含书名章节双链、Callout 卡片与母题聚合索引，解压后可直接生成反向链接与关系图谱。</span>'
       + '  </div>'
       + '  <div class="me-kb-gate-acts">'
       + '    <button type="button" class="ws-btn ghost" id="meKbSampleBtn">导出示例</button>'

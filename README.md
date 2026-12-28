@@ -128,7 +128,8 @@ SUPABASE_SERVICE_ROLE_KEY=<service_role key>    # 仅服务端；仅「注销账
   - `GET /api/entitlements`：返回当前用户的方案（`free` / `pro` / `lifetime`）、今日 AI 伴读剩余额度与加油点数（未建表或未配置时自动降级为免费版）。
   - `POST /api/redeem`：凭 `SUPABASE_SERVICE_ROLE_KEY` 在服务端校验并核销兑换码，激活「修身智囊 Pro」或 AI 加油包，解锁高额度 AI 职场推演与双链知识库完整导出。
   - `/admin`：站长兑换码生成与码池管理后台（需配置 `ADMIN_PASSCODE` 环境变量解锁），支持批量发码、实时核销状态追踪、导出 CSV 与一键复制发货文案。
-  - `AI_DAILY_FREE_LIMIT`（默认 `5`）与 `AI_DAILY_PRO_LIMIT`（默认 `100`）可在环境变量调整；设为 `0` 表示不限次数。
+  - `POST /api/trial`：免费用户每日额度用尽时**一次性领取 Pro 体验额度**（默认 3 次，写入永久加油包），每个账号仅限一次；需先执行 [`supabase/migrations/0003_trial_grant.sql`](./supabase/migrations/0003_trial_grant.sql) 增加 `trial_granted` 标记。
+  - `AI_DAILY_FREE_LIMIT`（默认 `5`）与 `AI_DAILY_PRO_LIMIT`（默认 `100`）可在环境变量调整；设为 `0` 表示不限次数。`AI_TRIAL_GRANT_LIMIT`（默认 `3`）控制免费档一次性 Pro 体验额度，设为 `0` 关闭该功能。
 
 ### 数据库与鉴权（照抄版清单）
 

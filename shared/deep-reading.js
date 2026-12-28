@@ -1239,14 +1239,40 @@
         var acc = window.GuoxueAccount;
         var ent = quotaObj || (acc && acc.getEntitlements ? acc.getEntitlements() : null);
         var showLogin = ent && !ent.authenticated && ent.configured;
+        var trialLimit = (state.aiConfig && state.aiConfig.limits && typeof state.aiConfig.limits.trial === 'number')
+          ? state.aiConfig.limits.trial : 0;
+        var canClaimTrial = ent && ent.authenticated && ent.configured
+          && !ent.isPro && !ent.trialGranted && trialLimit > 0;
         aMsg.innerHTML = (answer ? renderAiMarkdown(answer) : '')
           + '<div class="cp-ai-upgrade">'
           + '  <div class="cp-ai-upgrade-msg">' + esc(friendlyAiError(message)) + '</div>'
           + '  <div class="cp-ai-upgrade-acts">'
           + (showLogin ? '<button type="button" class="btn ghost" data-ai-open-auth="1">登录账号</button>' : '')
-          + '    <a class="btn" href="/account">前往用户中心兑换 Pro</a>'
+          + (canClaimTrial ? '<button type="button" class="btn cp-btn-primary" data-ai-claim-trial="1">免费领取 ' + esc(String(trialLimit)) + ' 次 Pro 体验</button>' : '')
+          + '    <a class="btn' + (canClaimTrial || showLogin ? ' ghost' : '') + '" href="/account">前往用户中心兑换 Pro</a>'
           + '  </div>'
+          + (canClaimTrial ? '  <div class="cp-ai-upgrade-hint">首次用尽可免费领取，每个账号限一次；领取后可立即继续伴读。</div>' : '')
           + '</div>';
+        if (canClaimTrial && acc && acc.claimTrialCredit) {
+          var claimBtn = aMsg.querySelector('[data-ai-claim-trial]');
+          if (claimBtn) {
+            claimBtn.addEventListener('click', function () {
+              var label = '免费领取 ' + trialLimit + ' 次 Pro 体验';
+              claimBtn.disabled = true;
+              claimBtn.textContent = '领取中…';
+              acc.claimTrialCredit().then(function (res) {
+                if (!res || res.error) {
+                  if (claimBtn.isConnected) { claimBtn.disabled = false; claimBtn.textContent = label; }
+                  return;
+                }
+                updateAiQuotaUi();
+                var hintEl = aMsg.querySelector('.cp-ai-upgrade-hint');
+                if (hintEl) hintEl.textContent = res.message || '已到账，可继续伴读';
+                if (claimBtn.parentNode) claimBtn.parentNode.removeChild(claimBtn);
+              });
+            });
+          }
+        }
         return;
       }
       aMsg.innerHTML = (answer ? renderAiMarkdown(answer) : '')
@@ -1900,7 +1926,7 @@
       gate.innerHTML = ''
         + '<div class="dm-kb-gate-copy">'
         + '  <strong>双链知识库导出（Obsidian / Notion / 飞书）为修身智囊 Pro 工具</strong>'
-        + '  <span>普通 Markdown 与 JSON 备份永久免费；双链版自动生成 YAML 元信息、<code>[[书名/章节]]</code> 双向链接、Callout 卡片与 13 大母题聚合索引。</span>'
+        + '  <span>普通 Markdown 与 JSON 备份永久免费；双链版导出为多文件 Obsidian 库（.zip），自动生成 <code>[[书名/章节]]</code>、<code>[[母题]]</code> 双向链接、Callout 卡片与母题聚合索引，解压后可直接生成反向链接与关系图谱。</span>'
         + '</div>'
         + '<div class="dm-kb-gate-acts">'
         + '  <button type="button" class="btn ghost" id="dmKbSampleBtn">导出示例（前 3 条）</button>'
@@ -2297,14 +2323,9 @@
     });
   }
 
-  function quoteBlockLines(prefix, text) {
-    return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(function (ln) {
-      return prefix + ln;
-    });
-  }
-
   function exportKnowledgeBaseMarkdown(opts) {
     var sampleOnly = !!(opts && opts.sampleOnly);
+    if (!window.GuoxueKbExport) { toast('导出模块未加载，请刷新重试'); return; }
     Promise.all([fetchBooksList(), fetchCrossIndex()]).then(function (res) {
       var books = res[0] || [];
       var idx = res[1] || { passages: [] };
@@ -2332,90 +2353,17 @@
       var notes = sampleOnly ? notesAll.slice(0, 3) : notesAll;
       var shengs = sampleOnly ? shengList.slice(0, 2) : shengList;
 
-      var passageConcepts = {};
-      (idx.passages || []).forEach(function (p) {
-        if (p && p.id) passageConcepts[p.id] = p.concepts || [];
+      var files = window.GuoxueKbExport.buildVaultFiles({
+        notes: notes,
+        shengList: shengs,
+        reflects: reflects,
+        crossIndex: idx,
+        books: books,
+        sampleOnly: sampleOnly,
       });
-
-      var themeBuckets = {};
-      var nowStr = new Date().toISOString();
-      var lines = [
-        '---',
-        'title: 国学经典共读 · 双链知识库' + (sampleOnly ? '（示例）' : ''),
-        'source: https://guoxue.aiyazone.com',
-        'format: obsidian-notion-kb',
-        'mode: ' + (sampleOnly ? 'sample' : 'full'),
-        'exported_at: ' + nowStr,
-        'notes_count: ' + notes.length,
-        'tags: [国学共读, 职场修身, 经典双链]',
-        '---',
-        '',
-        '# 国学经典共读 · 双链知识库' + (sampleOnly ? '（前 3 条示例）' : ''),
-        '',
-        '> 适用工具：Obsidian（原生支持 `[[双链]]` 与 Callout）/ Notion / 飞书文档直接导入 Markdown。',
-        '',
-      ];
-
-      if (notes.length) {
-        lines.push('## 一、句段札记卡片（' + notes.length + (sampleOnly && notesAll.length > 3 ? ' / 共 ' + notesAll.length : '') + ' 条）', '');
-        notes.forEach(function (c, i) {
-          var pid = anchorKey(c.bookKey, c.chapterN, c.paraIndex);
-          var matchedIds = passageConcepts[pid] || [];
-          var matchedNames = matchedIds.map(themeNameById);
-          var bookLink = '[[' + c.bookName + '/' + c.chapterLabel + ']]';
-          var themeLinks = matchedNames.map(function (n) { return '[[母题/' + n + ']]'; });
-          var hashTags = (c.tags || []).map(function (t) { return '#' + t; });
-
-          matchedNames.forEach(function (n) {
-            themeBuckets[n] = themeBuckets[n] || [];
-            themeBuckets[n].push({ label: '《' + c.bookName + '》' + c.chapterLabel, link: bookLink, snippet: String(c.note || '').slice(0, 48) });
-          });
-
-          lines.push('### ' + (i + 1) + '. ' + bookLink + ' · 第 ' + ((c.paraIndex || 0) + 1) + ' 段');
-          lines.push('');
-          lines.push('> [!quote] 原文 · [[' + c.bookName + ']]');
-          quoteBlockLines('> ', c.quote).forEach(function (ln) { lines.push(ln); });
-          lines.push('');
-          lines.push('> [!note] 思考札记');
-          quoteBlockLines('> ', c.note).forEach(function (ln) { lines.push(ln); });
-          var refObj = reflects[pid];
-          if (refObj && refObj.answer && String(refObj.answer).trim()) {
-            lines.push('');
-            lines.push('> [!question] 本段自省');
-            quoteBlockLines('> ', String(refObj.answer).trim()).forEach(function (ln) { lines.push(ln); });
-          }
-          lines.push('');
-          if (themeLinks.length) lines.push('- 所属母题：' + themeLinks.join(' · '));
-          if (hashTags.length) lines.push('- 标签：' + hashTags.join(' '));
-          if (c.compareRef) lines.push('- 跨书互参：[[' + c.compareRef.bookName + '/' + c.compareRef.chapterLabel + ']]');
-          if (c.createdAt) lines.push('- 记录日期：' + String(c.createdAt).slice(0, 10));
-          lines.push('');
-        });
-      }
-
-      var bucketKeys = Object.keys(themeBuckets);
-      if (bucketKeys.length) {
-        lines.push('## 二、母题脉络索引', '');
-        bucketKeys.forEach(function (tName) {
-          lines.push('### [[母题/' + tName + ']]');
-          themeBuckets[tName].forEach(function (item) {
-            lines.push('- ' + item.link + '：' + item.snippet.replace(/\s+/g, ' '));
-          });
-          lines.push('');
-        });
-      }
-
-      if (shengs.length) {
-        lines.push('## 三、章节省察档案', '');
-        shengs.forEach(function (s) {
-          lines.push('- [[' + s.bookName + '/第 ' + s.chN + ' 章]]：' + s.text.replace(/\r?\n+/g, ' '));
-        });
-        lines.push('');
-      }
-
-      var fname = sampleOnly ? '国学共读-双链知识库示例.md' : '国学共读-双链知识库.md';
-      downloadFile(lines.join('\n'), fname, 'text/markdown;charset=utf-8');
-      toast(sampleOnly ? '已导出双链知识库示例（前 3 条）' : '已导出完整双链知识库');
+      var fname = sampleOnly ? '国学共读-知识库示例.zip' : '国学共读-知识库.zip';
+      window.GuoxueKbExport.downloadVaultZip(files, fname);
+      toast(sampleOnly ? '已导出双链知识库示例（前 3 条）' : '已导出完整双链知识库（Obsidian 库）');
     });
   }
 

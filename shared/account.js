@@ -19,6 +19,7 @@
   var HEALTH_URL = '/api/sb/auth/v1/health';
   var ENTITLEMENTS_URL = '/api/entitlements';
   var REDEEM_URL = '/api/redeem';
+  var TRIAL_URL = '/api/trial';
 
   var LS_CARDS = 'guoxue_cards_v1';
   var LS_REFLECT = 'guoxue_reflect_v1';
@@ -59,6 +60,7 @@
     authenticated: false,
     configured: false,
     redeemAvailable: false,
+    trialGranted: false,
   };
   var LS_ENT_CACHE = 'guoxue_ent_cache_v1';
   var entitlements = Object.assign({}, defaultEntitlements);
@@ -600,6 +602,35 @@
       });
     }).catch(function (err) {
       return { error: { message: (err && err.message) || '兑换失败，请稍后重试' } };
+    });
+  }
+
+  // 免费档一次性 Pro 体验额度领取（需登录；每账号仅一次，由服务端 trial_granted 幂等控制）
+  function claimTrialCredit() {
+    return getAccessToken().then(function (token) {
+      if (!token) return { error: { message: '请先登录账号后再领取 Pro 体验额度' } };
+      return fetch(TRIAL_URL, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + token,
+        },
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || '领取失败，请稍后重试');
+          if (j && j.entitlement) setEntitlements(j.entitlement);
+          else refreshEntitlements();
+          return {
+            ok: true,
+            already: !!(j && j.already),
+            granted: (j && j.granted) || 0,
+            message: (j && j.message) || '领取成功',
+            entitlement: getEntitlements(),
+          };
+        });
+      });
+    }).catch(function (err) {
+      return { error: { message: (err && err.message) || '领取失败，请稍后重试' } };
     });
   }
 
@@ -1360,9 +1391,45 @@
     });
   }
 
+  var aiLimits = { free: null, pro: null, trial: null, loaded: false };
+  function ensureAiLimits() {
+    if (aiLimits.loaded) return Promise.resolve(aiLimits);
+    return fetch('/api/ai-config', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var lim = d && d.limits;
+        if (lim) {
+          if (typeof lim.free === 'number') aiLimits.free = lim.free;
+          if (typeof lim.pro === 'number') aiLimits.pro = lim.pro;
+          if (typeof lim.trial === 'number') aiLimits.trial = lim.trial;
+        }
+        aiLimits.loaded = true;
+        return aiLimits;
+      })
+      .catch(function () { aiLimits.loaded = true; return aiLimits; });
+  }
+
+  // 每日 AI 额度文案：0 表示不限次；未取到真实值时回退到给定文案
+  function aiLimitPhrase(n, fallback) {
+    if (n === 0) return '不限次';
+    if (typeof n === 'number' && n > 0) return '每日 ' + n + ' 次';
+    return fallback;
+  }
+
   function openEntitlementGuide() {
     var existing = document.getElementById('acctPlanModal');
     if (existing) { existing.classList.add('open'); return; }
+    ensureAiLimits().then(buildEntitlementGuide);
+  }
+
+  function buildEntitlementGuide() {
+    if (document.getElementById('acctPlanModal')) return;
+    var freePhrase = aiLimitPhrase(aiLimits.free, '每日 5 次');
+    var proPhrase = aiLimitPhrase(aiLimits.pro, '每日 100 次');
+    var lifetimePhrase = (aiLimits.pro === 0) ? '不限次' : (proPhrase + '（与 Pro 同额度）');
+    var trialPhrase = (typeof aiLimits.trial === 'number' && aiLimits.trial > 0)
+      ? ('免费额度用尽可一次性领 ' + aiLimits.trial + ' 次 Pro 体验')
+      : '';
     var mask = document.createElement('div');
     mask.className = 'acct-plan-mask open';
     mask.id = 'acctPlanModal';
@@ -1383,7 +1450,7 @@
       + '        <div class="acct-tier-sub">永久免费 · 默认开放</div>'
       + '        <ul>'
       + '          <li>全站 6 部典籍精校原文与译注</li>'
-      + '          <li>AI 伴读：<b>每日 5 次</b>（北京时间 00:00 刷新）</li>'
+      + '          <li>AI 伴读：<b>' + esc(freePhrase) + '</b>' + (trialPhrase ? '（' + esc(trialPhrase) + '）' : '') + '，北京时间 00:00 刷新</li>'
       + '          <li>本地笔记与标准 Markdown / JSON 导出</li>'
       + '          <li>多端账号云端同步与二维码书签图</li>'
       + '        </ul>'
@@ -1393,7 +1460,7 @@
       + '        <div class="acct-tier-sub">按月 / 按年兑换激活</div>'
       + '        <ul>'
       + '          <li>包含基础共读版全部能力</li>'
-      + '          <li>AI 伴读：<b>每日 100 次</b>（职场推演等全模式）</li>'
+      + '          <li>AI 伴读：<b>' + esc(proPhrase) + '</b>（职场推演等全模式）</li>'
       + '          <li>Obsidian / Notion 双链知识库完整导出</li>'
       + '          <li>专属进阶深度解读优先体验</li>'
       + '        </ul>'
@@ -1403,7 +1470,7 @@
       + '        <div class="acct-tier-sub">永久有效 · 免续费</div>'
       + '        <ul>'
       + '          <li>包含修身智囊 Pro 全部权益</li>'
-      + '          <li>AI 伴读：<b>每日高额 / 策略不限次</b></li>'
+      + '          <li>AI 伴读：<b>' + esc(lifetimePhrase) + '</b></li>'
       + '          <li>永久双链知识库导出</li>'
       + '          <li>后续典籍与研读新功能持续开放</li>'
       + '        </ul>'
@@ -1462,6 +1529,8 @@
         : '输入兑换码可激活「修身智囊 Pro」或 AI 加油包；兑换需先登录账号以绑定权益。')
       : '激活「修身智囊 Pro」可解锁每日高额度 AI 职场推演与 Obsidian / Notion 双链知识库完整导出。';
 
+    var canClaimTrial = !isPending && signedIn && !unavailable && !ent.isPro && !ent.trialGranted;
+
     return '<section class="acct-sec" id="acctEntitlementSec">'
       + '  <div class="acct-sec-head">'
       + '    <span class="acct-sec-t">阅读权益与 AI 额度</span>'
@@ -1476,6 +1545,13 @@
       + '    <div class="acct-stat"><span class="acct-stat-val acct-stat-val--sm">' + (isPending ? '—' : esc(ent.aiCredits + ' 次')) + '</span><span class="acct-stat-lbl">永久加油包</span></div>'
       + '  </div>'
       + '  <p class="acct-note sm">' + esc(expText) + ' · 每日伴读额度按<b>北京时间 00:00</b> 自动刷新重置（非滚动 24 小时）。</p>'
+      + (canClaimTrial ? (
+        '<div class="acct-trial-box" id="acctTrialBox">'
+        + '  <p class="acct-note sm">免费额度用尽后，可<b>一次性</b>领取 Pro 体验额度继续伴读（每个账号限一次）。</p>'
+        + '  <button type="button" class="acct-btn sm" id="acctTrialBtn">免费领取 Pro 体验额度</button>'
+        + '  <p class="acct-msg" id="acctTrialMsg" hidden aria-live="polite"></p>'
+        + '</div>'
+      ) : '')
       + (unavailable ? '' : (
         '<div class="acct-redeem-box">'
         + '  <div class="acct-field-head"><label for="acctRedeemCode">权益兑换码</label>'
@@ -1497,6 +1573,7 @@
     if (guideBtn) guideBtn.addEventListener('click', openEntitlementGuide);
     var loginBtn = root.querySelector('#acctRedeemLoginBtn');
     if (loginBtn) loginBtn.addEventListener('click', function () { openAccountOrAuth('signin'); });
+    bindTrialBox(root);
     var btn = root.querySelector('#acctRedeemBtn');
     var inp = root.querySelector('#acctRedeemCode');
     var msgEl = root.querySelector('#acctRedeemMsg');
@@ -1537,6 +1614,41 @@
     }
     btn.addEventListener('click', submit);
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+  }
+
+  // 免费档「Pro 体验额度」领取入口：领取成功后入口消失（每账号仅一次）
+  function bindTrialBox(root) {
+    var box = root.querySelector('#acctTrialBox');
+    if (!box) return;
+    var btn = root.querySelector('#acctTrialBtn');
+    if (!btn) return;
+    // 若后端已关闭该功能（AI_TRIAL_GRANT_LIMIT=0），移除入口
+    ensureAiLimits().then(function () {
+      if (aiLimits.loaded && aiLimits.trial === 0 && box.isConnected && box.parentNode) {
+        box.parentNode.removeChild(box);
+      }
+    });
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      btn.textContent = '领取中…';
+      claimTrialCredit().then(function (res) {
+        if (res && res.ok) {
+          toast(res.message || '领取成功');
+          if (box.isConnected && box.parentNode) box.parentNode.removeChild(box);
+          return;
+        }
+        if (btn.isConnected) {
+          btn.disabled = false;
+          btn.textContent = '免费领取 Pro 体验额度';
+        }
+        var msgEl = root.querySelector('#acctTrialMsg');
+        if (msgEl) {
+          msgEl.hidden = false;
+          msgEl.textContent = (res && res.error && res.error.message) || '领取失败，请稍后重试';
+          msgEl.className = 'acct-msg err';
+        }
+      });
+    });
   }
 
   // ------------------------------------------------------ 阅读足迹仪表盘 ---
@@ -2031,6 +2143,7 @@
     setEntitlements: setEntitlements,
     refreshEntitlements: refreshEntitlements,
     redeemCode: redeemCode,
+    claimTrialCredit: claimTrialCredit,
     onChange: onChange,
     onStatus: onStatus,
     onEntitlementChange: onEntitlementChange,
