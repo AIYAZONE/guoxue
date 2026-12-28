@@ -133,6 +133,24 @@
 }
 .routes-loading{padding:32px 0;color:var(--muted);font-size:14px}
 
+/* 宽屏：路线铺满工作区并以双列卡片排布，避免右侧大片留白 */
+@media (min-width:1024px){
+  .routes-body{max-width:none}
+  .me-route-list{
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:20px 28px;
+    align-items:start;
+  }
+  .me-route{
+    border:1px solid var(--border);
+    border-radius:var(--r-card,10px);
+    padding:20px 22px;
+  }
+  .me-route:last-child{border-bottom:1px solid var(--border)}
+  .me-route-desc{max-width:none}
+}
+
 @media (max-width:560px){
   .me-route{padding:14px 0}
   .me-route-title{font-size:16px}
