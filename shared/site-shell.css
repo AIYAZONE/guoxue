@@ -140,6 +140,18 @@
   outline-offset:-8px;
   border-radius:4px;
 }
+/* 底栏图标：仅移动端底栏展示（桌面端隐藏，保持纯文字导航） */
+.site-ico{
+  display:none;
+  width:19px;
+  height:19px;
+  flex:none;
+  stroke:currentColor;
+  fill:none;
+  stroke-width:1.7;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
 
 /* ── 统一页脚（包含配色 / 夜览 / 安装 APP） ── */
 .site-footer{
@@ -414,13 +426,62 @@
     gap:8px;
   }
   .site-brand{font-size:17px;letter-spacing:.08em}
-  .site-links{gap:12px}
-  .site-link{height:54px;font-size:13px;letter-spacing:.02em}
-  .site-nav-tools{gap:5px;padding-left:8px;margin-left:2px}
-  .site-nav-tool{height:28px;padding:0 7px;font-size:11.5px;gap:4px}
-  /* 移动端隐藏色点、保留「配色」文字：与「夜览」同一语言，避免「白底红点」被误读成旗帜 */
-  .site-nav-tool#palBtn .site-pal-dot{display:none}
-  .site-pal-menu{right:0;left:auto}
+  /* 顶栏去掉毛玻璃：backdrop-filter 会成为 fixed 子元素的包含块，导致底栏定位失效 */
+  .site-nav{
+    background:var(--paper);
+    backdrop-filter:none;
+    -webkit-backdrop-filter:none;
+  }
+  /* 主导航下沉为底部 tab 栏（对齐阅读器底栏语言，像 App 一样固定在底部） */
+  .site-links{
+    position:fixed;
+    left:0;
+    right:0;
+    bottom:0;
+    z-index:70;
+    margin:0;
+    gap:0;
+    justify-content:space-between;
+    background:color-mix(in srgb,var(--paper) 97%,transparent);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+    border-top:1px solid var(--border);
+    padding:4px calc(4px + env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) calc(4px + env(safe-area-inset-left,0px));
+  }
+  .site-link{
+    flex:1;
+    flex-direction:column;
+    justify-content:center;
+    height:auto;
+    min-height:46px;
+    padding:5px 2px 4px;
+    gap:3px;
+    border-radius:8px;
+    font-size:11px;
+    letter-spacing:.04em;
+  }
+  .site-link::after{display:none}
+  .site-link.is-active::before{
+    content:"";
+    position:absolute;
+    top:0;
+    left:50%;
+    transform:translateX(-50%);
+    width:20px;
+    height:2px;
+    border-radius:2px;
+    background:var(--accent);
+  }
+  .site-link:active{background:var(--accent-bg)}
+  .site-link:focus-visible{outline-offset:-4px}
+  .site-ico{display:block}
+  .site-link.is-active .site-ico{stroke-width:2}
+  /* 顶栏外观设置：与桌面端保持一致的形态（色点 + 夜览），移动端去掉左侧竖线分隔 */
+  .site-nav-tools{gap:8px;padding-left:0;margin-left:0;border-left:0}
+  .site-nav-tool{height:30px;padding:0 10px;font-size:12px;gap:5px}
+  /* 为固定底栏让出空间：页脚底部留白 + Toast 上移 */
+  .site-footer{padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+  .site-toast{bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   .ws-main{
     padding:20px calc(16px + env(safe-area-inset-right,0px)) calc(52px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));
     overflow-x:clip;
