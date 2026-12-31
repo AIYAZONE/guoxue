@@ -510,7 +510,9 @@
     authorName: defaultAuthorName(),
     payload: null,
     modalEl: null,
-    canvasEl: null
+    canvasEl: null,
+    viewerEl: null,
+    viewerOpen: false
   };
 
   var SERIF = '"Noto Serif SC", "Songti SC", "STSong", "Kaiti SC", Georgia, serif';
@@ -894,7 +896,12 @@
       + '    <span class="bm-title">素雅金句书签</span>'
       + '    <button type="button" class="bm-x" data-bm="close" aria-label="关闭">×</button>'
       + '  </div>'
-      + '  <div class="bm-stage"><canvas id="bmCanvas" class="bm-canvas"></canvas></div>'
+      + '  <div class="bm-stage">'
+      + '    <canvas id="bmCanvas" class="bm-canvas" role="button" tabindex="0" aria-label="放大查看书签图"></canvas>'
+      + '    <button type="button" class="bm-zoom" data-bm="zoom" aria-label="放大查看" title="放大查看">'
+      + '      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 4.6 11.1l4.4 4.4M10.5 7.6v5.8M7.6 10.5h5.8"/></svg>'
+      + '    </button>'
+      + '  </div>'
       + '  <div class="bm-opts">'
       + '    <div class="bm-opt-row">'
       + '      <span class="bm-lbl">纸韵</span>'
@@ -929,10 +936,15 @@
       + '    <button type="button" class="bm-btn ghost" data-bm="copy">复制原文</button>'
       + '    <button type="button" class="bm-btn primary" data-bm="save">保存高清书签</button>'
       + '  </div>'
+      + '</div>'
+      + '<div class="bm-viewer" id="bmViewer" aria-hidden="true" role="dialog" aria-label="书签大图">'
+      + '  <button type="button" class="bm-viewer-x" data-bm="viewer-close" aria-label="关闭大图">×</button>'
+      + '  <img class="bm-viewer-img" id="bmViewerImg" alt="书签大图">'
       + '</div>';
 
     el.addEventListener('click', function (e) {
       if (e.target === el) { close(); return; }
+      if (e.target === state.viewerEl) { closeViewer(); return; }
       var th = e.target.closest ? e.target.closest('[data-bm-theme]') : null;
       if (th) {
         state.theme = th.getAttribute('data-bm-theme');
@@ -976,6 +988,10 @@
         sharePng();
       } else if (act === 'save') {
         downloadPng();
+      } else if (act === 'zoom') {
+        openViewer();
+      } else if (act === 'viewer-close') {
+        closeViewer();
       }
     });
 
@@ -991,7 +1007,35 @@
     document.body.appendChild(el);
     state.modalEl = el;
     state.canvasEl = el.querySelector('#bmCanvas');
+    state.viewerEl = el.querySelector('#bmViewer');
+    if (state.canvasEl) {
+      state.canvasEl.addEventListener('click', function () { openViewer(); });
+      state.canvasEl.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openViewer(); }
+      });
+    }
     return el;
+  }
+
+  function openViewer() {
+    if (!state.canvasEl || !state.viewerEl) return;
+    var img = state.viewerEl.querySelector('#bmViewerImg');
+    if (!img) return;
+    try {
+      img.src = state.canvasEl.toDataURL('image/png');
+    } catch (e) {
+      return;
+    }
+    state.viewerOpen = true;
+    state.viewerEl.classList.add('is-open');
+    state.viewerEl.setAttribute('aria-hidden', 'false');
+  }
+
+  function closeViewer() {
+    if (!state.viewerEl) return;
+    state.viewerOpen = false;
+    state.viewerEl.classList.remove('is-open');
+    state.viewerEl.setAttribute('aria-hidden', 'true');
   }
 
   function syncControls() {
@@ -1121,13 +1165,16 @@
   }
 
   function close() {
+    closeViewer();
     state.open = false;
     if (state.modalEl) state.modalEl.classList.remove('is-open');
     document.body.style.overflow = '';
   }
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && state.open) close();
+    if (e.key !== 'Escape' || !state.open) return;
+    if (state.viewerOpen) { closeViewer(); return; }
+    close();
   });
 
   window.GuoxueBookmark = {
