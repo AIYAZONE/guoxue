@@ -52,7 +52,7 @@ SHELL = '''<!DOCTYPE html>
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
 <script src="/shared/pwa.js?v=2" defer></script>
-<script src="/shared/bookmark-card.js?v=5" defer></script>
+<script src="/shared/bookmark-card.js?v=6" defer></script>
 <script src="/shared/reader.js?v=45" defer></script>
 <script src="/shared/kb-export.js?v=2" defer></script>
 <script src="/shared/deep-reading.js?v=26" defer></script>

@@ -899,7 +899,7 @@
       + '  <div class="bm-stage">'
       + '    <canvas id="bmCanvas" class="bm-canvas" role="button" tabindex="0" aria-label="放大查看书签图"></canvas>'
       + '    <button type="button" class="bm-zoom" data-bm="zoom" aria-label="放大查看" title="放大查看">'
-      + '      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10.5 4a6.5 6.5 0 1 0 4.6 11.1l4.4 4.4M10.5 7.6v5.8M7.6 10.5h5.8"/></svg>'
+      + '      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.3" cy="10.3" r="6.6"/><path d="M15.2 15.2 20 20"/><path d="M10.3 7.3v6M7.3 10.3h6"/></svg>'
       + '    </button>'
       + '  </div>'
       + '  <div class="bm-opts">'
