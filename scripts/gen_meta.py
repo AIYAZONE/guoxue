@@ -45,13 +45,13 @@ SHELL = '''<!DOCTYPE html>
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
 <link rel="stylesheet" href="/shared/book-cover.css?v=14">
-<link rel="stylesheet" href="/shared/pwa.css?v=2">
+<link rel="stylesheet" href="/shared/pwa.css?v=3">
 <link rel="stylesheet" href="/shared/deep-reading.css?v=24">
 <link rel="stylesheet" href="/shared/account.css?v=14">
 <link rel="stylesheet" href="/shared/bookmark-card.css?v=5">
 <script src="/shared/book-cover.js?v=8"></script>
 <script src="/shared/appearance.js"></script>
-<script src="/shared/pwa.js?v=2" defer></script>
+<script src="/shared/pwa.js?v=3" defer></script>
 <script src="/shared/bookmark-card.js?v=6" defer></script>
 <script src="/shared/reader.js?v=45" defer></script>
 <script src="/shared/kb-export.js?v=2" defer></script>
