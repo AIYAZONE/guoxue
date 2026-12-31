@@ -1142,6 +1142,7 @@
     var genBtn = $('cpAiGenerateBtn');
     var stopBtn = $('cpAiStopBtn');
     if (!out || !input) return;
+    var inputValueAtStart = input.value;
 
     var asked = String(userMessage || '').trim();
     var activeMode = state.aiMode || 'probe';
@@ -1397,7 +1398,8 @@
         genBtn.textContent = hasMsgs ? '继续追问' : '开始伴读';
       }
       if (stopBtn) { stopBtn.disabled = true; stopBtn.hidden = true; }
-      if (input) input.value = '';
+      // 仅在用户没有续写新内容时清空输入框，避免异步完成时误删正在输入的草稿
+      if (input && input.value === inputValueAtStart) input.value = '';
       updateAiQuotaUi();
     });
   }
@@ -1406,7 +1408,45 @@
   // 重渲染若锚点未变，则保留当前滚动位置，避免边批内容被弹回顶部。
   var cpRenderKey = '';
 
-  function renderCompanion() {
+  // 快照伴读面板内所有带 id 输入控件的值 / 光标 / 焦点，用于重渲染后还原
+  function snapshotPanelFields() {
+    var body = $('cpBody');
+    var snap = null;
+    if (body) {
+      var fields = body.querySelectorAll('input, textarea, select');
+      for (var i = 0; i < fields.length; i++) {
+        var f = fields[i];
+        if (!f.id) continue;
+        if (!snap) snap = {};
+        snap[f.id] = {
+          v: f.value,
+          s: (typeof f.selectionStart === 'number') ? f.selectionStart : null,
+          e: (typeof f.selectionEnd === 'number') ? f.selectionEnd : null,
+          focus: document.activeElement === f,
+        };
+      }
+    }
+    return snap;
+  }
+
+  function restorePanelFields(snap) {
+    if (!snap) return;
+    for (var id in snap) {
+      if (!Object.prototype.hasOwnProperty.call(snap, id)) continue;
+      var el = document.getElementById(id);
+      if (!el) continue;
+      var s = snap[id];
+      el.value = s.v;
+      if (s.focus) {
+        try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
+        if (s.s != null) {
+          try { el.setSelectionRange(s.s, s.e != null ? s.e : s.s); } catch (err) {}
+        }
+      }
+    }
+  }
+
+  function renderCompanion(opts) {
     var body = $('cpBody');
     if (!body) return;
     var ctx = getFocusedContext();
@@ -1426,6 +1466,9 @@
     var nextKey = anchorKey(ctx.bookKey, ctx.chapterN, ctx.paraIndex) + '\n' + state.activeTab;
     var keepScroll = nextKey === cpRenderKey;
     var prevScroll = body.scrollTop;
+    // 同一「段落 + 页签」下的后台重渲染（同步心跳、数据就绪等）不能丢用户正在输入的草稿：
+    // 先快照再渲染后还原；显式重置（如笔记保存后清空）通过 opts.resetFields 跳过。
+    var panelSnapshot = (keepScroll && !(opts && opts.resetFields)) ? snapshotPanelFields() : null;
 
     if (state.activeTab === 'gloss') renderGlossTab(body, ctx);
     else if (state.activeTab === 'probe') renderProbeTab(body, ctx);
@@ -1433,7 +1476,12 @@
     else if (state.activeTab === 'ai') renderAiTab(body, ctx);
     else renderNoteTab(body, ctx);
 
-    body.scrollTop = keepScroll ? prevScroll : 0;
+    if (panelSnapshot) {
+      restorePanelFields(panelSnapshot);
+      body.scrollTop = prevScroll;
+    } else {
+      body.scrollTop = keepScroll ? prevScroll : 0;
+    }
     cpRenderKey = nextKey;
   }
 
@@ -2756,7 +2804,7 @@
           });
           state.draftQuote = '';
           toast('已保存到我的笔记');
-          renderCompanion();
+          renderCompanion({ resetFields: true });
           return;
         }
         if (t.id === 'cpOpenAllCardsBtn') { location.href = '/account?tab=notes'; return; }
