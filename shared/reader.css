@@ -77,7 +77,7 @@ body.toc-open #tocBackdrop{opacity:1;visibility:visible}
 .plan{margin:28px 0;background:var(--card);border:1px solid var(--line);border-top:2px solid var(--accent);border-radius:8px;padding:18px 22px}
 .plan-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .plan-head h2{font-family:var(--font-reading);font-size:17px;letter-spacing:.04em;font-weight:600}
-.chip{background:transparent;color:var(--accent-deep);border:0;font-family:var(--font-ui);font-size:12.5px;padding:0;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}
+.chip{background:var(--accent-bg);color:var(--accent-deep);border:1px solid var(--line);border-radius:999px;font-family:var(--font-ui);font-size:12px;line-height:1.5;padding:3px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:500}
 .plan-body{margin-top:12px}
 .today-line{font-size:20px;font-family:var(--font-reading);font-weight:500;letter-spacing:.02em}
 .progress{height:3px;background:var(--line);border-radius:999px;margin:14px 0;overflow:hidden}
@@ -1118,6 +1118,8 @@ body.immersive .deep-dive{margin-top:72px}
 @media (min-width:1024px){
   .layout{max-width:none}
   .wrap{max-width:740px;padding:0 36px}
+  /* 桌面端无固定底栏，仍为正文/封面尾部保留底部安全距离（对齐移动端 .content 留白机制） */
+  .content{padding-bottom:calc(56px + env(safe-area-inset-bottom,0px))}
   /* 桌面侧栏收起时改用浮动抽屉感，不占正卷空间 */
   body.sb-collapsed .topbar-inner{padding:0 24px}
 }
