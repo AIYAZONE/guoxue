@@ -1,6 +1,6 @@
 /* 国学经典共读 · 温和熏陶打卡与进阶学习路线
  * - 本机记录累计熏陶天数（guoxue_daily_checkin_v1）：无红点、无断签惩罚
- * - 精选 4 条跨书进阶路线，章节全部来自真实馆藏并自动读取既有已读进度
+ * - 精选 5 条进阶路线（跨书 + 道家专书），章节全部来自真实馆藏并自动读取既有已读进度
  */
 (function () {
   'use strict';
@@ -70,6 +70,23 @@
         { bookKey: 'zhixue', bookName: '止学', n: 8, label: '释怨卷八', tip: '不念旧恶，释怨是放过自己' },
         { bookKey: 'zhixue', bookName: '止学', n: 9, label: '心卷九', tip: '苦乐荣辱皆成于心' },
         { bookKey: 'zhongyong', bookName: '中庸', n: 26, label: '至诚无息', tip: '厚积薄发，日久自见悠远' }
+      ]
+    },
+    {
+      id: 'daode',
+      title: '返本归真 · 道德经精读',
+      tag: '道家精读',
+      defOpen: true,
+      est: '共 7 站 · 宜静气慢品',
+      desc: '从「道可道，非常道」立道，经上善若水、致虚守静、知雄守雌与「反者道之动」，终以慈、俭、不争「三宝」践履，走完《道德经》修身主干七站。',
+      steps: [
+        { bookKey: 'daodejing', bookName: '道德经', n: 1,  label: '体道第一',     tip: '道可道，非常道——立起全书「道」的总纲' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 8,  label: '易性第八',     tip: '上善若水：处下不争，利万物而不争' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 16, label: '归根第十六',   tip: '致虚极，守静笃——在静定中归根复命' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 28, label: '反朴第二十八', tip: '知其雄，守其雌——抱朴守柔，复归于朴' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 33, label: '辩德第三十三', tip: '知人者智，自知者明；知足者富' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 40, label: '去用第四十',   tip: '反者道之动，弱者道之用——看懂循环与柔用' },
+        { bookKey: 'daodejing', bookName: '道德经', n: 67, label: '三宝第六十七', tip: '慈、俭、不敢为天下先——把道落回日用' }
       ]
     }
   ];
@@ -213,13 +230,13 @@
     try { localStorage.setItem(LS_ROUTE_OPEN, JSON.stringify(map)); } catch (e) {}
   }
 
-  /* 生成 4 条进阶路线的可展开列表 HTML（进度取自本地已读数据） */
+  /* 生成进阶路线的可展开列表 HTML（进度取自本地已读数据） */
   function routeListHtml() {
     var openMap = getOpenMap();
     return ROUTES.map(function (rt, idx) {
       var prog = getRouteProgress(rt);
-      // 默认展开：首条路线，或已开始阅读（含已读完 100%）的路线；完全未读的路线默认折叠
-      var defOpen = idx === 0 || prog.done > 0;
+      // 默认展开：首条路线、标记 defOpen 的路线，或已开始阅读（含已读完 100%）的路线；其余默认折叠
+      var defOpen = idx === 0 || !!rt.defOpen || prog.done > 0;
       var isOpen = Object.prototype.hasOwnProperty.call(openMap, rt.id) ? !!openMap[rt.id] : defOpen;
       var stepsHtml = prog.steps.map(function (st, si) {
         return '<a class="me-step' + (st.done ? ' is-done' : '') + '" href="/' + escKey(st.bookKey) + '/#ch-' + st.n + '">'

@@ -19,7 +19,8 @@
   var TOPIC_ROUTE = {
     zhiren: '观人识微格局',
     yongshi: '审势权变处世',
-    zhizhi: '修心定静安顿'
+    zhizhi: '修心定静安顿',
+    daode: '返本归真 · 道德经精读'
   };
 
   var state = {
