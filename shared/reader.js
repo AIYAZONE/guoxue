@@ -1791,8 +1791,17 @@
     { id: 'd', name: '竹绿', c: '#3c5f45' }
   ];
 
+  /* 解析实际明暗：显式 light/dark 优先，未设置（跟随系统）时读 prefers-color-scheme */
+  function resolveDark() {
+    var v = lsGet(LS_THEME);
+    if (v === 'dark') return true;
+    if (v === 'light') return false;
+    return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+  }
+
   function applyLook() {
-    var t = lsGet(LS_THEME) || 'light';
+    var dark = resolveDark();
+    var t = dark ? 'dark' : 'light';
     var pal = lsGet(LS_PAL) || 'e';
     // html 与 body 同步设置：palette.css 的组合选择器（data-pal + data-theme）才能命中
     var roots = [document.documentElement, document.body];
@@ -1803,11 +1812,10 @@
     if (window.GuoxueAppearance) window.GuoxueAppearance.sync();
     var tb = $('themeBtn');
     if (tb) {
-      var dark = t === 'dark';
       tb.classList.toggle('active', dark);
       tb.setAttribute('aria-pressed', dark ? 'true' : 'false');
     }
-    syncSwitch('themeBtn2', t === 'dark', '夜览', '日间');
+    syncSwitch('themeBtn2', dark, '夜览', '日间');
 
     function palHtml(compact) {
       return PALS.map(function (p) {
@@ -1826,8 +1834,15 @@
     if (menu) menu.innerHTML = palHtml(true);
   }
   function toggleTheme() {
-    lsSet(LS_THEME, (lsGet(LS_THEME) || 'light') === 'dark' ? 'light' : 'dark');
+    lsSet(LS_THEME, resolveDark() ? 'light' : 'dark');
     applyLook();
+  }
+  // 跟随系统（guoxue_theme 未设置）时，系统明暗切换后刷新正文与开关状态
+  if (window.matchMedia) {
+    var mqTheme = matchMedia('(prefers-color-scheme: dark)');
+    var onThemeSchemeChange = function () { if (!lsGet(LS_THEME)) applyLook(); };
+    if (mqTheme.addEventListener) mqTheme.addEventListener('change', onThemeSchemeChange);
+    else if (mqTheme.addListener) mqTheme.addListener(onThemeSchemeChange);
   }
   function setPalFromClick(e) {
     var b = e.target.closest ? e.target.closest('.pal-swatch') : null;

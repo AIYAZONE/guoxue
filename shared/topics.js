@@ -56,7 +56,9 @@
       var menu = $('palMenu');
       if (!menu) return;
       var cur = getPal();
-      menu.innerHTML = PALS.map(function (p) {
+      var themePart = window.GuoxueAppearance && window.GuoxueAppearance.themeMenuHtml
+        ? window.GuoxueAppearance.themeMenuHtml() : '';
+      menu.innerHTML = themePart + '<div class="site-pal-group">配色</div>' + PALS.map(function (p) {
         return '<button type="button" data-pal-id="' + p.id + '" class="' + (p.id === cur ? 'on' : '') + '">'
           + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
       }).join('');
@@ -69,8 +71,15 @@
       if (b) b.textContent = t === 'dark' ? '日间' : '夜览';
       renderPal();
     }
+    function applyFromStore() {
+      var A = window.GuoxueAppearance;
+      var dark = A && A.isDark ? A.isDark() : (document.documentElement.getAttribute('data-theme') === 'dark');
+      apply(dark ? 'dark' : 'light');
+    }
     var tb = $('themeBtn');
     if (tb) tb.addEventListener('click', function () {
+      var A = window.GuoxueAppearance;
+      if (A && A.setTheme) { A.setTheme(A.isDark() ? 'light' : 'dark'); return; }
       var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
       if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
@@ -78,6 +87,11 @@
     });
     var pm = $('palMenu');
     if (pm) pm.addEventListener('click', function (e) {
+      if (window.GuoxueAppearance && window.GuoxueAppearance.themeMenuClick && window.GuoxueAppearance.themeMenuClick(e)) {
+        var pickT = $('palPick');
+        if (pickT) pickT.removeAttribute('open');
+        return;
+      }
       var b = e.target.closest ? e.target.closest('button[data-pal-id]') : null;
       if (!b) return;
       try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
@@ -90,7 +104,8 @@
       var pick = $('palPick');
       if (pick && pick.open && !pick.contains(e.target)) pick.removeAttribute('open');
     });
-    apply(document.documentElement.getAttribute('data-theme') || 'light');
+    document.addEventListener('guoxue:themechange', applyFromStore);
+    applyFromStore();
   }
 
   function conceptById(id) {

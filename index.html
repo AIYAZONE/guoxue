@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="/shared/palette.css?v=8">
 <link rel="stylesheet" href="/shared/tokens.css?v=3">
-<link rel="stylesheet" href="/shared/site-shell.css?v=9">
+<link rel="stylesheet" href="/shared/site-shell.css?v=10">
 <link rel="stylesheet" href="/shared/book-cover.css?v=14">
 <link rel="stylesheet" href="/shared/book-open.css?v=14">
 <link rel="stylesheet" href="/shared/pwa.css?v=3">
@@ -736,22 +736,40 @@ function applyTheme(t) {
   if (b) b.textContent = t === 'dark' ? '日间' : '夜览';
   renderPalMenu();
 }
+/* 依据存储 / 系统解析出实际明暗，再刷新按钮文案与菜单 */
+function applyThemeFromStore() {
+  var A = window.GuoxueAppearance;
+  var dark = A && A.isDark ? A.isDark() : (document.documentElement.getAttribute('data-theme') === 'dark');
+  applyTheme(dark ? 'dark' : 'light');
+}
 document.getElementById('themeBtn').addEventListener('click', function () {
-  var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-  try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
-  if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
-  applyTheme(cur);
+  var A = window.GuoxueAppearance;
+  if (A && A.setTheme) {
+    A.setTheme(A.isDark() ? 'light' : 'dark');
+  } else {
+    var cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('guoxue_theme', cur); } catch (e) {}
+    if (window.GuoxueAccount) window.GuoxueAccount.notifyDirty('guoxue_theme');
+    applyTheme(cur);
+  }
 });
 function renderPalMenu() {
   var menu = document.getElementById('palMenu');
   if (!menu) return;
   var cur = getPal();
-  menu.innerHTML = PALS.map(function (p) {
+  var themePart = window.GuoxueAppearance && window.GuoxueAppearance.themeMenuHtml
+    ? window.GuoxueAppearance.themeMenuHtml() : '';
+  menu.innerHTML = themePart + '<div class="site-pal-group">配色</div>' + PALS.map(function (p) {
     return '<button type="button" data-pal-id="' + p.id + '" class="' + (p.id === cur ? 'on' : '') + '">'
       + '<span class="dot" style="background:' + p.c + '"></span>' + p.name + '</button>';
   }).join('');
 }
 document.getElementById('palMenu').addEventListener('click', function (e) {
+  if (window.GuoxueAppearance && window.GuoxueAppearance.themeMenuClick && window.GuoxueAppearance.themeMenuClick(e)) {
+    var pickT = document.getElementById('palPick');
+    if (pickT) pickT.removeAttribute('open');
+    return;
+  }
   var b = e.target.closest ? e.target.closest('button[data-pal-id]') : null;
   if (!b) return;
   try { localStorage.setItem('guoxue_pal', b.getAttribute('data-pal-id')); } catch (err) {}
@@ -764,6 +782,7 @@ document.addEventListener('click', function (e) {
   var d = document.getElementById('palPick');
   if (d && d.open && !d.contains(e.target)) d.removeAttribute('open');
 });
+document.addEventListener('guoxue:themechange', applyThemeFromStore);
 
 applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
 
