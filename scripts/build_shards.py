@@ -16,7 +16,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-ORDER = ['daxue', 'zhongyong', 'zhixue', 'sushu', 'changduanjing', 'bingjian']
+ORDER = ['daxue', 'zhongyong', 'zhixue', 'sushu', 'changduanjing', 'bingjian', 'daodejing']
 
 
 def strip_html(raw: str) -> str:

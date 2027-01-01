@@ -52,5 +52,14 @@
   "cat": "识人",
   "theme": "#2c5f7c",
   "favchar": "鉴"
+ },
+ {
+  "key": "daodejing",
+  "book": "道德经",
+  "subtitle": "春秋·老子撰·五千言·道家之宗",
+  "total": 81,
+  "cat": "道家",
+  "theme": "#7a5a8c",
+  "favchar": "道"
  }
 ]

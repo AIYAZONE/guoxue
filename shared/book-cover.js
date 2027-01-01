@@ -8,25 +8,30 @@
 
   var THEMES = {
     daxue: '#8b362e', zhongyong: '#7b302b', zhixue: '#26211e',
-    sushu: '#7e492c', changduanjing: '#2a5358', bingjian: '#254c6b'
+    sushu: '#7e492c', changduanjing: '#2a5358', bingjian: '#254c6b',
+    daodejing: '#7a5a8c'
   };
   var COVER_COLORS = {
     daxue: '#8b362e', zhongyong: '#7b302b',
     zhixue: '#26211e', sushu: '#7e492c',
-    changduanjing: '#2a5358', bingjian: '#254c6b'
+    changduanjing: '#2a5358', bingjian: '#254c6b',
+    daodejing: '#7a5a8c'
   };
   var PATTERNS = {
     daxue: 'wave', zhongyong: 'concentric', zhixue: 'contour',
-    sushu: 'concentric', changduanjing: 'contour', bingjian: 'diagonal'
+    sushu: 'concentric', changduanjing: 'contour', bingjian: 'diagonal',
+    daodejing: 'contour'
   };
   var VARIANTS = { zhixue: 'ink' };
   var LATIN = {
     daxue: 'DA XUE', zhongyong: 'ZHONG YONG', zhixue: 'ZHI XUE',
-    sushu: 'SU SHU', changduanjing: 'CHANG DUAN JING', bingjian: 'BING JIAN'
+    sushu: 'SU SHU', changduanjing: 'CHANG DUAN JING', bingjian: 'BING JIAN',
+    daodejing: 'DAO DE JING'
   };
   var DEFAULT_CATS = {
     daxue: '四书', zhongyong: '四书', zhixue: '道家',
-    sushu: '道家', changduanjing: '纵横', bingjian: '识人'
+    sushu: '道家', changduanjing: '纵横', bingjian: '识人',
+    daodejing: '道家'
   };
 
   function esc(s) {

@@ -14,12 +14,12 @@ REPO = Path(__file__).resolve().parent.parent
 # 分类沿用原 guoxue 书架定义
 CATS = {
     'daxue': '四书', 'zhongyong': '四书',
-    'zhixue': '道家', 'sushu': '道家',
+    'zhixue': '道家', 'sushu': '道家', 'daodejing': '道家',
     'changduanjing': '纵横', 'bingjian': '识人',
 }
 
 # 首页展示顺序
-ORDER = ['daxue', 'zhongyong', 'zhixue', 'sushu', 'changduanjing', 'bingjian']
+ORDER = ['daxue', 'zhongyong', 'zhixue', 'sushu', 'changduanjing', 'bingjian', 'daodejing']
 
 SHELL = '''<!DOCTYPE html>
 <html lang="zh-CN">

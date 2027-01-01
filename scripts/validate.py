@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 EXPECT = {'zhixue': 10, 'sushu': 6, 'daxue': 11, 'zhongyong': 33,
-          'changduanjing': 64, 'bingjian': 7}
+          'changduanjing': 64, 'bingjian': 7, 'daodejing': 81}
 
 fail = 0
 for d in sorted(p for p in REPO.iterdir() if (p / 'data.json').exists()):
