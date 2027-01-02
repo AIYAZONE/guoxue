@@ -192,6 +192,16 @@ body.companion-open #toast{z-index:400}
 .reading-paragraph.has-ai-chat .para-mark-badge{color:var(--accent-deep);opacity:.68}
 .reading-paragraph:hover .para-mark-badge,
 .reading-paragraph.is-focused .para-mark-badge{opacity:.95}
+/* 移动端：右上角「伴读 / 笔记」微标改为独立一行，避免与行首注音重叠 */
+@media (max-width:1023px){
+  .para-mark-badge{
+    position:static;
+    display:block;
+    text-align:right;
+    margin:0 2px 6px 0;
+    line-height:1.2;
+  }
+}
 .reading-paragraph.is-focused{
   background:color-mix(in srgb,var(--accent-bg) 48%,transparent);
 }
